@@ -50,6 +50,7 @@
 #include <vector>
 #include "part_base.h"
 #include "part_factory.h"
+#include "exporta_piezas.h"   // admite_terminal: los terminales de la ficha
 #include "xml_min.h"
 #include "../pins/pin_mux.h"
 #include "../pins/power_pads.h"
@@ -1416,9 +1417,17 @@ public:
                                   " se declara despues, y hace falta antes");
             }
             std::map<std::string, unsigned> pins;
+            // Los terminales, contra la ficha del tipo: un <pin> con un nombre
+            // que la pieza no tiene no se conectaria a nada, y en silencio
+            // (`osc_out` en un Crystal, que solo tiene osc_in)
+            const Ayuda* ficha = i.crea ? Fabrica::ayuda(i.tipo) : nullptr;
             for (const Conexion& c : i.pines) {
                 if (++pins[c.pin] > 1)
                     err.push_back(i.id + ": terminal repetido: " + c.pin);
+                if (ficha && !admite_terminal(*ficha, c.pin))
+                    err.push_back(i.id + "." + c.pin + ": un " + i.tipo + " no tiene el terminal '" +
+                                  c.pin + "'. Los suyos: " + terminales_como_texto(*ficha) +
+                                  " (`sim --help " + i.tipo + "`)");
                 const Nodo* nd = nodos.busca(c.nodo);
                 if (!nd) {
                     // Todavía no existe: solo vale si está declarado como nodo

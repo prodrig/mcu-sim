@@ -957,8 +957,9 @@ orden sea claro.
 **Lo que encontró la ida y vuelta de G10.** (1) `cripto_f417` unía un
 `osc_out` del `Crystal`, que no tiene ese terminal: `mcu-sim` pasa por alto
 un `<pin>` con un nombre que la pieza no tiene, **sin avisar** (también con
-`--valida`). Se quitó de la placa; que el parser lo diga es una mejora
-pendiente de `mcu-sim`. (2) En los ESP32, `mcu-sim` acepta el nombre de la
+`--valida`). Se quitó de la placa, y ahora `mcu-sim` lo rechaza: cada
+`<pin>` se mira contra la ficha de su tipo (`admite_terminal`, en
+`parts/exporta_piezas.h`; `doc/parts.md` §2.2). (2) En los ESP32, `mcu-sim` acepta el nombre de la
 función como alias del nodo (`SPICS0` por `GPIO14`, `c3_desc.h`); el
 `.mcu.xml` no lo dice aparte, pero está en el nombre de la patilla
 (`SPICS0/GPIO14`), y de ahí lo lee `mcu-sim-build`.

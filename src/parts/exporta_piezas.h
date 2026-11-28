@@ -278,6 +278,48 @@ inline TerminalesDeFila analiza_terminales(const std::string& fila) {
     return r;
 }
 
+// ¿Tiene la pieza de la ficha `a` el terminal `pin`? Lo que dicen sus filas
+// `.pin(...)`: un nombre suelto, o uno de una serie (`d3` de `d0 ... d7`, o
+// de una abierta, `l0, l1, ...`, cualquiera desde el primero). Las filas de
+// un conector (`1..N`, o `1..N o su nombre`) no cuentan: sus pines dependen de
+// `filas`, `columnas` y `nombres=`, y la placa los comprueba aparte
+// (`*por_conector` = true). Una fila que no se entiende no deja comprobar
+// nada: se da por bueno -la prueba de B1 impide que una ficha la tenga-.
+inline bool admite_terminal(const Ayuda& a, const std::string& pin, bool* por_conector = nullptr) {
+    if (por_conector) *por_conector = false;
+    for (const Ayuda::Fila& f : a.pines()) {
+        const TerminalesDeFila t = analiza_terminales(f.nombre);
+        if (!t.vale()) return true;
+        // `1..N`, sin prefijo y abierta, también es de conector: los nombres
+        // los pone `nombres=`
+        bool numerados = false;
+        for (const SerieTerminales& se : t.series) numerados = numerados || (se.prefijo.empty() && se.abierta);
+        if (t.tambien_por_nombre || numerados) {
+            if (por_conector) *por_conector = true;
+            return true;
+        }
+        for (const std::string& n : t.nombres)
+            if (n == pin) return true;
+        for (const SerieTerminales& se : t.series) {
+            if (pin.size() <= se.prefijo.size() || pin.compare(0, se.prefijo.size(), se.prefijo) != 0)
+                continue;
+            const std::string num = pin.substr(se.prefijo.size());
+            if (num.size() > 6 || num.find_first_not_of("0123456789") != std::string::npos) continue;
+            if (num.size() > 1 && num[0] == '0') continue;          // d03 no es d3
+            const long k = std::stol(num);
+            if (k >= se.desde && (se.abierta || k <= se.hasta)) return true;
+        }
+    }
+    return false;
+}
+
+// Los terminales de una ficha, como los escribe: «anodo o catodo; vcc, gnd»
+inline std::string terminales_como_texto(const Ayuda& a) {
+    std::string r;
+    for (const Ayuda::Fila& f : a.pines()) r += (r.empty() ? "" : "; ") + f.nombre;
+    return r.empty() ? std::string("ninguno") : r;
+}
+
 // La ficha de un tipo, en XML. Vacío si la ficha tiene una fila de terminales
 // que no se entiende, y `error` dice cuál.
 inline std::string pieza_xml(const std::string& tipo, const Ayuda& a, std::string* error = nullptr) {

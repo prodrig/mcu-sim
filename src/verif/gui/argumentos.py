@@ -98,8 +98,11 @@ def main():
     gdb = [x.get("nombre") for x in ops if x.get("grupo") == "gdb"]
     check(gdb == ["--gdb", "--gdb-dap", "--openocd", "--cmsis-dap"],
           "--gdb, --gdb-dap, --openocd y --cmsis-dap, en el mismo grupo: se excluyen")
+    # (--exporta-piezas DIR y --exporta-mcu TIPO, de mcu-sim-build, son
+    # acciones con valor: escriben y salen, sin simular, y por eso tampoco)
     no_gui = sorted(x.get("nombre") for x in ops
-                    if x.get("con_gui") == "no" and x.get("forma") != "accion")
+                    if x.get("con_gui") == "no" and x.get("forma") != "accion"
+                    and not x.get("nombre", "").startswith("--exporta-"))
     check(no_gui == ["--gui", "--tiempo-real"],
           "con --gui no tienen sentido --gui (la pone la ventana) ni --tiempo-real "
           "(el ritmo lo dice ella)")

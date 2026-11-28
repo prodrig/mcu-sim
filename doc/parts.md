@@ -328,8 +328,15 @@ Un terminal se nombra, **nunca se cuenta**. `nombre` es el nombre nominal que la
 pieza le da a esa patilla —`anodo`, `sda`, `mdio`, `d0`— y `nodo` es dónde va
 soldada. El orden de los `<pin>` dentro de un componente da igual.
 
-Tres reglas:
+Cuatro reglas:
 
+* **Un terminal que la pieza no tiene es un error de declaración**: `--valida`
+  lo dice, con los que sí tiene, y la placa no se monta. Se mira contra la
+  ficha (`--help TIPO`): sus nombres sueltos y sus series, cerradas
+  (`in1 .. in4`) o abiertas (`l0, l1, ...`: cualquier `l<n>`, sin ceros a la
+  izquierda). Los pines de un `Conector` o un `Jumper` se miran aparte, por
+  número o por su nombre de `nombres=`. Antes, un `<pin>` así no se conectaba
+  a nada, y en silencio.
 * **Los terminales que la pieza necesita y no están se resuelven a un nodo
   vacío**, y el montaje falla con un error de nodo desconocido. La tabla de cada
   componente dice cuáles son obligatorios.

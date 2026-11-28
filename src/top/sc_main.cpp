@@ -13647,6 +13647,38 @@ SC_MODULE(F1Tb) {
                   "porque el mapa de nodos sabe que PF3 no esta cableado y PA5 si");
         }
         {
+            // Un terminal que la pieza no tiene: antes no se conectaba a nada,
+            // y en silencio (el <pin osc_out> de un Crystal de cripto_f417, que
+            // encontro la prueba de ida y vuelta de mcu-sim-build). Se mira
+            // contra la ficha: nombres sueltos, series cerradas y abiertas, y
+            // los pines de un conector, que se miran aparte
+            Netlist malo;
+            pulsador(malo, "b1", "PA0").pin("patata", "PA1");
+            const std::vector<std::string> e = malo.valida(nodos);
+            check(e.size() == 1 && dice(e, "b1.patata: un Button no tiene el terminal 'patata'") &&
+                  dice(e, "Los suyos: pin"),
+                  "un <pin> con un nombre que la pieza no tiene es un error, que dice los suyos");
+            Netlist bien;
+            bien.add("Crystal", "x1").pin("osc_in", "PH0");
+            bien.add("Conector", "cn1").par("filas", "1").par("columnas", "3")
+                .par("nombres", "VCC GND SIG").pin("SIG", "PA2").pin("1", "PA3");
+            check(bien.valida(nodos).empty(),
+                  "y los suyos no: osc_in, y un conector por nombre o por numero");
+            const Ayuda* hilo = Fabrica::ayuda("I2cWire");      // l0, l1, ...
+            check(hilo && admite_terminal(*hilo, "l0") && admite_terminal(*hilo, "l17") &&
+                  !admite_terminal(*hilo, "l") && !admite_terminal(*hilo, "l03") &&
+                  !admite_terminal(*hilo, "x1"),
+                  "una serie abierta (l0, l1, ...): cualquier l<n>, y no l, l03 ni x1");
+            const Ayuda* puente = Fabrica::ayuda("L298");       // in1 .. in4
+            check(puente && admite_terminal(*puente, "in4") && !admite_terminal(*puente, "in5") &&
+                  !admite_terminal(*puente, "in0"),
+                  "una cerrada (in1 .. in4): de in1 a in4, ni in0 ni in5");
+            const Ayuda* led_f = Fabrica::ayuda("Led");
+            check(led_f && admite_terminal(*led_f, "anodo") && admite_terminal(*led_f, "catodo") &&
+                  !admite_terminal(*led_f, "osc_out"),
+                  "admite_terminal: el Led tiene anodo y catodo, y no osc_out");
+        }
+        {
             // Referirse a un componente que se declara DESPUES: el netlist se
             // construye en orden, asi que eso no puede funcionar.
             Netlist malo;
