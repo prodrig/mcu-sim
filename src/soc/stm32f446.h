@@ -315,6 +315,14 @@ private:
             5, {0x44, 0x4B});   // SPI4_NSS: PE4 PE11
         reg(pp(&spi4.nss_out, &spi4.nss_oe, nullptr),
             6, {0x6E});   // SPI4_NSS: PG14
+        // SPI3_MOSI/I2S3_SD en los pines que el F407 no tiene para el SPI3
+        // [DS10693, tabla 11; Open Pin Data, GPIO-STM32F446_gpio_v1_0_Modes]:
+        // PB0 y PB2 por AF7, PC1 por AF5. Los dos del F407 (PB5 y PC12, AF6)
+        // ya los registra el mapa de la familia.
+        reg(pp(&spi3.mosi_out, &spi3.mosi_oe, &spi3.mosi_in),
+            7, {0x10, 0x12});   // SPI3_MOSI: PB0 PB2
+        reg(pp(&spi3.mosi_out, &spi3.mosi_oe, &spi3.mosi_in),
+            5, {0x21});   // SPI3_MOSI: PC1
 
         // EL SAI2, QUE NO ES CUESTIÓN DE PINES SINO DE REFERENCIA. En un F446RC
         // o RE la base de pines de ST no lista **una sola** señal de SAI2, ni
