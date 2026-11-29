@@ -357,6 +357,48 @@ private:
                 10, {0x01, 0x4E});   // SAI2_MCLK_B: PA1 PE14
         }
 
+        // --- LO QUE FALTABA, de la otra dirección del contraste -----------
+        // Lo que Open Pin Data da en el F446 a periféricos que el modelo tiene
+        // y que este mapa no registraba [GPIO-STM32F446_gpio_v1_0_Modes].
+        pinmux.connect_af(0,  6,  6, AfEndpoint{&spi2.mck_out, &spi2.mck_oe, nullptr, false});  // PA6 I2S2_MCK
+        pinmux.connect_af(0,  9,  5, AfEndpoint{&spi2.sck_out, &spi2.sck_oe, &spi2.sck_in, false});  // PA9 I2S2_CK/SPI2_SCK
+        pinmux.connect_af(1,  0, 12, AfEndpoint{&sdio.d_out[1], &sdio.d_oe[1], &sdio.d_in[1], true});  // PB0 SDIO_D1
+        pinmux.connect_af(1,  1, 12, AfEndpoint{&sdio.d_out[2], &sdio.d_oe[2], &sdio.d_in[2], true});  // PB1 SDIO_D2
+        pinmux.connect_af(1,  2,  1, AfEndpoint{&tim2.ch_out[3], &tim2.ch_oe[3], &tim2.ch_in[3], false});  // PB2 TIM2_CH4
+        pinmux.connect_af(1,  2, 12, AfEndpoint{&sdio.ck_out, &sdio.ck_oe, &sdio.ck_in, true});  // PB2 SDIO_CK
+        pinmux.connect_af(1,  3,  4, AfEndpoint{&i2c2.sda_out, &i2c2.sda_oe, &i2c2.sda_in, true});  // PB3 I2C2_SDA
+        pinmux.connect_af(1,  4,  4, AfEndpoint{&i2c3.sda_out, &i2c3.sda_oe, &i2c3.sda_in, true});  // PB4 I2C3_SDA
+        pinmux.connect_af(1,  4,  7, AfEndpoint{&spi2.nss_out, &spi2.nss_oe, &spi2.nss_in, false});  // PB4 I2S2_WS/SPI2_NSS
+        pinmux.connect_af(1,  8,  1, AfEndpoint{&tim2.ch_out[0], &tim2.ch_oe[0], &tim2.ch_in[0], false});  // PB8 TIM2_CH1/TIM2_ETR
+        pinmux.connect_af(1,  9,  1, AfEndpoint{&tim2.ch_out[1], &tim2.ch_oe[1], &tim2.ch_in[1], false});  // PB9 TIM2_CH2
+        pinmux.connect_af(2,  1,  7, AfEndpoint{&spi2.mosi_out, &spi2.mosi_oe, &spi2.mosi_in, false});  // PC1 I2S2_SD/SPI2_MOSI
+        pinmux.connect_af(2,  5,  7, AfEndpoint{nullptr, nullptr, &usart3.rx_in, true});  // PC5 USART3_RX
+        pinmux.connect_af(2,  7,  5, AfEndpoint{&spi2.sck_out, &spi2.sck_oe, &spi2.sck_in, false});  // PC7 I2S2_CK/SPI2_SCK
+        pinmux.connect_af(2, 12,  4, AfEndpoint{&i2c2.sda_out, &i2c2.sda_oe, &i2c2.sda_in, true});  // PC12 I2C2_SDA
+        pinmux.connect_af(3,  0,  6, AfEndpoint{&spi3.mosi_out, &spi3.mosi_oe, &spi3.mosi_in, false});  // PD0 I2S3_SD/SPI3_MOSI
+        pinmux.connect_af(3,  1,  7, AfEndpoint{&spi2.nss_out, &spi2.nss_oe, &spi2.nss_in, false});  // PD1 I2S2_WS/SPI2_NSS
+        pinmux.connect_af(3,  3,  5, AfEndpoint{&spi2.sck_out, &spi2.sck_oe, &spi2.sck_in, false});  // PD3 I2S2_CK/SPI2_SCK
+        pinmux.connect_af(3,  6,  5, AfEndpoint{&spi3.mosi_out, &spi3.mosi_oe, &spi3.mosi_in, false});  // PD6 I2S3_SD/SPI3_MOSI
+        pinmux.connect_af(4,  7,  8, AfEndpoint{nullptr, nullptr, &uart5.rx_in, true});  // PE7 UART5_RX
+        pinmux.connect_af(4,  8,  8, AfEndpoint{&uart5.tx_out, &uart5.tx_oe, nullptr, true});  // PE8 UART5_TX
+        // UART4 y UART5 llevan control de flujo en el F446, y el F407 no
+        // [RM0390, tabla 148]: sus pines son estos
+        pinmux.connect_af(0, 15, 8, AfEndpoint{&uart4.rts_out, &uart4.rts_oe, nullptr, true});  // PA15 UART4_RTS
+        pinmux.connect_af(1,  0, 8, AfEndpoint{nullptr, nullptr, &uart4.cts_in, true});         // PB0  UART4_CTS
+        pinmux.connect_af(2,  8, 7, AfEndpoint{&uart5.rts_out, &uart5.rts_oe, nullptr, true});  // PC8  UART5_RTS
+        pinmux.connect_af(2,  9, 7, AfEndpoint{nullptr, nullptr, &uart5.cts_in, true});         // PC9  UART5_CTS
+        if (mcu.perif.dcmi) {
+            pinmux.connect_af(3,  3, 13, AfEndpoint{nullptr, nullptr, &dcmi.d_in[5], false});  // PD3 DCMI_D5
+            pinmux.connect_af(3,  6, 13, AfEndpoint{nullptr, nullptr, &dcmi.d_in[10], false});  // PD6 DCMI_D10
+            pinmux.connect_af(5, 10, 13, AfEndpoint{nullptr, nullptr, &dcmi.d_in[11], false});  // PF10 DCMI_D11
+            pinmux.connect_af(6,  9, 13, AfEndpoint{nullptr, nullptr, &dcmi.vsync_in, false});  // PG9 DCMI_VSYNC
+            pinmux.connect_af(6, 10, 13, AfEndpoint{nullptr, nullptr, &dcmi.d_in[2], false});  // PG10 DCMI_D2
+            pinmux.connect_af(6, 11, 13, AfEndpoint{nullptr, nullptr, &dcmi.d_in[3], false});  // PG11 DCMI_D3
+            pinmux.connect_af(6,  6, 13, AfEndpoint{nullptr, nullptr, &dcmi.d_in[12], false});  // PG6 DCMI_D12
+            pinmux.connect_af(6,  7, 13, AfEndpoint{nullptr, nullptr, &dcmi.d_in[13], false});  // PG7 DCMI_D13
+        }
+        pinmux.connect_af(1,  2, 10, AfEndpoint{&otg_hs.ulpi_d_out[4], &otg_hs.ulpi_d_oe[4], &otg_hs.ulpi_d_in[4], false});  // PB2 USB_OTG_HS_ULPI_D4
+
         // --- I2S1 (AF5) ----------------------------------------------------
         // Los pines de SPI1 YA están registrados por el mapa de la familia, y
         // son los mismos hilos: CK es SCK, WS es NSS y SD es MOSI. Lo único que

@@ -41,15 +41,15 @@
   <patilla n="6" nombre="VBAT" clase="alimentacion" nodo="VBAT"/>
   <patilla n="7" nombre="PC13" clase="es" nodo="PC13">
     <funcion nombre="RTC_AF1" simulada="no" por="periferico"/>
-    <funcion nombre="SYS_WKUP1" simulada="no" por="periferico"/>
+    <funcion nombre="SYS_WKUP1" simulada="si" por="periferico"/>
   </patilla>
   <patilla n="8" nombre="PC14-OSC32_IN" clase="es" nodo="PC14">
     <funcion nombre="RCC_OSC32_IN" analogica="si" simulada="si" por="periferico"/>
   </patilla>
   <patilla n="9" nombre="PC15-OSC32_OUT" clase="es" nodo="PC15">
-    <funcion nombre="ADC1_EXTI15" simulada="no" por="periferico"/>
-    <funcion nombre="ADC2_EXTI15" simulada="no" por="periferico"/>
-    <funcion nombre="ADC3_EXTI15" simulada="no" por="periferico"/>
+    <funcion nombre="ADC1_EXTI15" simulada="si" por="periferico"/>
+    <funcion nombre="ADC2_EXTI15" simulada="si" por="periferico"/>
+    <funcion nombre="ADC3_EXTI15" simulada="si" por="periferico"/>
     <funcion nombre="RCC_OSC32_OUT" analogica="si" simulada="si" por="periferico"/>
   </patilla>
   <patilla n="10" nombre="VSS" clase="alimentacion" nodo="VSS"/>
@@ -73,8 +73,8 @@
     <funcion nombre="I2S3_SD" modo="5" simulada="si"/>
     <funcion nombre="SPI3_MOSI" modo="5" simulada="si"/>
     <funcion nombre="SAI1_SD_A" modo="6" simulada="si"/>
-    <funcion nombre="I2S2_SD" modo="7" simulada="no"/>
-    <funcion nombre="SPI2_MOSI" modo="7" simulada="no"/>
+    <funcion nombre="I2S2_SD" modo="7" simulada="si"/>
+    <funcion nombre="SPI2_MOSI" modo="7" simulada="si"/>
     <funcion nombre="ADC1_IN11" analogica="si" simulada="si" por="periferico"/>
     <funcion nombre="ADC2_IN11" analogica="si" simulada="si" por="periferico"/>
     <funcion nombre="ADC3_IN11" analogica="si" simulada="si" por="periferico"/>
@@ -111,7 +111,7 @@
     <funcion nombre="ADC2_IN0" analogica="si" simulada="si" por="periferico"/>
     <funcion nombre="ADC3_IN0" analogica="si" simulada="si" por="periferico"/>
     <funcion nombre="RTC_AF2" simulada="no" por="periferico"/>
-    <funcion nombre="SYS_WKUP0" simulada="no" por="periferico"/>
+    <funcion nombre="SYS_WKUP0" simulada="si" por="periferico"/>
   </patilla>
   <patilla n="24" nombre="PA1" clase="es" nodo="PA1">
     <funcion nombre="TIM2_CH2" modo="1" simulada="si"/>
@@ -153,7 +153,7 @@
     <funcion nombre="I2S3_WS" modo="6" simulada="si"/>
     <funcion nombre="SPI3_NSS" modo="6" simulada="si"/>
     <funcion nombre="USART2_CK" modo="7" simulada="si"/>
-    <funcion nombre="USB_OTG_HS_SOF" modo="12" simulada="no"/>
+    <funcion nombre="USB_OTG_HS_SOF" modo="12" simulada="si"/>
     <funcion nombre="DCMI_HSYNC" modo="13" simulada="si"/>
     <funcion nombre="ADC1_IN4" analogica="si" simulada="si" por="periferico"/>
     <funcion nombre="ADC2_IN4" analogica="si" simulada="si" por="periferico"/>
@@ -175,7 +175,7 @@
     <funcion nombre="TIM3_CH1" modo="2" simulada="si"/>
     <funcion nombre="TIM8_BKIN" modo="3" simulada="si"/>
     <funcion nombre="SPI1_MISO" modo="5" simulada="si"/>
-    <funcion nombre="I2S2_MCK" modo="6" simulada="no"/>
+    <funcion nombre="I2S2_MCK" modo="6" simulada="si"/>
     <funcion nombre="TIM13_CH1" modo="9" simulada="si"/>
     <funcion nombre="DCMI_PIXCLK" modo="13" simulada="si"/>
     <funcion nombre="ADC1_IN6" analogica="si" simulada="si" por="periferico"/>
@@ -184,7 +184,7 @@
   <patilla n="32" nombre="PA7" clase="es" nodo="PA7">
     <funcion nombre="TIM1_CH1N" modo="1" simulada="si"/>
     <funcion nombre="TIM3_CH2" modo="2" simulada="si"/>
-    <funcion nombre="TIM8_CH1N" modo="3" simulada="no"/>
+    <funcion nombre="TIM8_CH1N" modo="3" simulada="si"/>
     <funcion nombre="I2S1_SD" modo="5" simulada="si"/>
     <funcion nombre="SPI1_MOSI" modo="5" simulada="si"/>
     <funcion nombre="TIM14_CH1" modo="9" simulada="si"/>
@@ -200,7 +200,7 @@
     <funcion nombre="ADC2_IN14" analogica="si" simulada="si" por="periferico"/>
   </patilla>
   <patilla n="34" nombre="PC5" clase="es" nodo="PC5">
-    <funcion nombre="USART3_RX" modo="7" simulada="no"/>
+    <funcion nombre="USART3_RX" modo="7" simulada="si"/>
     <funcion nombre="SPDIFRX_IN3" modo="8" simulada="no"/>
     <funcion nombre="FMC_SDCKE0" modo="12" simulada="no"/>
     <funcion nombre="ADC1_IN15" analogica="si" simulada="si" por="periferico"/>
@@ -212,9 +212,9 @@
     <funcion nombre="TIM8_CH2N" modo="3" simulada="si"/>
     <funcion nombre="I2S3_SD" modo="7" simulada="si"/>
     <funcion nombre="SPI3_MOSI" modo="7" simulada="si"/>
-    <funcion nombre="UART4_CTS" modo="8" simulada="no"/>
+    <funcion nombre="UART4_CTS" modo="8" simulada="si"/>
     <funcion nombre="USB_OTG_HS_ULPI_D1" modo="10" simulada="si"/>
-    <funcion nombre="SDIO_D1" modo="12" simulada="no"/>
+    <funcion nombre="SDIO_D1" modo="12" simulada="si"/>
     <funcion nombre="ADC1_IN8" analogica="si" simulada="si" por="periferico"/>
     <funcion nombre="ADC2_IN8" analogica="si" simulada="si" por="periferico"/>
   </patilla>
@@ -223,29 +223,29 @@
     <funcion nombre="TIM3_CH4" modo="2" simulada="si"/>
     <funcion nombre="TIM8_CH3N" modo="3" simulada="si"/>
     <funcion nombre="USB_OTG_HS_ULPI_D2" modo="10" simulada="si"/>
-    <funcion nombre="SDIO_D2" modo="12" simulada="no"/>
+    <funcion nombre="SDIO_D2" modo="12" simulada="si"/>
     <funcion nombre="ADC1_IN9" analogica="si" simulada="si" por="periferico"/>
     <funcion nombre="ADC2_IN9" analogica="si" simulada="si" por="periferico"/>
   </patilla>
   <patilla n="37" nombre="PB2" clase="es" nodo="PB2">
-    <funcion nombre="TIM2_CH4" modo="1" simulada="no"/>
+    <funcion nombre="TIM2_CH4" modo="1" simulada="si"/>
     <funcion nombre="SAI1_SD_A" modo="6" simulada="si"/>
     <funcion nombre="I2S3_SD" modo="7" simulada="si"/>
     <funcion nombre="SPI3_MOSI" modo="7" simulada="si"/>
     <funcion nombre="QUADSPI_CLK" modo="9" simulada="si"/>
-    <funcion nombre="USB_OTG_HS_ULPI_D4" modo="10" simulada="no"/>
-    <funcion nombre="SDIO_CK" modo="12" simulada="no"/>
+    <funcion nombre="USB_OTG_HS_ULPI_D4" modo="10" simulada="si"/>
+    <funcion nombre="SDIO_CK" modo="12" simulada="si"/>
   </patilla>
   <patilla n="38" nombre="PE7" clase="es" nodo="PE7">
-    <funcion nombre="TIM1_ETR" modo="1" simulada="no"/>
-    <funcion nombre="UART5_RX" modo="8" simulada="no"/>
+    <funcion nombre="TIM1_ETR" modo="1" simulada="si"/>
+    <funcion nombre="UART5_RX" modo="8" simulada="si"/>
     <funcion nombre="QUADSPI_BK2_IO0" modo="10" simulada="no"/>
     <funcion nombre="FMC_D4" modo="12" simulada="si"/>
     <funcion nombre="FMC_DA4" modo="12" simulada="si"/>
   </patilla>
   <patilla n="39" nombre="PE8" clase="es" nodo="PE8">
-    <funcion nombre="TIM1_CH1N" modo="1" simulada="no"/>
-    <funcion nombre="UART5_TX" modo="8" simulada="no"/>
+    <funcion nombre="TIM1_CH1N" modo="1" simulada="si"/>
+    <funcion nombre="UART5_TX" modo="8" simulada="si"/>
     <funcion nombre="QUADSPI_BK2_IO1" modo="10" simulada="no"/>
     <funcion nombre="FMC_D5" modo="12" simulada="si"/>
     <funcion nombre="FMC_DA5" modo="12" simulada="si"/>
@@ -255,10 +255,10 @@
     <funcion nombre="QUADSPI_BK2_IO2" modo="10" simulada="no"/>
     <funcion nombre="FMC_D6" modo="12" simulada="si"/>
     <funcion nombre="FMC_DA6" modo="12" simulada="si"/>
-    <funcion nombre="DAC_EXTI9" simulada="no" por="periferico"/>
+    <funcion nombre="DAC_EXTI9" simulada="si" por="periferico"/>
   </patilla>
   <patilla n="41" nombre="PE10" clase="es" nodo="PE10">
-    <funcion nombre="TIM1_CH2N" modo="1" simulada="no"/>
+    <funcion nombre="TIM1_CH2N" modo="1" simulada="si"/>
     <funcion nombre="QUADSPI_BK2_IO3" modo="10" simulada="no"/>
     <funcion nombre="FMC_D7" modo="12" simulada="si"/>
     <funcion nombre="FMC_DA7" modo="12" simulada="si"/>
@@ -269,12 +269,12 @@
     <funcion nombre="SAI2_SD_B" modo="10" simulada="si"/>
     <funcion nombre="FMC_D8" modo="12" simulada="si"/>
     <funcion nombre="FMC_DA8" modo="12" simulada="si"/>
-    <funcion nombre="ADC1_EXTI11" simulada="no" por="periferico"/>
-    <funcion nombre="ADC2_EXTI11" simulada="no" por="periferico"/>
-    <funcion nombre="ADC3_EXTI11" simulada="no" por="periferico"/>
+    <funcion nombre="ADC1_EXTI11" simulada="si" por="periferico"/>
+    <funcion nombre="ADC2_EXTI11" simulada="si" por="periferico"/>
+    <funcion nombre="ADC3_EXTI11" simulada="si" por="periferico"/>
   </patilla>
   <patilla n="43" nombre="PE12" clase="es" nodo="PE12">
-    <funcion nombre="TIM1_CH3N" modo="1" simulada="no"/>
+    <funcion nombre="TIM1_CH3N" modo="1" simulada="si"/>
     <funcion nombre="SPI4_SCK" modo="5" simulada="si"/>
     <funcion nombre="SAI2_SCK_B" modo="10" simulada="si"/>
     <funcion nombre="FMC_D9" modo="12" simulada="si"/>
@@ -295,12 +295,12 @@
     <funcion nombre="FMC_DA11" modo="12" simulada="si"/>
   </patilla>
   <patilla n="46" nombre="PE15" clase="es" nodo="PE15">
-    <funcion nombre="TIM1_BKIN" modo="1" simulada="no"/>
+    <funcion nombre="TIM1_BKIN" modo="1" simulada="si"/>
     <funcion nombre="FMC_D12" modo="12" simulada="si"/>
     <funcion nombre="FMC_DA12" modo="12" simulada="si"/>
-    <funcion nombre="ADC1_EXTI15" simulada="no" por="periferico"/>
-    <funcion nombre="ADC2_EXTI15" simulada="no" por="periferico"/>
-    <funcion nombre="ADC3_EXTI15" simulada="no" por="periferico"/>
+    <funcion nombre="ADC1_EXTI15" simulada="si" por="periferico"/>
+    <funcion nombre="ADC2_EXTI15" simulada="si" por="periferico"/>
+    <funcion nombre="ADC3_EXTI15" simulada="si" por="periferico"/>
   </patilla>
   <patilla n="47" nombre="PB10" clase="es" nodo="PB10">
     <funcion nombre="TIM2_CH3" modo="1" simulada="si"/>
@@ -323,7 +323,7 @@
     <funcion nombre="USART3_CK" modo="7" simulada="si"/>
     <funcion nombre="CAN2_RX" modo="9" simulada="si"/>
     <funcion nombre="USB_OTG_HS_ULPI_D5" modo="10" simulada="si"/>
-    <funcion nombre="USB_OTG_HS_ID" modo="12" simulada="no"/>
+    <funcion nombre="USB_OTG_HS_ID" modo="12" simulada="si"/>
   </patilla>
   <patilla n="52" nombre="PB13" clase="es" nodo="PB13">
     <funcion nombre="TIM1_CH1N" modo="1" simulada="si"/>
@@ -332,27 +332,27 @@
     <funcion nombre="USART3_CTS" modo="7" simulada="si"/>
     <funcion nombre="CAN2_TX" modo="9" simulada="si"/>
     <funcion nombre="USB_OTG_HS_ULPI_D6" modo="10" simulada="si"/>
-    <funcion nombre="USB_OTG_HS_VBUS" simulada="no" por="periferico"/>
+    <funcion nombre="USB_OTG_HS_VBUS" simulada="si" por="periferico"/>
   </patilla>
   <patilla n="53" nombre="PB14" clase="es" nodo="PB14">
     <funcion nombre="TIM1_CH2N" modo="1" simulada="si"/>
-    <funcion nombre="TIM8_CH2N" modo="3" simulada="no"/>
+    <funcion nombre="TIM8_CH2N" modo="3" simulada="si"/>
     <funcion nombre="SPI2_MISO" modo="5" simulada="si"/>
     <funcion nombre="USART3_RTS" modo="7" simulada="si"/>
     <funcion nombre="TIM12_CH1" modo="9" simulada="si"/>
-    <funcion nombre="USB_OTG_HS_DM" modo="12" simulada="no"/>
+    <funcion nombre="USB_OTG_HS_DM" modo="12" simulada="si"/>
   </patilla>
   <patilla n="54" nombre="PB15" clase="es" nodo="PB15">
     <funcion nombre="RTC_REFIN" modo="0" simulada="no"/>
     <funcion nombre="TIM1_CH3N" modo="1" simulada="si"/>
-    <funcion nombre="TIM8_CH3N" modo="3" simulada="no"/>
+    <funcion nombre="TIM8_CH3N" modo="3" simulada="si"/>
     <funcion nombre="I2S2_SD" modo="5" simulada="si"/>
     <funcion nombre="SPI2_MOSI" modo="5" simulada="si"/>
     <funcion nombre="TIM12_CH2" modo="9" simulada="si"/>
-    <funcion nombre="USB_OTG_HS_DP" modo="12" simulada="no"/>
-    <funcion nombre="ADC1_EXTI15" simulada="no" por="periferico"/>
-    <funcion nombre="ADC2_EXTI15" simulada="no" por="periferico"/>
-    <funcion nombre="ADC3_EXTI15" simulada="no" por="periferico"/>
+    <funcion nombre="USB_OTG_HS_DP" modo="12" simulada="si"/>
+    <funcion nombre="ADC1_EXTI15" simulada="si" por="periferico"/>
+    <funcion nombre="ADC2_EXTI15" simulada="si" por="periferico"/>
+    <funcion nombre="ADC3_EXTI15" simulada="si" por="periferico"/>
   </patilla>
   <patilla n="55" nombre="PD8" clase="es" nodo="PD8">
     <funcion nombre="USART3_TX" modo="7" simulada="si"/>
@@ -364,27 +364,27 @@
     <funcion nombre="USART3_RX" modo="7" simulada="si"/>
     <funcion nombre="FMC_D14" modo="12" simulada="si"/>
     <funcion nombre="FMC_DA14" modo="12" simulada="si"/>
-    <funcion nombre="DAC_EXTI9" simulada="no" por="periferico"/>
+    <funcion nombre="DAC_EXTI9" simulada="si" por="periferico"/>
   </patilla>
   <patilla n="57" nombre="PD10" clase="es" nodo="PD10">
-    <funcion nombre="USART3_CK" modo="7" simulada="no"/>
+    <funcion nombre="USART3_CK" modo="7" simulada="si"/>
     <funcion nombre="FMC_D15" modo="12" simulada="si"/>
     <funcion nombre="FMC_DA15" modo="12" simulada="si"/>
   </patilla>
   <patilla n="58" nombre="PD11" clase="es" nodo="PD11">
     <funcion nombre="FMPI2C1_SMBA" modo="4" simulada="no"/>
-    <funcion nombre="USART3_CTS" modo="7" simulada="no"/>
+    <funcion nombre="USART3_CTS" modo="7" simulada="si"/>
     <funcion nombre="QUADSPI_BK1_IO0" modo="9" simulada="si"/>
     <funcion nombre="SAI2_SD_A" modo="10" simulada="si"/>
     <funcion nombre="FMC_A16" modo="12" simulada="si"/>
-    <funcion nombre="ADC1_EXTI11" simulada="no" por="periferico"/>
-    <funcion nombre="ADC2_EXTI11" simulada="no" por="periferico"/>
-    <funcion nombre="ADC3_EXTI11" simulada="no" por="periferico"/>
+    <funcion nombre="ADC1_EXTI11" simulada="si" por="periferico"/>
+    <funcion nombre="ADC2_EXTI11" simulada="si" por="periferico"/>
+    <funcion nombre="ADC3_EXTI11" simulada="si" por="periferico"/>
   </patilla>
   <patilla n="59" nombre="PD12" clase="es" nodo="PD12">
     <funcion nombre="TIM4_CH1" modo="2" simulada="si"/>
     <funcion nombre="FMPI2C1_SCL" modo="4" simulada="si"/>
-    <funcion nombre="USART3_RTS" modo="7" simulada="no"/>
+    <funcion nombre="USART3_RTS" modo="7" simulada="si"/>
     <funcion nombre="QUADSPI_BK1_IO1" modo="9" simulada="si"/>
     <funcion nombre="SAI2_FS_A" modo="10" simulada="si"/>
     <funcion nombre="FMC_A17" modo="12" simulada="si"/>
@@ -408,9 +408,9 @@
     <funcion nombre="FMPI2C1_SDA" modo="4" simulada="si"/>
     <funcion nombre="FMC_D1" modo="12" simulada="si"/>
     <funcion nombre="FMC_DA1" modo="12" simulada="si"/>
-    <funcion nombre="ADC1_EXTI15" simulada="no" por="periferico"/>
-    <funcion nombre="ADC2_EXTI15" simulada="no" por="periferico"/>
-    <funcion nombre="ADC3_EXTI15" simulada="no" por="periferico"/>
+    <funcion nombre="ADC1_EXTI15" simulada="si" por="periferico"/>
+    <funcion nombre="ADC2_EXTI15" simulada="si" por="periferico"/>
+    <funcion nombre="ADC3_EXTI15" simulada="si" por="periferico"/>
   </patilla>
   <patilla n="63" nombre="PC6" clase="es" nodo="PC6">
     <funcion nombre="TIM3_CH1" modo="2" simulada="si"/>
@@ -425,8 +425,8 @@
     <funcion nombre="TIM3_CH2" modo="2" simulada="si"/>
     <funcion nombre="TIM8_CH2" modo="3" simulada="si"/>
     <funcion nombre="FMPI2C1_SDA" modo="4" simulada="si"/>
-    <funcion nombre="I2S2_CK" modo="5" simulada="no"/>
-    <funcion nombre="SPI2_SCK" modo="5" simulada="no"/>
+    <funcion nombre="I2S2_CK" modo="5" simulada="si"/>
+    <funcion nombre="SPI2_SCK" modo="5" simulada="si"/>
     <funcion nombre="I2S3_MCK" modo="6" simulada="si"/>
     <funcion nombre="SPDIFRX_IN1" modo="7" simulada="no"/>
     <funcion nombre="USART6_RX" modo="8" simulada="si"/>
@@ -437,8 +437,8 @@
     <funcion nombre="SYS_TRACED0" modo="0" simulada="no"/>
     <funcion nombre="TIM3_CH3" modo="2" simulada="si"/>
     <funcion nombre="TIM8_CH3" modo="3" simulada="si"/>
-    <funcion nombre="UART5_RTS" modo="7" simulada="no"/>
-    <funcion nombre="USART6_CK" modo="8" simulada="no"/>
+    <funcion nombre="UART5_RTS" modo="7" simulada="si"/>
+    <funcion nombre="USART6_CK" modo="8" simulada="si"/>
     <funcion nombre="SDIO_D0" modo="12" simulada="si"/>
     <funcion nombre="DCMI_D2" modo="13" simulada="si"/>
   </patilla>
@@ -448,51 +448,51 @@
     <funcion nombre="TIM8_CH4" modo="3" simulada="si"/>
     <funcion nombre="I2C3_SDA" modo="4" simulada="si"/>
     <funcion nombre="I2S_CKIN" modo="5" simulada="no"/>
-    <funcion nombre="UART5_CTS" modo="7" simulada="no"/>
+    <funcion nombre="UART5_CTS" modo="7" simulada="si"/>
     <funcion nombre="QUADSPI_BK1_IO0" modo="9" simulada="si"/>
     <funcion nombre="SDIO_D1" modo="12" simulada="si"/>
     <funcion nombre="DCMI_D3" modo="13" simulada="si"/>
-    <funcion nombre="DAC_EXTI9" simulada="no" por="periferico"/>
+    <funcion nombre="DAC_EXTI9" simulada="si" por="periferico"/>
   </patilla>
   <patilla n="67" nombre="PA8" clase="es" nodo="PA8">
     <funcion nombre="RCC_MCO_1" modo="0" simulada="si"/>
     <funcion nombre="TIM1_CH1" modo="1" simulada="si"/>
     <funcion nombre="I2C3_SCL" modo="4" simulada="si"/>
     <funcion nombre="USART1_CK" modo="7" simulada="si"/>
-    <funcion nombre="USB_OTG_FS_SOF" modo="10" simulada="no"/>
+    <funcion nombre="USB_OTG_FS_SOF" modo="10" simulada="si"/>
   </patilla>
   <patilla n="68" nombre="PA9" clase="es" nodo="PA9">
     <funcion nombre="TIM1_CH2" modo="1" simulada="si"/>
     <funcion nombre="I2C3_SMBA" modo="4" simulada="si"/>
-    <funcion nombre="I2S2_CK" modo="5" simulada="no"/>
-    <funcion nombre="SPI2_SCK" modo="5" simulada="no"/>
+    <funcion nombre="I2S2_CK" modo="5" simulada="si"/>
+    <funcion nombre="SPI2_SCK" modo="5" simulada="si"/>
     <funcion nombre="SAI1_SD_B" modo="6" simulada="si"/>
     <funcion nombre="USART1_TX" modo="7" simulada="si"/>
     <funcion nombre="DCMI_D0" modo="13" simulada="si"/>
-    <funcion nombre="DAC_EXTI9" simulada="no" por="periferico"/>
-    <funcion nombre="USB_OTG_FS_VBUS" simulada="no" por="periferico"/>
+    <funcion nombre="DAC_EXTI9" simulada="si" por="periferico"/>
+    <funcion nombre="USB_OTG_FS_VBUS" simulada="si" por="periferico"/>
   </patilla>
   <patilla n="69" nombre="PA10" clase="es" nodo="PA10">
     <funcion nombre="TIM1_CH3" modo="1" simulada="si"/>
     <funcion nombre="USART1_RX" modo="7" simulada="si"/>
-    <funcion nombre="USB_OTG_FS_ID" modo="10" simulada="no"/>
+    <funcion nombre="USB_OTG_FS_ID" modo="10" simulada="si"/>
     <funcion nombre="DCMI_D1" modo="13" simulada="si"/>
   </patilla>
   <patilla n="70" nombre="PA11" clase="es" nodo="PA11">
     <funcion nombre="TIM1_CH4" modo="1" simulada="si"/>
     <funcion nombre="USART1_CTS" modo="7" simulada="si"/>
     <funcion nombre="CAN1_RX" modo="9" simulada="si"/>
-    <funcion nombre="USB_OTG_FS_DM" modo="10" simulada="no"/>
-    <funcion nombre="ADC1_EXTI11" simulada="no" por="periferico"/>
-    <funcion nombre="ADC2_EXTI11" simulada="no" por="periferico"/>
-    <funcion nombre="ADC3_EXTI11" simulada="no" por="periferico"/>
+    <funcion nombre="USB_OTG_FS_DM" modo="10" simulada="si"/>
+    <funcion nombre="ADC1_EXTI11" simulada="si" por="periferico"/>
+    <funcion nombre="ADC2_EXTI11" simulada="si" por="periferico"/>
+    <funcion nombre="ADC3_EXTI11" simulada="si" por="periferico"/>
   </patilla>
   <patilla n="71" nombre="PA12" clase="es" nodo="PA12">
     <funcion nombre="TIM1_ETR" modo="1" simulada="si"/>
     <funcion nombre="USART1_RTS" modo="7" simulada="si"/>
     <funcion nombre="SAI2_FS_B" modo="8" simulada="si"/>
     <funcion nombre="CAN1_TX" modo="9" simulada="si"/>
-    <funcion nombre="USB_OTG_FS_DP" modo="10" simulada="no"/>
+    <funcion nombre="USB_OTG_FS_DP" modo="10" simulada="si"/>
   </patilla>
   <patilla n="72" nombre="PA13" clase="es" nodo="PA13">
     <funcion nombre="SYS_JTMS-SWDIO" modo="0" simulada="si"/>
@@ -512,10 +512,10 @@
     <funcion nombre="SPI1_NSS" modo="5" simulada="si"/>
     <funcion nombre="I2S3_WS" modo="6" simulada="si"/>
     <funcion nombre="SPI3_NSS" modo="6" simulada="si"/>
-    <funcion nombre="UART4_RTS" modo="8" simulada="no"/>
-    <funcion nombre="ADC1_EXTI15" simulada="no" por="periferico"/>
-    <funcion nombre="ADC2_EXTI15" simulada="no" por="periferico"/>
-    <funcion nombre="ADC3_EXTI15" simulada="no" por="periferico"/>
+    <funcion nombre="UART4_RTS" modo="8" simulada="si"/>
+    <funcion nombre="ADC1_EXTI15" simulada="si" por="periferico"/>
+    <funcion nombre="ADC2_EXTI15" simulada="si" por="periferico"/>
+    <funcion nombre="ADC3_EXTI15" simulada="si" por="periferico"/>
   </patilla>
   <patilla n="78" nombre="PC10" clase="es" nodo="PC10">
     <funcion nombre="I2S3_CK" modo="6" simulada="si"/>
@@ -533,30 +533,30 @@
     <funcion nombre="QUADSPI_BK2_NCS" modo="9" simulada="si"/>
     <funcion nombre="SDIO_D3" modo="12" simulada="si"/>
     <funcion nombre="DCMI_D4" modo="13" simulada="si"/>
-    <funcion nombre="ADC1_EXTI11" simulada="no" por="periferico"/>
-    <funcion nombre="ADC2_EXTI11" simulada="no" por="periferico"/>
-    <funcion nombre="ADC3_EXTI11" simulada="no" por="periferico"/>
+    <funcion nombre="ADC1_EXTI11" simulada="si" por="periferico"/>
+    <funcion nombre="ADC2_EXTI11" simulada="si" por="periferico"/>
+    <funcion nombre="ADC3_EXTI11" simulada="si" por="periferico"/>
   </patilla>
   <patilla n="80" nombre="PC12" clase="es" nodo="PC12">
-    <funcion nombre="I2C2_SDA" modo="4" simulada="no"/>
+    <funcion nombre="I2C2_SDA" modo="4" simulada="si"/>
     <funcion nombre="I2S3_SD" modo="6" simulada="si"/>
     <funcion nombre="SPI3_MOSI" modo="6" simulada="si"/>
-    <funcion nombre="USART3_CK" modo="7" simulada="no"/>
+    <funcion nombre="USART3_CK" modo="7" simulada="si"/>
     <funcion nombre="UART5_TX" modo="8" simulada="si"/>
     <funcion nombre="SDIO_CK" modo="12" simulada="si"/>
     <funcion nombre="DCMI_D9" modo="13" simulada="si"/>
   </patilla>
   <patilla n="81" nombre="PD0" clase="es" nodo="PD0">
     <funcion nombre="SPI4_MISO" modo="5" simulada="si"/>
-    <funcion nombre="I2S3_SD" modo="6" simulada="no"/>
-    <funcion nombre="SPI3_MOSI" modo="6" simulada="no"/>
+    <funcion nombre="I2S3_SD" modo="6" simulada="si"/>
+    <funcion nombre="SPI3_MOSI" modo="6" simulada="si"/>
     <funcion nombre="CAN1_RX" modo="9" simulada="si"/>
     <funcion nombre="FMC_D2" modo="12" simulada="si"/>
     <funcion nombre="FMC_DA2" modo="12" simulada="si"/>
   </patilla>
   <patilla n="82" nombre="PD1" clase="es" nodo="PD1">
-    <funcion nombre="I2S2_WS" modo="7" simulada="no"/>
-    <funcion nombre="SPI2_NSS" modo="7" simulada="no"/>
+    <funcion nombre="I2S2_WS" modo="7" simulada="si"/>
+    <funcion nombre="SPI2_NSS" modo="7" simulada="si"/>
     <funcion nombre="CAN1_TX" modo="9" simulada="si"/>
     <funcion nombre="FMC_D3" modo="12" simulada="si"/>
     <funcion nombre="FMC_DA3" modo="12" simulada="si"/>
@@ -569,15 +569,15 @@
   </patilla>
   <patilla n="84" nombre="PD3" clase="es" nodo="PD3">
     <funcion nombre="SYS_TRACED1" modo="0" simulada="no"/>
-    <funcion nombre="I2S2_CK" modo="5" simulada="no"/>
-    <funcion nombre="SPI2_SCK" modo="5" simulada="no"/>
-    <funcion nombre="USART2_CTS" modo="7" simulada="no"/>
+    <funcion nombre="I2S2_CK" modo="5" simulada="si"/>
+    <funcion nombre="SPI2_SCK" modo="5" simulada="si"/>
+    <funcion nombre="USART2_CTS" modo="7" simulada="si"/>
     <funcion nombre="QUADSPI_CLK" modo="9" simulada="si"/>
     <funcion nombre="FMC_CLK" modo="12" simulada="no"/>
-    <funcion nombre="DCMI_D5" modo="13" simulada="no"/>
+    <funcion nombre="DCMI_D5" modo="13" simulada="si"/>
   </patilla>
   <patilla n="85" nombre="PD4" clase="es" nodo="PD4">
-    <funcion nombre="USART2_RTS" modo="7" simulada="no"/>
+    <funcion nombre="USART2_RTS" modo="7" simulada="si"/>
     <funcion nombre="FMC_NOE" modo="12" simulada="si"/>
   </patilla>
   <patilla n="86" nombre="PD5" clase="es" nodo="PD5">
@@ -585,22 +585,22 @@
     <funcion nombre="FMC_NWE" modo="12" simulada="si"/>
   </patilla>
   <patilla n="87" nombre="PD6" clase="es" nodo="PD6">
-    <funcion nombre="I2S3_SD" modo="5" simulada="no"/>
-    <funcion nombre="SPI3_MOSI" modo="5" simulada="no"/>
+    <funcion nombre="I2S3_SD" modo="5" simulada="si"/>
+    <funcion nombre="SPI3_MOSI" modo="5" simulada="si"/>
     <funcion nombre="SAI1_SD_A" modo="6" simulada="si"/>
     <funcion nombre="USART2_RX" modo="7" simulada="si"/>
     <funcion nombre="FMC_NWAIT" modo="12" simulada="si"/>
-    <funcion nombre="DCMI_D10" modo="13" simulada="no"/>
+    <funcion nombre="DCMI_D10" modo="13" simulada="si"/>
   </patilla>
   <patilla n="88" nombre="PD7" clase="es" nodo="PD7">
-    <funcion nombre="USART2_CK" modo="7" simulada="no"/>
+    <funcion nombre="USART2_CK" modo="7" simulada="si"/>
     <funcion nombre="SPDIFRX_IN0" modo="8" simulada="no"/>
     <funcion nombre="FMC_NE1" modo="12" simulada="si"/>
   </patilla>
   <patilla n="89" nombre="PB3" clase="es" nodo="PB3">
     <funcion nombre="SYS_JTDO-SWO" modo="0" simulada="si"/>
     <funcion nombre="TIM2_CH2" modo="1" simulada="si"/>
-    <funcion nombre="I2C2_SDA" modo="4" simulada="no"/>
+    <funcion nombre="I2C2_SDA" modo="4" simulada="si"/>
     <funcion nombre="I2S1_CK" modo="5" simulada="si"/>
     <funcion nombre="SPI1_SCK" modo="5" simulada="si"/>
     <funcion nombre="I2S3_CK" modo="6" simulada="si"/>
@@ -609,11 +609,11 @@
   <patilla n="90" nombre="PB4" clase="es" nodo="PB4">
     <funcion nombre="SYS_JTRST" modo="0" simulada="si"/>
     <funcion nombre="TIM3_CH1" modo="2" simulada="si"/>
-    <funcion nombre="I2C3_SDA" modo="4" simulada="no"/>
+    <funcion nombre="I2C3_SDA" modo="4" simulada="si"/>
     <funcion nombre="SPI1_MISO" modo="5" simulada="si"/>
     <funcion nombre="SPI3_MISO" modo="6" simulada="si"/>
-    <funcion nombre="I2S2_WS" modo="7" simulada="no"/>
-    <funcion nombre="SPI2_NSS" modo="7" simulada="no"/>
+    <funcion nombre="I2S2_WS" modo="7" simulada="si"/>
+    <funcion nombre="SPI2_NSS" modo="7" simulada="si"/>
   </patilla>
   <patilla n="91" nombre="PB5" clase="es" nodo="PB5">
     <funcion nombre="TIM3_CH2" modo="2" simulada="si"/>
@@ -647,8 +647,8 @@
   </patilla>
   <patilla n="94" nombre="BOOT0" clase="arranque" nodo="BOOT0"/>
   <patilla n="95" nombre="PB8" clase="es" nodo="PB8">
-    <funcion nombre="TIM2_CH1" modo="1" simulada="no"/>
-    <funcion nombre="TIM2_ETR" modo="1" simulada="no"/>
+    <funcion nombre="TIM2_CH1" modo="1" simulada="si"/>
+    <funcion nombre="TIM2_ETR" modo="1" simulada="si"/>
     <funcion nombre="TIM4_CH3" modo="2" simulada="si"/>
     <funcion nombre="TIM10_CH1" modo="3" simulada="si"/>
     <funcion nombre="I2C1_SCL" modo="4" simulada="si"/>
@@ -657,17 +657,17 @@
     <funcion nombre="DCMI_D6" modo="13" simulada="si"/>
   </patilla>
   <patilla n="96" nombre="PB9" clase="es" nodo="PB9">
-    <funcion nombre="TIM2_CH2" modo="1" simulada="no"/>
+    <funcion nombre="TIM2_CH2" modo="1" simulada="si"/>
     <funcion nombre="TIM4_CH4" modo="2" simulada="si"/>
     <funcion nombre="TIM11_CH1" modo="3" simulada="si"/>
     <funcion nombre="I2C1_SDA" modo="4" simulada="si"/>
-    <funcion nombre="I2S2_WS" modo="5" simulada="no"/>
-    <funcion nombre="SPI2_NSS" modo="5" simulada="no"/>
+    <funcion nombre="I2S2_WS" modo="5" simulada="si"/>
+    <funcion nombre="SPI2_NSS" modo="5" simulada="si"/>
     <funcion nombre="SAI1_FS_B" modo="6" simulada="si"/>
     <funcion nombre="CAN1_TX" modo="9" simulada="si"/>
     <funcion nombre="SDIO_D5" modo="12" simulada="si"/>
     <funcion nombre="DCMI_D7" modo="13" simulada="si"/>
-    <funcion nombre="DAC_EXTI9" simulada="no" por="periferico"/>
+    <funcion nombre="DAC_EXTI9" simulada="si" por="periferico"/>
   </patilla>
   <patilla n="97" nombre="PE0" clase="es" nodo="PE0">
     <funcion nombre="TIM4_ETR" modo="2" simulada="si"/>

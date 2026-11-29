@@ -216,6 +216,18 @@ public:
     sc_core::sc_signal<bool> ulpi_ck_in{"ulpi_ck_in"}, ulpi_dir_in{"ulpi_dir_in"},
                              ulpi_nxt_in{"ulpi_nxt_in"}, ulpi_stp_out{"ulpi_stp_out"};
     sc_core::sc_vector<sc_core::sc_signal<bool>> ulpi_d_out, ulpi_d_oe, ulpi_d_in;
+    // ---- El pin SOF (AF10 en el FS, AF12 en el HS) -------------------------
+    // Un pulso de 20 ciclos de HCLK en cada SOF: el que el anfitrión manda o
+    // el que el dispositivo recibe, si GCCFG.SOFOUTEN [RM0390, §31.8.1 y
+    // §31.8.2; RM0090, §34.8]. Es para ver la trama con un osciloscopio, o
+    // para engancharle un temporizador (el TIM2 tiene ITR1 para eso).
+    sc_core::sc_signal<bool> sof_out{"sof_out"}, sof_oe{"sof_oe"};
+    // ---- DP, DM e ID por su número de AF ----------------------------------
+    // Son del PHY, que los gobierna por el nodo analógico (bind_phy,
+    // bind_id): el número de AF solo le quita el pad al GPIO para que no se
+    // pelee con el transceptor. Esta señal, siempre a cero, es la
+    // habilitación de salida digital que el mux ve en esa ranura.
+    sc_core::sc_signal<bool> pad_phy{"pad_phy"};
 
     OtgBase(sc_core::sc_module_name nm, uint32_t base, uint32_t size,
             const OtgCaps& c)
@@ -230,6 +242,7 @@ public:
         SC_HAS_PROCESS(OtgBase);
         SC_THREAD(motor_proc);
         SC_THREAD(pines_proc);
+        SC_THREAD(sof_pin_proc);
         SC_METHOD(rst_proc);   sensitive << rst_n;   dont_initialize();
         SC_METHOD(pub_proc);   sensitive << pub_ev_; dont_initialize();
         SC_METHOD(phy_proc);   sensitive << phy_ev_ << clk48_hz << clk_en;
@@ -449,6 +462,19 @@ protected:
     uint32_t vbus_mv_ = 0;
     UsbLinea linea_ = UsbLinea::Desconectado;
     unsigned n_sof_ = 0, n_in_ = 0, n_out_ = 0, n_dma_wr_ = 0, n_dma_rd_ = 0;
+    sc_core::sc_event sof_ev_;
+    // El pulso del pin SOF: 20 ciclos de HCLK, con SOFOUTEN
+    void sof_pin_proc() {
+        sof_oe.write(true);
+        for (;;) {
+            wait(sof_ev_);
+            if (!(gccfg_ & CCFG_SOFOUTEN)) continue;
+            const double hz = clk_hz.read() > 0.0 ? clk_hz.read() : 16.0e6;
+            sof_out.write(true);
+            wait(sc_core::sc_time(20.0 / hz, sc_core::SC_SEC));
+            sof_out.write(false);
+        }
+    }
     sc_core::sc_time t_actividad_{sc_core::SC_ZERO_TIME};
     sc_core::sc_time t_se0_{sc_core::SC_ZERO_TIME};
     sc_core::sc_time t_sof_{sc_core::SC_ZERO_TIME};
@@ -1376,6 +1402,7 @@ inline uint8_t OtgBase::transaccion(uint8_t pid, uint8_t addr, uint8_t ep,
 // llegar durante 3 ms, hay que suspenderse [IR, §12.15.1].
 inline void OtgBase::sof(uint16_t trama) {
     if (!caps.device) return;
+    sof_ev_.notify(sc_core::SC_ZERO_TIME);
     ++n_sof_;
     dsts_ = (dsts_ & ~0x003FFF00u) | (uint32_t(trama & 0x3FFFu) << 8);
     t_actividad_ = sc_core::sc_time_stamp();
@@ -1533,6 +1560,7 @@ inline void OtgBase::motor_proc() {
                 t_sof_ = sc_core::sc_time_stamp();
                 hfnum_ = (hfnum_ & ~0xFFFFu) | ((hfnum_ + 1u) & 0x3FFFu);
                 ++n_sof_;
+                sof_ev_.notify(sc_core::SC_ZERO_TIME);
                 set_int(INT_SOF);
                 if (dispo_) dispo_->sof(uint16_t(hfnum_ & 0x3FFFu));
             }

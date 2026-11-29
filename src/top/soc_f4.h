@@ -124,7 +124,9 @@ SC_MODULE(SocF4) {
     Cryp    cryp{"cryp"};
     Hash    hash{"hash"};
     CrcUnit crc{"crc"};
-    Fsmc    fsmc{"fsmc"};
+    // Con los puertos F y G, el bus entero; sin ellos, el del LQFP100
+    FsmcBase fsmc{"fsmc", mcu.enc.hay_puerto(5) ? CAPS_FSMC_F407_COMPLETO
+                                                : CAPS_FSMC_F407};
 
     // Los catorce temporizadores salen del MISMO modelo; el tipo de cada uno lo
     // fija el parámetro de plantilla con los rasgos de su familia (periph/timers.h).
@@ -138,8 +140,14 @@ SC_MODULE(SocF4) {
 
     Usart usart1{"usart1", addr::USART1_B}, usart2{"usart2", addr::USART2_B};
     Usart usart3{"usart3", addr::USART3_B};
-    // UART4/5 son la variante reducida: el tipo lo dice (véase periph/usart.h)
-    Uart  uart4{"uart4", addr::UART4_B}, uart5{"uart5", addr::UART5_B};
+    // UART4/5 son la variante reducida (véase periph/usart.h). En el F446
+    // llevan además control de flujo por hardware, CTS y RTS con sus pines
+    // [RM0390, tabla 148]; en el F405/407/415/417, no [IR, §12.4.1]. Por eso
+    // los rasgos salen del descriptor y no del tipo.
+    UsartBase uart4{"uart4", addr::UART4_B,
+                    mcu.perif.alguno_f446() ? CAPS_UART_FLUJO : CAPS_UART};
+    UsartBase uart5{"uart5", addr::UART5_B,
+                    mcu.perif.alguno_f446() ? CAPS_UART_FLUJO : CAPS_UART};
     Usart usart6{"usart6", addr::USART6_B};
     // Las cinco instancias del bloque SPI/I2S salen del MISMO modelo; el tipo de
     // cada una lo fija el parámetro de plantilla con sus rasgos (periph/spi.h).
@@ -224,6 +232,7 @@ SC_MODULE(SocF4) {
     sc_core::sc_signal<uint8_t> s_lp_mode{"s_lp_mode"};      // LpMode (PWR -> todos)
     sc_core::sc_signal<bool>    s_stop_req{"s_stop_req"}, s_standby{"s_standby"};
     sc_core::sc_signal<bool>    s_ewup{"s_ewup"}, s_bre{"s_bre"};
+    sc_core::sc_signal<bool>    s_ewup2{"s_ewup2"};   // F446: WKUP2 en PC13
     sc_core::sc_signal<unsigned> s_periph_on{"s_periph_on"};
     sc_core::sc_signal<uint8_t> s_dbg_lp{"s_dbg_lp"};        // DBGMCU_CR[2:0]
     sc_core::sc_signal<bool>    s_dbg_stby{"s_dbg_stby"};    // DBG_STANDBY suelto
@@ -326,7 +335,7 @@ SC_MODULE(SocF4) {
                    return new GpioPort(n, unsigned(i)); }),
           spi1("spi1", addr::SPI1_B,
                caps.perif.i2s1 ? CAPS_SPI_APB2_I2S : CAPS_SPI_APB2),
-          pwr("pwr", caps.arbol.over_drive),
+          pwr("pwr", caps.arbol.over_drive, caps.perif.alguno_f446()),
           s_irq("s_irq", caps.nucleo.n_irq) {
         SC_HAS_PROCESS(SocF4);
         bind_clocks_resets();
@@ -789,8 +798,27 @@ inline void SocF4::bind_gpio_pins() {
         pinmux.connect_af(2, 12, 13, af_in(&dcmi.d_in[9]));    // PC12
         pinmux.connect_af(1,  5, 13, af_in(&dcmi.d_in[10]));   // PB5
         pinmux.connect_af(3,  2, 13, af_in(&dcmi.d_in[11]));   // PD2
-        // D12 y D13: sin pin en este encapsulado. Sus señales existen en el
-        // periférico y nadie las conduce nunca.
+        // D12 y D13 solo salen por los puertos F, G e I: en el LQFP100 no
+        // tienen pin. En el F446, D12 sale también por PG6 y D13 por PG7.
+        pinmux.connect_af(5, 11, 13, af_in(&dcmi.d_in[12]));   // PF11
+        pinmux.connect_af(6, 15, 13, af_in(&dcmi.d_in[13]));   // PG15
+        if (!mcu.perif.alguno_f446())
+            pinmux.connect_af(8,  0, 13, af_in(&dcmi.d_in[13]));  // PI0
+        // Los de los puertos H e I (F407/F417; el F446 no tiene esos pads)
+        pinmux.connect_af(7,  8, 13, af_in(&dcmi.hsync_in));  // PH8 DCMI_HSYNC
+        pinmux.connect_af(7,  9, 13, af_in(&dcmi.d_in[0]));  // PH9 DCMI_D0
+        pinmux.connect_af(7, 10, 13, af_in(&dcmi.d_in[1]));  // PH10 DCMI_D1
+        pinmux.connect_af(7, 11, 13, af_in(&dcmi.d_in[2]));  // PH11 DCMI_D2
+        pinmux.connect_af(7, 12, 13, af_in(&dcmi.d_in[3]));  // PH12 DCMI_D3
+        pinmux.connect_af(7, 14, 13, af_in(&dcmi.d_in[4]));  // PH14 DCMI_D4
+        pinmux.connect_af(7, 15, 13, af_in(&dcmi.d_in[11]));  // PH15 DCMI_D11
+        pinmux.connect_af(8,  1, 13, af_in(&dcmi.d_in[8]));  // PI1 DCMI_D8
+        pinmux.connect_af(8,  2, 13, af_in(&dcmi.d_in[9]));  // PI2 DCMI_D9
+        pinmux.connect_af(8,  3, 13, af_in(&dcmi.d_in[10]));  // PI3 DCMI_D10
+        pinmux.connect_af(8,  4, 13, af_in(&dcmi.d_in[5]));  // PI4 DCMI_D5
+        pinmux.connect_af(8,  5, 13, af_in(&dcmi.vsync_in));  // PI5 DCMI_VSYNC
+        pinmux.connect_af(8,  6, 13, af_in(&dcmi.d_in[6]));  // PI6 DCMI_D6
+        pinmux.connect_af(8,  7, 13, af_in(&dcmi.d_in[7]));  // PI7 DCMI_D7
         pinmux.connect_af(0,  4, 13, af_in(&dcmi.hsync_in));   // PA4
         pinmux.connect_af(1,  7, 13, af_in(&dcmi.vsync_in));   // PB7
         pinmux.connect_af(0,  6, 13, af_in(&dcmi.pixclk_in));  // PA6
@@ -820,12 +848,48 @@ inline void SocF4::bind_gpio_pins() {
     for (unsigned i = 0; i < 16; ++i)
         pinmux.connect_af(d_pin[i][0], d_pin[i][1], 12,
                           af_io(&fsmc.d_out[i], &fsmc.d_oe[i], &fsmc.d_in[i]));
-    // Direcciones A16-A23: las únicas que salen al encapsulado.
+    // Direcciones A16-A23: las únicas que salen al LQFP100.
     static const unsigned a_pin[8][2] = {
         {3, 11}, {3, 12}, {3, 13}, {4, 3}, {4, 4}, {4, 5}, {4, 6}, {4, 2}
     };
     for (unsigned i = 0; i < 8; ++i)
-        pinmux.connect_af(a_pin[i][0], a_pin[i][1], 12, af_out(&fsmc.a_out[i]));
+        pinmux.connect_af(a_pin[i][0], a_pin[i][1], 12, af_out(&fsmc.a_out[16 + i]));
+    // A0-A15, A24 y A25: en los puertos F y G, que solo tienen los
+    // encapsulados de 144 y 176 patillas [Open Pin Data; DS8626, tabla 9]
+    static const unsigned a_bajo[16][2] = {
+        {5, 0}, {5, 1}, {5, 2}, {5, 3}, {5, 4}, {5, 5}, {5, 12}, {5, 13},
+        {5, 14}, {5, 15}, {6, 0}, {6, 1}, {6, 2}, {6, 3}, {6, 4}, {6, 5}
+    };
+    for (unsigned i = 0; i < 16; ++i)
+        pinmux.connect_af(a_bajo[i][0], a_bajo[i][1], 12, af_out(&fsmc.a_out[i]));
+    pinmux.connect_af(6, 13, 12, af_out(&fsmc.a_out[24]));   // PG13 A24
+    pinmux.connect_af(6, 14, 12, af_out(&fsmc.a_out[25]));   // PG14 A25
+    // NE2/NCE3, NE3/NCE4_1 y NE4
+    pinmux.connect_af(6,  9, 12, af_out(&fsmc.ne[1]));       // PG9
+    pinmux.connect_af(6, 10, 12, af_out(&fsmc.ne[2]));       // PG10
+    pinmux.connect_af(6, 12, 12, af_out(&fsmc.ne[3]));       // PG12
+    // La interrupción del banco 3 (INT3), que el F446 también tiene
+    pinmux.connect_af(6,  7, 12, af(nullptr, nullptr, &fsmc.int3_in, false));   // PG7
+    if (!mcu.perif.alguno_f446()) {
+        // Lo que solo tiene el FSMC del F405/407/415/417, y no el FMC del
+        // F446: la segunda NAND (INT2) y la PC Card
+        pinmux.connect_af(6,  6, 12, af(nullptr, nullptr, &fsmc.int2_in, false));  // PG6 INT2
+        pinmux.connect_af(5, 10, 12, af(nullptr, nullptr, &fsmc.intr_in, false));  // PF10 INTR
+        pinmux.connect_af(5,  9, 12, af(nullptr, nullptr, &fsmc.cd_in, false));    // PF9 CD
+        pinmux.connect_af(5,  6, 12, af_out(&fsmc.niord));     // PF6  NIORD
+        pinmux.connect_af(5,  7, 12, af_out(&fsmc.nreg));      // PF7  NREG
+        pinmux.connect_af(5,  8, 12, af_out(&fsmc.niowr));     // PF8  NIOWR
+        pinmux.connect_af(6, 11, 12, af_out(&fsmc.nce4_2));    // PG11 NCE4_2
+    } else {
+        // En el F446 la NAND tiene CLE y ALE con su nombre, sin número de AF:
+        // son A16 y A17 [Open Pin Data, GPIO-STM32F446]
+        // Solo en los de 144 patillas: es la única referencia del F446 con
+        // la NAND completa, con su INT3 en el puerto G
+        if (mcu.enc.hay_puerto(6)) {
+            pinmux.adicional(3, 11, "FMC_CLE", &fsmc.a_out[16]);
+            pinmux.adicional(3, 12, "FMC_ALE", &fsmc.a_out[17]);
+        }
+    }
     pinmux.connect_af(3,  4, 12, af_out(&fsmc.noe));      // PD4  NOE
     pinmux.connect_af(3,  5, 12, af_out(&fsmc.nwe));      // PD5  NWE
     pinmux.connect_af(1,  7, 12, af_out(&fsmc.nl));       // PB7  NL (NADV)

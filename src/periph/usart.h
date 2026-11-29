@@ -59,6 +59,8 @@ struct UsartCaps {
 // Las dos variantes del STM32F407VG [IR, §12.4.1]
 inline constexpr UsartCaps CAPS_USART{true,  true,  true,  true, true, true, "USART"};
 inline constexpr UsartCaps CAPS_UART {false, false, false, true, true, true, "UART"};
+// La UART4/5 del F446: la misma, con CTS/RTS por hardware [RM0390, tabla 148]
+inline constexpr UsartCaps CAPS_UART_FLUJO{false, true, false, true, true, true, "UART"};
 
 // ---------------------------------------------------------------------------
 // Implementación común. Recibe los rasgos por el constructor: este es el punto

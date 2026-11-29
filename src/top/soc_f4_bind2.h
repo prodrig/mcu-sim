@@ -136,9 +136,23 @@ inline void SocF4::bind_periph_common() {
                                          2,-1,-1,-1,-1,-1, 7,-1};
     static const int JEXTSEL_SRC[16] = {-1, 0,-1, 1,-1,-1,-1,-1,
                                         -1, 3,-1, 4,-1,-1,-1,-1};
-    for (unsigned i = 0; i < 16; ++i) {
+    // EXTSEL = JEXTSEL = 1111: las líneas 11 y 15 del EXTI, con el flanco que
+    // el EXTI detecta [RM0090, §13.6]
+    for (unsigned i = 0; i < 15; ++i) {
         adc.trig_regular[i](EXTSEL_SRC[i]  >= 0 ? s_trgo[unsigned(EXTSEL_SRC[i])]  : s_false);
         adc.trig_injected[i](JEXTSEL_SRC[i] >= 0 ? s_trgo[unsigned(JEXTSEL_SRC[i])] : s_false);
+    }
+    adc.trig_regular[15](exti.disparo[11]);
+    adc.trig_injected[15](exti.disparo[15]);
+    // Cualquier pin 11 o 15 de cualquier puerto, el que elija SYSCFG_EXTICR
+    for (unsigned p = 0; p < N_GPIO_PORTS; ++p) {
+        static const char* const R[3] = {"ADC1_EXTI11", "ADC2_EXTI11", "ADC3_EXTI11"};
+        static const char* const J[3] = {"ADC1_EXTI15", "ADC2_EXTI15", "ADC3_EXTI15"};
+        for (unsigned a = 0; a < 3; ++a) {
+            pinmux.adicional(p, 11, R[a], &exti.disparo[11]);
+            pinmux.adicional(p, 15, J[a], &exti.disparo[15]);
+        }
+        pinmux.adicional(p, 9, "DAC_EXTI9", &exti.disparo[9]);
     }
 
     bind_bus_slave(dac, s_pclk1, P_DAC);
@@ -146,7 +160,7 @@ inline void SocF4::bind_periph_common() {
     // TSEL: TIM6, TIM8, TIM7, TIM5, TIM2, TIM4, EXTI9, SW [IR, §12.14]
     dac.trig[0](s_trgo[5]); dac.trig[1](s_trgo[7]); dac.trig[2](s_trgo[6]);
     dac.trig[3](s_trgo[4]); dac.trig[4](s_trgo[1]); dac.trig[5](s_trgo[3]);
-    dac.trig[6](s_false);   dac.trig[7](s_false);
+    dac.trig[6](exti.disparo[9]);   dac.trig[7](s_false);
 
     bind_bus_slave(wwdg, s_pclk1, P_WWDG);
     wwdg.freeze(s_freeze[FZ_WWDG]);
@@ -178,6 +192,15 @@ inline void SocF4::bind_periph_common() {
     pwr.vdd_lvl(s_vdd);
     pwr.sleeping(s_sleeping); pwr.sleepdeep(s_sleepdeep);
     pwr.wkup_pin(pinmux.pad_din[0]);        // PA0-WKUP [IR, §2.1]
+    pwr.wkup2_pin(pinmux.pad_din[2 * N_PORT_PINS + 13]);   // PC13-WKUP2 (F446)
+    pwr.ewup2(s_ewup2);
+    if (mcu.perif.alguno_f446()) {
+        pinmux.pin_despertar(2, 13, &s_ewup2);
+        pinmux.adicional(0, 0, "SYS_WKUP0", &pwr.wkup_pin);
+        pinmux.adicional(2, 13, "SYS_WKUP1", &pwr.wkup2_pin);
+    } else {
+        pinmux.adicional(0, 0, "SYS_WKUP", &pwr.wkup_pin);
+    }
     pwr.exti_wakeup(s_exti_wakeup);
     pwr.irq_pvd(s_pvd_line);                // PVD -> línea EXTI16
     pwr.dbp(s_dbp);
@@ -567,6 +590,8 @@ inline void SocF4::bind_analog() {
     otg_hs.bind_phy(pinmux.analog(1, 14), pinmux.analog(1, 15));
     otg_hs.bind_vbus(pinmux.analog(1, 13));
     otg_hs.bind_id(pinmux.analog(1, 12));
+    pinmux.adicional(0, 9, "USB_OTG_FS_VBUS", &otg_fs);
+    pinmux.adicional(1, 13, "USB_OTG_HS_VBUS", &otg_hs);
     // El ULPI del OTG HS (AF10) se registra con el resto del mapa de AF,
     // en `soc/f4_mapa_af.h`: aqui solo queda el enganche ELECTRICO del PHY.
     // Osciladores externos: HSE en PH0/PH1 (OSC_IN/OSC_OUT) y LSE en PC14/PC15
@@ -577,6 +602,10 @@ inline void SocF4::bind_analog() {
     rcc.hse.ext_in  = &pinmux.pad_din[7 * N_PORT_PINS + 0];
     rcc.lse.xtal_in = &pinmux.analog(2, 14);     // PC14-OSC32_IN
     rcc.lse.ext_in  = &pinmux.pad_din[2 * N_PORT_PINS + 14];
+    pinmux.adicional(7, 0, "RCC_OSC_IN", &rcc);
+    pinmux.adicional(7, 1, "RCC_OSC_OUT", &rcc);
+    pinmux.adicional(2, 14, "RCC_OSC32_IN", &rcc);
+    pinmux.adicional(2, 15, "RCC_OSC32_OUT", &rcc);
     // La tabla de funciones alternativas de los periféricos de comunicación
     // vive en `soc/f4_mapa_af.h`. No es una separación cosmética: es EL MAPA
     // DE LA FAMILIA, y lo que decide si un puerto serie sale por PA9 o por

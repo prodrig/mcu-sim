@@ -153,7 +153,12 @@ def contrasta(chip, modelo, simulado_por_periferico, nombres_iguales=False):
     faltan = []
     for p in es:
         for (modo, nombre, senal, analogica) in modelo.pads[p.pad]:
-            if modo is None:
+            if modo is None and nombre and not analogica:
+                # Una función ADICIONAL (el periférico toma el pad sin número
+                # de AF: el pin WKUP, el VBUS del USB, los disparos por EXTI):
+                # se busca por nombre, tenga la fuente número o no
+                cand = [f for f in p.funciones if f.nombre == nombre]
+            elif modo is None:
                 cand = [f for f in p.funciones if f.analogica and (not nombre or f.nombre == nombre)]
             else:
                 cand = [f for f in p.funciones if f.modo == modo]
@@ -181,6 +186,8 @@ def contrasta(chip, modelo, simulado_por_periferico, nombres_iguales=False):
                 cand_marca = cand
             for f in cand_marca:
                 f.simulada = True
+                if modo is None and nombre and not analogica:
+                    f.por = "periferico"
             # Con el número basta para decir si se simula; el periférico de la
             # señal del modelo tiene que ser además el de alguna función con
             # ese número. Si no, se avisa: es un número bien puesto a un

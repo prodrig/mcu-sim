@@ -157,7 +157,18 @@ public:
         SC_METHOD(pub_proc);   sensitive << pub_ev_;
         SC_METHOD(reset_proc); sensitive << rst_n;   dont_initialize();
         SC_THREAD(event_proc);
+        SC_METHOD(disparo_proc); sensitive << disp_ev_; dont_initialize();
     }
+
+    // EL DISPARO HACIA OTROS PERIFÉRICOS. Las líneas 9, 11 y 15 disparan el
+    // DAC (TSEL = 110) y los grupos regular e inyectado del ADC
+    // (EXTSEL/JEXTSEL = 1111) [RM0090, §13.6 y §14.3.6; RM0390, §13.6]. Lo
+    // que les llega es el FLANCO que este bloque detecta con su RTSR/FTSR, no
+    // el nivel del pin: por eso hay que programar la línea en el EXTI, como
+    // hace todo ejemplo de ST. Es un pulso de un ciclo delta; el ADC y el DAC
+    // lo miran con su propio detector de flanco (EXTEN, en el DAC siempre de
+    // subida).
+    sc_core::sc_vector<sc_core::sc_signal<bool>> disparo{"disparo", 16};
 
     const ExtiCaps& caps() const { return caps_; }
 
@@ -261,6 +272,7 @@ private:
     sc_core::sc_signal<bool> s_cero_{"s_cero"};
     sc_core::sc_signal<bool> s_nc_[7];
 
+
     // =======================================================================
     // Fuente de cada línea
     // =======================================================================
@@ -327,6 +339,10 @@ private:
     // caminos son INDEPENDIENTES: una línea puede ser solo evento (EMR sin IMR)
     // y entonces despierta de un WFE sin llegar nunca al NVIC.
     void fire(uint64_t trig) {
+        if (trig & 0xFFFFu) {                    // el disparo hacia el ADC y el DAC
+            disp_on_ |= uint16_t(trig & 0xFFFFu);
+            disp_ev_.notify(sc_core::SC_ZERO_TIME);
+        }
         pr_ |= trig;
         if (trig & emr_) pulse_event();
         update_out();
@@ -337,6 +353,19 @@ private:
     // manual de referencia, la petición solo se levanta si la línea está
     // desenmascarada (IMR o EMR). El bit permanece a uno hasta que se borra el
     // bit correspondiente de PR.
+    uint16_t disp_on_ = 0, disp_alto_ = 0;
+    sc_core::sc_event disp_ev_;
+    void disparo_proc() {
+        // Primera pasada: sube los que se han disparado; segunda: los baja.
+        for (unsigned l = 0; l < 16; ++l) {
+            const bool alto = (disp_on_ >> l) & 1u;
+            if (alto != bool((disp_alto_ >> l) & 1u)) disparo[l].write(alto);
+        }
+        disp_alto_ = disp_on_;
+        disp_on_ = 0;
+        if (disp_alto_) disp_ev_.notify(sc_core::SC_ZERO_TIME);
+    }
+
     void write_swier(uint64_t v) {
         const uint64_t set = v & ~swier_;        // flanco 0 -> 1 de cada bit
         swier_ |= v;

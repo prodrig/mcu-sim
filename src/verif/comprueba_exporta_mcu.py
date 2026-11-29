@@ -16,6 +16,7 @@
 #     salida estándar;
 #   * que hay tantos <pad> como dice gpio=, y ninguno repetido;
 #   * que el `modo` de cada función cabe en lo que elige el firmware de su
+#     familia -o que, sin modo, tiene nombre: es una adicional-
 #     familia: AF 0-15 en un STM32, PxSEL 1-3 en un MSP432P4, PCTL 1-15 en un
 #     MSP432E4, la función 0 del IO_MUX en un ESP32, y PxMAPy 1-31 en el PMAP;
 #     y PxSEL1:PxSEL0 (o PxSEL + 2·PxSEL2) 1-3 en un MSP430; en una matriz,
@@ -84,6 +85,10 @@ def comprueba(tipo, texto, fallos):
     rango = next(((a, b) for pre, a, b in MODOS if fam.startswith(pre)), None)
     for f in fijas:
         if f.getAttribute("analogica") == "si" and not f.hasAttribute("modo"):
+            continue
+        # Una adicional (sin número: el pin WKUP, el VBUS, los disparos por
+        # EXTI) tiene que decir cómo se llama, que es por lo que se contrasta
+        if not f.hasAttribute("modo") and f.getAttribute("nombre"):
             continue
         m = f.getAttribute("modo")
         if rango is None or not m.isdigit() or not rango[0] <= int(m) <= rango[1]:

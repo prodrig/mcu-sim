@@ -100,6 +100,14 @@ public:
             f.senal = senal_de(ep, chip);
             inv.fijas.push_back(f);
         });
+        // Las adicionales: las que el periférico toma sin número de AF
+        dut_->pinmux.recorre_adicionales([&](const PinMux::Adicional& a) {
+            FuncionDePin f;
+            f.puerto = a.port; f.pin = a.pin;
+            f.nombre = a.nombre;
+            f.senal = senal_sin_chip(a.senal, chip);
+            inv.fijas.push_back(f);
+        });
         return inv;
     }
     std::vector<std::string> limitaciones() const override {
