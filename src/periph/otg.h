@@ -219,7 +219,7 @@ public:
     // ---- El pin SOF (AF10 en el FS, AF12 en el HS) -------------------------
     // Un pulso de 20 ciclos de HCLK en cada SOF: el que el anfitrión manda o
     // el que el dispositivo recibe, si GCCFG.SOFOUTEN [RM0390, §31.8.1 y
-    // §31.8.2; RM0090, §34.8]. Es para ver la trama con un osciloscopio, o
+    // §31.8.2; RM0090, capítulo del OTG]. Es para ver la trama con un osciloscopio, o
     // para engancharle un temporizador (el TIM2 tiene ITR1 para eso).
     sc_core::sc_signal<bool> sof_out{"sof_out"}, sof_oe{"sof_oe"};
     // ---- DP, DM e ID por su número de AF ----------------------------------

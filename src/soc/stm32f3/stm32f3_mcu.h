@@ -96,6 +96,14 @@ public:
             f.senal = senal_de(ep, chip);
             inv.fijas.push_back(f);
         });
+        // Los otros nombres de lo que ya hay en una ranura
+        chip_->pinmux.recorre_otros_nombres([&](const PinMux::OtroNombre& o) {
+            FuncionDePin f;
+            f.puerto = o.port; f.pin = o.pin; f.modo = o.af;
+            f.nombre = o.nombre;
+            f.senal = senal_sin_chip(o.senal, chip);
+            inv.fijas.push_back(f);
+        });
         // Las adicionales: las que el periférico toma sin número de AF
         chip_->pinmux.recorre_adicionales([&](const PinMux::Adicional& a) {
             FuncionDePin f;

@@ -92,10 +92,12 @@ inline void SocF4::bind_periph_common() {
         spi1.i2s_ext_clk(s_false);
         spi1.i2s_clk_hz(s_zero_hz);
     }
-    spi2.i2s_ext_clk(rcc.s_i2s_clk);   spi2.i2s_clk_hz(rcc.s_i2s_hz);
-    spi3.i2s_ext_clk(rcc.s_i2s_clk);   spi3.i2s_clk_hz(rcc.s_i2s_hz);
-    i2s2ext.i2s_ext_clk(rcc.s_i2s_clk); i2s2ext.i2s_clk_hz(rcc.s_i2s_hz);
-    i2s3ext.i2s_ext_clk(rcc.s_i2s_clk); i2s3ext.i2s_clk_hz(rcc.s_i2s_hz);
+    // La frecuencia ya pasa por el selector: PLLI2S o I2S_CKIN (I2SSRC en el
+    // F407; I2S2SRC en el F446, que añade PLL_R y la fuente del PLL)
+    spi2.i2s_ext_clk(rcc.s_i2s_clk);   spi2.i2s_clk_hz(rcc.s_i2s23_hz);
+    spi3.i2s_ext_clk(rcc.s_i2s_clk);   spi3.i2s_clk_hz(rcc.s_i2s23_hz);
+    i2s2ext.i2s_ext_clk(rcc.s_i2s_clk); i2s2ext.i2s_clk_hz(rcc.s_i2s23_hz);
+    i2s3ext.i2s_ext_clk(rcc.s_i2s_clk); i2s3ext.i2s_clk_hz(rcc.s_i2s23_hz);
     // Un I2SxEXT no tiene pines de reloj ni de sincronismo: cuelga de los mismos
     // hilos que su bloque padre. Se le entrega la entrada del pad de esos pines,
     // que es exactamente lo que ve el silicio [IR, §2.1].
@@ -137,7 +139,7 @@ inline void SocF4::bind_periph_common() {
     static const int JEXTSEL_SRC[16] = {-1, 0,-1, 1,-1,-1,-1,-1,
                                         -1, 3,-1, 4,-1,-1,-1,-1};
     // EXTSEL = JEXTSEL = 1111: las líneas 11 y 15 del EXTI, con el flanco que
-    // el EXTI detecta [RM0090, §13.6]
+    // el EXTI detecta [RM0090, capítulo del ADC: disparo externo]
     for (unsigned i = 0; i < 15; ++i) {
         adc.trig_regular[i](EXTSEL_SRC[i]  >= 0 ? s_trgo[unsigned(EXTSEL_SRC[i])]  : s_false);
         adc.trig_injected[i](JEXTSEL_SRC[i] >= 0 ? s_trgo[unsigned(JEXTSEL_SRC[i])] : s_false);
@@ -602,6 +604,18 @@ inline void SocF4::bind_analog() {
     rcc.hse.ext_in  = &pinmux.pad_din[7 * N_PORT_PINS + 0];
     rcc.lse.xtal_in = &pinmux.analog(2, 14);     // PC14-OSC32_IN
     rcc.lse.ext_in  = &pinmux.pad_din[2 * N_PORT_PINS + 14];
+    // EL RTC EN SUS PINES: RTC_AF1 en PC13 y RTC_AF2 en PI8 (F407) o en PA0
+    // (F446), con TAMP1, TAMP2, TS y RTC_OUT; RTC_REFIN en PB15 por AF0
+    {
+        const unsigned p2 = mcu.perif.alguno_f446() ? 0u : 8u;
+        const unsigned i2 = mcu.perif.alguno_f446() ? 0u : 8u;
+        rtc.bind_pines(&pinmux.pad_din[2 * N_PORT_PINS + 13],
+                       &pinmux.pad_din[p2 * N_PORT_PINS + i2], nullptr);
+        pinmux.salida_forzada(2, 13, &rtc.af1_oe, &rtc.af1_out, &rtc.af1_od);
+        pinmux.adicional(2, 13, "RTC_AF1", &rtc.af1_in);
+        pinmux.adicional(p2, i2, "RTC_AF2", &rtc.af2_in);
+        pinmux.connect_af(1, 15, 0, AfEndpoint{nullptr, nullptr, &rtc.refin_in, false});
+    }
     pinmux.adicional(7, 0, "RCC_OSC_IN", &rcc);
     pinmux.adicional(7, 1, "RCC_OSC_OUT", &rcc);
     pinmux.adicional(2, 14, "RCC_OSC32_IN", &rcc);

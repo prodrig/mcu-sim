@@ -47,7 +47,7 @@ public:
     sc_core::sc_in<bool>   sleepdeep{"sleepdeep"};    // SCB.SCR via CPU
     sc_core::sc_in<bool>   wkup_pin{"wkup_pin"};      // PA0 (EWUP)
     // El SEGUNDO pin de despertar del F446, WKUP2 en PC13, con su EWUP2 en el
-    // bit 7 de CSR [RM0390, §5.4.2]. En el F405/407/415/417 no existe: el bit
+    // bit 7 de CSR [RM0390, PWR_CSR.EWUP2]. En el F405/407/415/417 no existe: el bit
     // es reservado y el pin no despierta a nadie.
     sc_core::sc_in<bool>   wkup2_pin{"wkup2_pin"};
     sc_core::sc_in<bool>   exti_wakeup{"exti_wakeup"};// EXTI (salida de Stop)

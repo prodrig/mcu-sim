@@ -9,49 +9,49 @@
     <funcion nombre="UCA0SIMO" modo="1" simulada="si"/>
     <funcion nombre="UCA0TXD" modo="1" simulada="si"/>
     <funcion nombre="TA1.2" modo="2" simulada="si"/>
-    <funcion nombre="TA1.CCI2A" modo="2" simulada="no"/>
+    <funcion nombre="TA1.CCI2A" modo="2" simulada="si"/>
     <funcion nombre="A4" analogica="si" simulada="si"/>
-    <funcion nombre="TCK" simulada="no"/>
+    <funcion nombre="TCK" simulada="si"/>
     <funcion nombre="VREF+" simulada="no"/>
   </patilla>
   <patilla n="4" nombre="P1.5/UCA0RXD/UCA0SOMI/TA1.1/TMS/A5" clase="es" nodo="P1.5">
     <funcion nombre="UCA0RXD" modo="1" simulada="si"/>
     <funcion nombre="UCA0SOMI" modo="1" simulada="si"/>
     <funcion nombre="TA1.1" modo="2" simulada="si"/>
-    <funcion nombre="TA1.CCI1A" modo="2" simulada="no"/>
+    <funcion nombre="TA1.CCI1A" modo="2" simulada="si"/>
     <funcion nombre="A5" analogica="si" simulada="si"/>
-    <funcion nombre="TMS" simulada="no"/>
+    <funcion nombre="TMS" simulada="si"/>
   </patilla>
   <patilla n="5" nombre="P1.6/UCA0CLK/TA1CLK/TDI/TCLK/A6" clase="es" nodo="P1.6">
     <funcion nombre="UCA0CLK" modo="1" simulada="si"/>
     <funcion nombre="TA1CLK" modo="2" simulada="si"/>
     <funcion nombre="A6" analogica="si" simulada="si"/>
-    <funcion nombre="TCLK" simulada="no"/>
-    <funcion nombre="TDI" simulada="no"/>
+    <funcion nombre="TCLK" simulada="si"/>
+    <funcion nombre="TDI" simulada="si"/>
   </patilla>
   <patilla n="6" nombre="P1.7/UCA0STE/SMCLK/TDO/A7" clase="es" nodo="P1.7">
     <funcion nombre="UCA0STE" modo="1" simulada="si"/>
     <funcion nombre="SMCLK" modo="2" simulada="si"/>
     <funcion nombre="A7" analogica="si" simulada="si"/>
-    <funcion nombre="TDO" simulada="no"/>
+    <funcion nombre="TDO" simulada="si"/>
   </patilla>
   <patilla n="7" nombre="P1.0/UCB0STE/TA0CLK/A0/Veref+" clase="es" nodo="P1.0">
     <funcion nombre="UCB0STE" modo="1" simulada="si"/>
     <funcion nombre="TA0CLK" modo="2" simulada="si"/>
     <funcion nombre="A0" analogica="si" simulada="si"/>
-    <funcion nombre="Veref+" simulada="no"/>
+    <funcion nombre="Veref+" simulada="si"/>
   </patilla>
   <patilla n="8" nombre="P1.1/UCB0CLK/TA0.1/A1" clase="es" nodo="P1.1">
     <funcion nombre="UCB0CLK" modo="1" simulada="si"/>
     <funcion nombre="TA0.1" modo="2" simulada="si"/>
-    <funcion nombre="TA0.CCI1A" modo="2" simulada="no"/>
+    <funcion nombre="TA0.CCI1A" modo="2" simulada="si"/>
     <funcion nombre="A1" analogica="si" simulada="si"/>
   </patilla>
   <patilla n="9" nombre="P1.2/UCB0SIMO/UCB0SDA/TA0.2/A2/Veref-" clase="es" nodo="P1.2">
     <funcion nombre="UCB0SDA" modo="1" simulada="si"/>
     <funcion nombre="UCB0SIMO" modo="1" simulada="si"/>
     <funcion nombre="TA0.2" modo="2" simulada="si"/>
-    <funcion nombre="TA0.CCI2A" modo="2" simulada="no"/>
+    <funcion nombre="TA0.CCI2A" modo="2" simulada="si"/>
     <funcion nombre="A2" analogica="si" simulada="si"/>
     <funcion nombre="Veref-" simulada="no"/>
   </patilla>

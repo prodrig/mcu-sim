@@ -98,6 +98,10 @@ public:
     // USB_HP (CTR de isócronos y bulk con doble búfer), USB_LP (todo lo demás)
     // y el despertar, hacia la línea 18 del EXTI [RM0316 §32.4.2]
     sc_core::sc_out<bool> irq_hp{"irq_hp"}, irq_lp{"irq_lp"}, wkup{"wkup"};
+    // DP y DM por su AF14: el transceptor los lleva por el nodo analógico, y
+    // esta señal, siempre a cero, es la salida digital que el mux ve en esa
+    // ranura (solo le quita el pad al GPIO)
+    sc_core::sc_signal<bool> pad_phy{"pad_phy"};
 
     // ---- La memoria de paquetes, su propia ventana ----------------------------
     class Pma : public BusSlave {

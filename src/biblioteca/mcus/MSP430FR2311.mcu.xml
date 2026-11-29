@@ -14,7 +14,7 @@
     <funcion nombre="SMCLK" modo="2" simulada="si"/>
     <funcion nombre="A0" modo="3" analogica="si" simulada="si"/>
     <funcion nombre="C0" modo="3" analogica="si" simulada="si"/>
-    <funcion nombre="Veref+" modo="3" simulada="no"/>
+    <funcion nombre="Veref+" modo="3" simulada="si"/>
   </patilla>
   <patilla n="3" nombre="TEST/SBWTCK" clase="control" nodo="TEST"/>
   <patilla n="4" nombre="RST/NMI/SBWTDIO" clase="reset" nodo="RST"/>
@@ -46,44 +46,44 @@
   </patilla>
   <patilla n="13" nombre="P2.1/TB1.2" clase="es" nodo="P2.1">
     <funcion nombre="TB1.2" modo="1" simulada="si"/>
-    <funcion nombre="TB1.CCI2A" modo="1" simulada="no"/>
+    <funcion nombre="TB1.CCI2A" modo="1" simulada="si"/>
   </patilla>
   <patilla n="14" nombre="P2.0/TB1.1/COUT" clase="es" nodo="P2.0">
     <funcion nombre="TB1.1" modo="1" simulada="si"/>
-    <funcion nombre="TB1.CCI1A" modo="1" simulada="no"/>
+    <funcion nombre="TB1.CCI1A" modo="1" simulada="si"/>
     <funcion nombre="COUT" modo="2" simulada="si"/>
   </patilla>
   <patilla n="15" nombre="P1.7/UCA0TXD/UCA0SIMO/TB0.2/TDO/TRI0+/A7/VREF+" clase="es" nodo="P1.7">
     <funcion nombre="UCA0SIMO" modo="1" simulada="si"/>
     <funcion nombre="UCA0TXD" modo="1" simulada="si"/>
     <funcion nombre="TB0.2" modo="2" simulada="si"/>
-    <funcion nombre="TB0.CCI2A" modo="2" simulada="no"/>
+    <funcion nombre="TB0.CCI2A" modo="2" simulada="si"/>
     <funcion nombre="A7" modo="3" analogica="si" simulada="si"/>
     <funcion nombre="TRI0+" modo="3" analogica="si" simulada="si"/>
     <funcion nombre="VREF+" modo="3" simulada="no"/>
-    <funcion nombre="TDO" simulada="no"/>
+    <funcion nombre="TDO" simulada="si"/>
   </patilla>
   <patilla n="16" nombre="P1.6/UCA0RXD/UCA0SOMI/TB0.1/TDI/TCLK/TRI0-/A6" clase="es" nodo="P1.6">
     <funcion nombre="UCA0RXD" modo="1" simulada="si"/>
     <funcion nombre="UCA0SOMI" modo="1" simulada="si"/>
     <funcion nombre="TB0.1" modo="2" simulada="si"/>
-    <funcion nombre="TB0.CCI1A" modo="2" simulada="no"/>
+    <funcion nombre="TB0.CCI1A" modo="2" simulada="si"/>
     <funcion nombre="A6" modo="3" analogica="si" simulada="si"/>
     <funcion nombre="TRI0-" modo="3" analogica="si" simulada="si"/>
-    <funcion nombre="TCLK" simulada="no"/>
-    <funcion nombre="TDI" simulada="no"/>
+    <funcion nombre="TCLK" simulada="si"/>
+    <funcion nombre="TDI" simulada="si"/>
   </patilla>
   <patilla n="17" nombre="P1.5/UCA0CLK/TMS/TRI0O/A5" clase="es" nodo="P1.5">
     <funcion nombre="UCA0CLK" modo="1" simulada="si"/>
     <funcion nombre="A5" modo="3" analogica="si" simulada="si"/>
     <funcion nombre="TRI0O" modo="3" analogica="si" simulada="si"/>
-    <funcion nombre="TMS" simulada="no"/>
+    <funcion nombre="TMS" simulada="si"/>
   </patilla>
   <patilla n="18" nombre="P1.4/UCA0STE/TCK/OA0+/A4" clase="es" nodo="P1.4">
     <funcion nombre="UCA0STE" modo="1" simulada="si"/>
     <funcion nombre="A4" modo="3" analogica="si" simulada="si"/>
     <funcion nombre="OA0+" modo="3" analogica="si" simulada="si"/>
-    <funcion nombre="TCK" simulada="no"/>
+    <funcion nombre="TCK" simulada="si"/>
   </patilla>
   <patilla n="19" nombre="P1.3/UCB0SOMI/UCB0SCL/OA0O/A3" clase="es" nodo="P1.3">
     <funcion nombre="UCB0SCL" modo="1" simulada="si"/>

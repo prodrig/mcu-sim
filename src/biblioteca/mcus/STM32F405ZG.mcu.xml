@@ -27,7 +27,7 @@
   </patilla>
   <patilla n="6" nombre="VBAT" clase="alimentacion" nodo="VBAT"/>
   <patilla n="7" nombre="PC13-ANTI_TAMP" clase="es" nodo="PC13">
-    <funcion nombre="RTC_AF1" modo="0" simulada="no"/>
+    <funcion nombre="RTC_AF1" modo="0" simulada="si" por="periferico"/>
   </patilla>
   <patilla n="8" nombre="PC14-OSC32_IN" clase="es" nodo="PC14">
     <funcion nombre="RCC_OSC32_IN" modo="0" analogica="si" simulada="si" por="periferico"/>
@@ -362,7 +362,7 @@
     <funcion nombre="USB_OTG_HS_DM" modo="12" simulada="si"/>
   </patilla>
   <patilla n="76" nombre="PB15" clase="es" nodo="PB15">
-    <funcion nombre="RTC_REFIN" modo="0" simulada="no"/>
+    <funcion nombre="RTC_REFIN" modo="0" simulada="si"/>
     <funcion nombre="TIM1_CH3N" modo="1" simulada="si"/>
     <funcion nombre="TIM8_CH3N" modo="3" simulada="si"/>
     <funcion nombre="I2S2_SD" modo="5" simulada="si"/>
@@ -471,7 +471,7 @@
     <funcion nombre="TIM3_CH4" modo="2" simulada="si"/>
     <funcion nombre="TIM8_CH4" modo="3" simulada="si"/>
     <funcion nombre="I2C3_SDA" modo="4" simulada="si"/>
-    <funcion nombre="I2S_CKIN" modo="5" simulada="no"/>
+    <funcion nombre="I2S_CKIN" modo="5" simulada="si"/>
     <funcion nombre="SDIO_D1" modo="12" simulada="si"/>
     <funcion nombre="DAC_EXTI9" simulada="si" por="periferico"/>
   </patilla>

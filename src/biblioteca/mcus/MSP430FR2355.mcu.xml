@@ -62,27 +62,27 @@
   </patilla>
   <patilla n="17" nombre="P6.5/TB3.6" clase="es" nodo="P6.5">
     <funcion nombre="TB3.6" modo="1" simulada="si"/>
-    <funcion nombre="TB3.CCI6A" modo="1" simulada="no"/>
+    <funcion nombre="TB3.CCI6A" modo="1" simulada="si"/>
   </patilla>
   <patilla n="18" nombre="P6.4/TB3.5" clase="es" nodo="P6.4">
     <funcion nombre="TB3.5" modo="1" simulada="si"/>
-    <funcion nombre="TB3.CCI5A" modo="1" simulada="no"/>
+    <funcion nombre="TB3.CCI5A" modo="1" simulada="si"/>
   </patilla>
   <patilla n="19" nombre="P6.3/TB3.4" clase="es" nodo="P6.3">
     <funcion nombre="TB3.4" modo="1" simulada="si"/>
-    <funcion nombre="TB3.CCI4A" modo="1" simulada="no"/>
+    <funcion nombre="TB3.CCI4A" modo="1" simulada="si"/>
   </patilla>
   <patilla n="20" nombre="P6.2/TB3.3" clase="es" nodo="P6.2">
     <funcion nombre="TB3.3" modo="1" simulada="si"/>
-    <funcion nombre="TB3.CCI3A" modo="1" simulada="no"/>
+    <funcion nombre="TB3.CCI3A" modo="1" simulada="si"/>
   </patilla>
   <patilla n="21" nombre="P6.1/TB3.2" clase="es" nodo="P6.1">
     <funcion nombre="TB3.2" modo="1" simulada="si"/>
-    <funcion nombre="TB3.CCI2A" modo="1" simulada="no"/>
+    <funcion nombre="TB3.CCI2A" modo="1" simulada="si"/>
   </patilla>
   <patilla n="22" nombre="P6.0/TB3.1" clase="es" nodo="P6.0">
     <funcion nombre="TB3.1" modo="1" simulada="si"/>
-    <funcion nombre="TB3.CCI1A" modo="1" simulada="no"/>
+    <funcion nombre="TB3.CCI1A" modo="1" simulada="si"/>
   </patilla>
   <patilla n="23" nombre="P4.3/UCA1TXD/UCA1SIMO/UCA1TXD" clase="es" nodo="P4.3">
     <funcion nombre="UCA1SIMO" modo="1" simulada="si"/>
@@ -111,44 +111,44 @@
   </patilla>
   <patilla n="29" nombre="P2.1/TB1.2/COMP1.O" clase="es" nodo="P2.1">
     <funcion nombre="TB1.2" modo="1" simulada="si"/>
-    <funcion nombre="TB1.CCI2A" modo="1" simulada="no"/>
+    <funcion nombre="TB1.CCI2A" modo="1" simulada="si"/>
     <funcion nombre="COMP1.O" modo="2" simulada="si"/>
   </patilla>
   <patilla n="30" nombre="P2.0/TB1.1/COMP0.O" clase="es" nodo="P2.0">
     <funcion nombre="TB1.1" modo="1" simulada="si"/>
-    <funcion nombre="TB1.CCI1A" modo="1" simulada="no"/>
+    <funcion nombre="TB1.CCI1A" modo="1" simulada="si"/>
     <funcion nombre="COMP0.O" modo="2" simulada="si"/>
   </patilla>
   <patilla n="31" nombre="P1.7/UCA0TXD/UCA0SIMO/TB0.2/TDO/OA1+/A7/VREF+" clase="es" nodo="P1.7">
     <funcion nombre="UCA0SIMO" modo="1" simulada="si"/>
     <funcion nombre="UCA0TXD" modo="1" simulada="si"/>
     <funcion nombre="TB0.2" modo="2" simulada="si"/>
-    <funcion nombre="TB0.CCI2A" modo="2" simulada="no"/>
+    <funcion nombre="TB0.CCI2A" modo="2" simulada="si"/>
     <funcion nombre="A7" modo="3" analogica="si" simulada="si"/>
     <funcion nombre="OA1+" modo="3" analogica="si" simulada="si"/>
     <funcion nombre="VREF+" modo="3" analogica="si" simulada="si"/>
-    <funcion nombre="TDO" simulada="no"/>
+    <funcion nombre="TDO" simulada="si"/>
   </patilla>
   <patilla n="32" nombre="P1.6/UCA0RXD/UCA0SOMI/TB0.1/TDI/TCLK/OA1-/A6" clase="es" nodo="P1.6">
     <funcion nombre="UCA0RXD" modo="1" simulada="si"/>
     <funcion nombre="UCA0SOMI" modo="1" simulada="si"/>
     <funcion nombre="TB0.1" modo="2" simulada="si"/>
-    <funcion nombre="TB0.CCI1A" modo="2" simulada="no"/>
+    <funcion nombre="TB0.CCI1A" modo="2" simulada="si"/>
     <funcion nombre="A6" modo="3" analogica="si" simulada="si"/>
     <funcion nombre="OA1-" modo="3" analogica="si" simulada="si"/>
-    <funcion nombre="TCLK" simulada="no"/>
-    <funcion nombre="TDI" simulada="no"/>
+    <funcion nombre="TCLK" simulada="si"/>
+    <funcion nombre="TDI" simulada="si"/>
   </patilla>
   <patilla n="33" nombre="P1.5/UCA0CLK/TMS/OA1O/A5" clase="es" nodo="P1.5">
     <funcion nombre="UCA0CLK" modo="1" simulada="si"/>
     <funcion nombre="A5" modo="3" analogica="si" simulada="si"/>
     <funcion nombre="OA1O" modo="3" analogica="si" simulada="si"/>
-    <funcion nombre="TMS" simulada="no"/>
+    <funcion nombre="TMS" simulada="si"/>
   </patilla>
   <patilla n="34" nombre="P1.4/UCA0STE/TCK/A4" clase="es" nodo="P1.4">
     <funcion nombre="UCA0STE" modo="1" simulada="si"/>
     <funcion nombre="A4" modo="3" analogica="si" simulada="si"/>
-    <funcion nombre="TCK" simulada="no"/>
+    <funcion nombre="TCK" simulada="si"/>
   </patilla>
   <patilla n="35" nombre="P3.7/OA3+" clase="es" nodo="P3.7">
     <funcion nombre="OA3+" modo="3" analogica="si" simulada="si"/>
@@ -173,13 +173,13 @@
   </patilla>
   <patilla n="42" nombre="P5.1/TB2.2/MFM.TX/A9" clase="es" nodo="P5.1">
     <funcion nombre="TB2.2" modo="1" simulada="si"/>
-    <funcion nombre="TB2.CCI2A" modo="1" simulada="no"/>
+    <funcion nombre="TB2.CCI2A" modo="1" simulada="si"/>
     <funcion nombre="MFM.TX" modo="2" simulada="si"/>
     <funcion nombre="A9" modo="3" analogica="si" simulada="si"/>
   </patilla>
   <patilla n="43" nombre="P5.0/TB2.1/MFM.RX/A8" clase="es" nodo="P5.0">
     <funcion nombre="TB2.1" modo="1" simulada="si"/>
-    <funcion nombre="TB2.CCI1A" modo="1" simulada="no"/>
+    <funcion nombre="TB2.CCI1A" modo="1" simulada="si"/>
     <funcion nombre="MFM.RX" modo="2" simulada="si"/>
     <funcion nombre="A8" modo="3" analogica="si" simulada="si"/>
   </patilla>

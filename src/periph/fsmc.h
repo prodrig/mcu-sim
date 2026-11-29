@@ -128,7 +128,8 @@ constexpr FsmcCaps caps_fsmc_f407() {
 // LQFP176, UFBGA176): los veintiséis hilos de dirección A0-A25, los cuatro
 // chip selects del banco 1 (NE1-NE4), los de las NAND (NCE2, NCE3), los dos
 // de la PC Card (NCE4_1, NCE4_2) con NIORD, NIOWR y NREG, y las líneas de
-// interrupción INT2, INT3 e INTR [RM0090, §36.3 y tabla 9 del DS8626].
+// interrupción INT2, INT3 e INTR [RM0090, capítulo del FSMC: «External
+// device address mapping» y la tabla de pines del DS8626].
 constexpr FsmcCaps caps_fsmc_f407_completo() {
     FsmcCaps c = caps_fsmc_f407();
     c.lineas_addr = 26; c.addr_base = 0; c.chip_sel_pin = 4;
@@ -188,11 +189,11 @@ public:
     // La PC Card: los ciclos de E/S van por NIORD/NIOWR, y los de atributos y
     // E/S bajan NREG. NCE4_2 es el chip select del byte alto en 16 bits. CD
     // (detección de tarjeta) entra y el controlador no la usa: es para que el
-    // firmware la lea por GPIO o la lleve a una EXTI [RM0090, §36.6].
+    // firmware la lea por GPIO o la lleve a una EXTI [RM0090, capítulo del FSMC: «NAND Flash/PC Card controller»].
     sc_core::sc_signal<bool> niord{"niord"}, niowr{"niowr"}, nreg{"nreg"},
                              nce4_2{"nce4_2"}, cd_in{"cd_in"};
     // Las líneas de interrupción de los bancos 2, 3 y 4: INT2, INT3 e INTR.
-    // De ellas salen IRS, ILS e IFS de SR2, SR3 y SR4 [RM0090, §36.6.8].
+    // De ellas salen IRS, ILS e IFS de SR2, SR3 y SR4 [RM0090, FSMC_SRx].
     sc_core::sc_signal<bool> int2_in{"int2_in"}, int3_in{"int3_in"}, intr_in{"intr_in"};
 
     // ---- Registros [IR, §12.18.2] -----------------------------------------
@@ -325,7 +326,7 @@ protected:
     // EL CHIP SELECT DE UN BANCO NAND NO TIENE PAD PROPIO: comparte el de un
     // NE del banco 1. PD7 es NE1 y NCE2, PG9 es NE2 y NCE3, y PG10 es NE3 y
     // NCE4_1; el controlador saca por cada uno lo que pida el banco al que va
-    // el acceso [RM0090, §36.3]. En el LQFP100 solo sale PD7: NCE3 y los de
+    // el acceso [RM0090, capítulo del FSMC]. En el LQFP100 solo sale PD7: NCE3 y los de
     // la PC Card se quedan dentro del chip [IR, cap. 2].
     static unsigned ne_nand(unsigned b) {
         return b == 1 ? 0u : b == 2 ? 1u : 2u;          // NCE2, NCE3, NCE4_1
@@ -756,7 +757,7 @@ protected:
     }
 
     // =======================================================================
-    // La PC Card / CompactFlash (banco 4) [RM0090, §36.6]
+    // La PC Card / CompactFlash (banco 4) [RM0090, capítulo del FSMC: «NAND Flash/PC Card controller»]
     //
     // Tres espacios en la ventana de 0x9000_0000: memoria común (hasta
     // 0x93FF_FFFF), atributos (desde 0x9800_0000) y E/S (desde 0x9C00_0000),
@@ -823,7 +824,7 @@ protected:
         if (escr) n_wr_ += len; else n_rd_ += len;
         gp.set_response_status(tlm::TLM_OK_RESPONSE);
     }
-    // NWAIT alarga el ciclo de la PC Card si PCR4.PWAITEN [RM0090, §36.6.5]
+    // NWAIT alarga el ciclo de la PC Card si PCR4.PWAITEN [RM0090, FSMC_PCRx.PWAITEN]
     void esperar_pcard(unsigned b, unsigned n) {
         esperar(n);
         if (!(pcr_[b] & PCR_PWAITEN)) return;

@@ -80,6 +80,13 @@ public:
     // está en colector abierto.
     sc_core::sc_signal<bool> scl_out{"scl_out"}, scl_oe{"scl_oe"}, scl_in{"scl_in"};
     sc_core::sc_signal<bool> sda_out{"sda_out"}, sda_oe{"sda_oe"}, sda_in{"sda_in"};
+    // SMBA, la alerta de SMBus, con ALERTEN [RM0390 y RM0316, el capítulo del
+    // I2C/FMPI2C: «SMBus alert» y CR1.ALERTEN]. Anfitrión (SMBHEN = 1): un flanco de bajada en el
+    // pin levanta ISR.ALERT, que va por la interrupción de error. Dispositivo
+    // (SMBHEN = 0): el periférico baja el pin, en drenador abierto. Con
+    // ALERTEN = 0 el pin no es de nadie. El resto de SMBus (PEC, los
+    // temporizadores) sigue sin modelar, y limitaciones() lo dice.
+    sc_core::sc_signal<bool> smba_out{"smba_out"}, smba_oe{"smba_oe"}, smba_in{"smba_in"};
     // El reloj del periférico. NO es PCLK1 necesariamente: en el F446 lo elige
     // FMPI2C1SEL entre PCLK1, SYSCLK y el HSI [RM0390, §6.3.28]. El top le
     // engancha el que corresponda, que es lo que hace que cambiar el selector
@@ -97,7 +104,8 @@ public:
         C1_RXIE = 1u << 2, C1_ADDRIE = 1u << 3, C1_NACKIE = 1u << 4,
         C1_STOPIE = 1u << 5, C1_TCIE = 1u << 6, C1_ERRIE = 1u << 7,
         C1_TXDMAEN = 1u << 14, C1_RXDMAEN = 1u << 15, C1_SBC = 1u << 16,
-        C1_NOSTRETCH = 1u << 17, C1_GCEN = 1u << 19, C1_PECEN = 1u << 23;
+        C1_NOSTRETCH = 1u << 17, C1_GCEN = 1u << 19, C1_SMBHEN = 1u << 20,
+        C1_SMBDEN = 1u << 21, C1_ALERTEN = 1u << 22, C1_PECEN = 1u << 23;
     // ---- CR2 ---------------------------------------------------------------
     static constexpr uint32_t C2_RD_WRN = 1u << 10, C2_ADD10 = 1u << 11,
         C2_HEAD10R = 1u << 12, C2_START = 1u << 13, C2_STOP = 1u << 14,
@@ -118,6 +126,7 @@ public:
         SC_THREAD(slave_proc);
         SC_METHOD(pub_proc);   sensitive << pub_ev_;   dont_initialize();
         SC_METHOD(rst_proc);   sensitive << rst_n;     dont_initialize();
+        SC_METHOD(alerta_proc); sensitive << smba_in;  dont_initialize();
         reset_regs();
     }
 
@@ -276,9 +285,22 @@ private:
     void pub_proc() {
         scl_out.write(false); scl_oe.write(!o_scl_);
         sda_out.write(false); sda_oe.write(!o_sda_);
+        // Dispositivo con ALERTEN: SMBA a cero, en drenador abierto
+        smba_out.write(false);
+        smba_oe.write(pe() && (cr1_ & C1_ALERTEN) && !(cr1_ & C1_SMBHEN));
         irq_ev.write(o_irq_ev_); irq_er.write(o_irq_er_);
         dma_req_rx.write(o_drq_rx_); dma_req_tx.write(o_drq_tx_);
     }
+    // El anfitrión ve la alerta en el flanco de bajada de SMBA
+    void alerta_proc() {
+        const bool v = smba_in.read();
+        if (!v && smba_prev_ && pe() && (cr1_ & C1_ALERTEN) && (cr1_ & C1_SMBHEN)) {
+            isr_ |= I_ALERT;
+            actualiza_irq();
+        }
+        smba_prev_ = v;
+    }
+    bool smba_prev_ = true;
     void set_scl(bool v) { o_scl_ = v; publica(); }
     void set_sda(bool v) { o_sda_ = v; publica(); }
 
@@ -316,7 +338,7 @@ private:
         if ((cr1_ & C1_TCIE)   && (isr_ & (I_TC | I_TCR))) ev = true;
         // Error: BERR, ARLO y OVR (y los de SMBus, que aquí no se levantan).
         const bool er = (cr1_ & C1_ERRIE) &&
-                        (isr_ & (I_BERR | I_ARLO | I_OVR | I_PECERR | I_TIMEOUT));
+                        (isr_ & (I_BERR | I_ARLO | I_OVR | I_PECERR | I_TIMEOUT | I_ALERT));
         o_irq_ev_ = pe() && ev;
         o_irq_er_ = pe() && er;
         // DMA: una petición por cada hueco. El DMA escribe TXDR o lee RXDR, y

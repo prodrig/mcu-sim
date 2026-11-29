@@ -263,7 +263,27 @@ public:
             default: n = "tipo" + std::to_string(f.tipo); break;
             }
             pon(f.pin, modo, n, f.tipo == 3, "fr2:" + std::to_string(f.tipo));
+            // Un canal de Timer en los dos sentidos (dir = 2) es a la vez la
+            // salida TAx.n y la entrada de captura TAx.CCInA: dos nombres en
+            // el datasheet para el mismo pin con el mismo PxSEL
+            if (f.tipo == 1 && f.dir == 2)
+                pon(f.pin, modo, timer(f.mod) + ".CCI" + std::to_string(f.n) + "A", false,
+                    "fr2:1");
         }
+        // El JTAG de cuatro hilos: con TEST arriba, el chip toma estos pines
+        // por su cuenta (sin PxSEL). TCLK es TDI en el modo de reloj de la
+        // FRAM [el «JTAG mode selection» de cada datasheet]
+        {
+            static const char* const JT[4] = {"TCK", "TMS", "TDI", "TDO"};
+            for (unsigned k = 0; k < 4; ++k) {
+                if (c.jtag[k] == 0xFF) continue;
+                pon(c.jtag[k], -1, JT[k], false, "jtag");
+                if (k == 2) pon(c.jtag[k], -1, "TCLK", false, "jtag");
+            }
+        }
+        // VeREF+: la referencia externa del ADC (FR2), que el ADC lee del nodo
+        if (!c.fr5 && c.veref_pin >= 0)
+            pon(unsigned(c.veref_pin), -1, "VeREF+", true, "adc");
         for (unsigned ch = 0; ch < 16; ++ch)
             if (c.adc_pin[ch] >= 0)
                 pon(unsigned(c.adc_pin[ch]), c.adc_por_sel ? 3 : -1, "A" + std::to_string(ch), true,

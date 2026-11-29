@@ -252,7 +252,13 @@ del modelo**, ya corregidos:
   el modelo, el USART3 no recibía por ese pin.
 
 Ninguna de las cuatro mueve las suites (`test407`, `test417`, `test446` y
-`testf3`, al picosegundo). Lo que la familia tiene y un encapsulado no saca
+`testf3`, al picosegundo).
+
+**Y la otra dirección** (30-11-2026). B3 no comprobaba que lo que Open Pin
+Data da a un periférico que el modelo tiene estuviera registrado: un
+SPI3_MOSI en PB0 de un F446 salía en `simulada="no"` y el firmware no veía
+nada en el pin. Lo que se hizo, y lo que queda, está en
+`doc/analisis_funciones_pines.md`. Lo que la familia tiene y un encapsulado no saca
 (el FSMC en un LQFP64) queda como aviso, no como error.
 
 **Lo que dio B6**: el contraste de los conectores con la norma BoosterPack

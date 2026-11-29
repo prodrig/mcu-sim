@@ -5,7 +5,7 @@
 <mcu tipo="STM32F405RG" familia="STM32F4" encapsulado="LQFP64" patillas="64" fuente="STM32_open_pin_data@45c04599e2e0a788c5ed9b6218dc5a28a36041f7:STM32F405RGTx.xml" contrastado="si" version="1">
   <patilla n="1" nombre="VBAT" clase="alimentacion" nodo="VBAT"/>
   <patilla n="2" nombre="PC13-ANTI_TAMP" clase="es" nodo="PC13">
-    <funcion nombre="RTC_AF1" modo="0" simulada="no"/>
+    <funcion nombre="RTC_AF1" modo="0" simulada="si" por="periferico"/>
   </patilla>
   <patilla n="3" nombre="PC14-OSC32_IN" clase="es" nodo="PC14">
     <funcion nombre="RCC_OSC32_IN" modo="0" analogica="si" simulada="si" por="periferico"/>
@@ -205,7 +205,7 @@
     <funcion nombre="USB_OTG_HS_DM" modo="12" simulada="si"/>
   </patilla>
   <patilla n="36" nombre="PB15" clase="es" nodo="PB15">
-    <funcion nombre="RTC_REFIN" modo="0" simulada="no"/>
+    <funcion nombre="RTC_REFIN" modo="0" simulada="si"/>
     <funcion nombre="TIM1_CH3N" modo="1" simulada="si"/>
     <funcion nombre="TIM8_CH3N" modo="3" simulada="si"/>
     <funcion nombre="I2S2_SD" modo="5" simulada="si"/>
@@ -241,7 +241,7 @@
     <funcion nombre="TIM3_CH4" modo="2" simulada="si"/>
     <funcion nombre="TIM8_CH4" modo="3" simulada="si"/>
     <funcion nombre="I2C3_SDA" modo="4" simulada="si"/>
-    <funcion nombre="I2S_CKIN" modo="5" simulada="no"/>
+    <funcion nombre="I2S_CKIN" modo="5" simulada="si"/>
     <funcion nombre="SDIO_D1" modo="12" simulada="si"/>
     <funcion nombre="DAC_EXTI9" simulada="si" por="periferico"/>
   </patilla>

@@ -235,8 +235,6 @@ private:
     //
     // LO QUE NO SE REGISTRA, y por qué:
     //
-    //   * el **SMBA del FMPI2C1** (PD11, PF13): el modelo no tiene esa señal
-    //     porque no implementa SMBus, y `limitaciones()` lo dice;
     //   * el **segundo banco del QUADSPI** (BK2_IO0..3, en PE7..PE10, PG9 y
     //     PG14): este modelo tiene UN banco. Registrar sus pines sugeriría un
     //     modo de ocho líneas que no existe aquí;
@@ -265,6 +263,8 @@ private:
             4, {0x26, 0x3C, 0x3E, 0x5E});   // FMPI2C1_SCL: PC6 PD12 PD14 PF14
         reg(od(fmpi2c1.sda_out, fmpi2c1.sda_oe, fmpi2c1.sda_in),
             4, {0x27, 0x3D, 0x3F, 0x5F});   // FMPI2C1_SDA: PC7 PD13 PD15 PF15
+        reg(od(fmpi2c1.smba_out, fmpi2c1.smba_oe, fmpi2c1.smba_in),
+            4, {0x3B, 0x5D});               // FMPI2C1_SMBA: PD11 PF13
         reg(pp(&sai1.a.fs_out, &sai1.a.fs_oe, &sai1.a.fs_in),
             6, {0x03, 0x44});   // SAI1_FS_A: PA3 PE4
         reg(pp(&sai1.a.sck_out, &sai1.a.sck_oe, &sai1.a.sck_in),
@@ -370,6 +370,7 @@ private:
         pinmux.connect_af(1,  4,  4, AfEndpoint{&i2c3.sda_out, &i2c3.sda_oe, &i2c3.sda_in, true});  // PB4 I2C3_SDA
         pinmux.connect_af(1,  4,  7, AfEndpoint{&spi2.nss_out, &spi2.nss_oe, &spi2.nss_in, false});  // PB4 I2S2_WS/SPI2_NSS
         pinmux.connect_af(1,  8,  1, AfEndpoint{&tim2.ch_out[0], &tim2.ch_oe[0], &tim2.ch_in[0], false});  // PB8 TIM2_CH1/TIM2_ETR
+        pinmux.entrada_extra(1, 8, 1, &tim2.etr_in, false);   // PB8 TIM2_ETR
         pinmux.connect_af(1,  9,  1, AfEndpoint{&tim2.ch_out[1], &tim2.ch_oe[1], &tim2.ch_in[1], false});  // PB9 TIM2_CH2
         pinmux.connect_af(2,  1,  7, AfEndpoint{&spi2.mosi_out, &spi2.mosi_oe, &spi2.mosi_in, false});  // PC1 I2S2_SD/SPI2_MOSI
         pinmux.connect_af(2,  5,  7, AfEndpoint{nullptr, nullptr, &usart3.rx_in, true});  // PC5 USART3_RX
@@ -459,10 +460,10 @@ public:
             "GCR se guarda y se devuelve, y no encamina nada",
 
             "el FMPI2C1 hace de maestro y de esclavo a nivel de bit sobre los "
-            "pines, con su TIMINGR de verdad, pero NO calcula el PEC (PECR "
-            "lee cero) ni implementa los temporizadores de SMBus (TIMEOUTR se "
-            "guarda y no vence), que son justo la parte que este IP anade "
-            "sobre el I2C clasico",
+            "pines, con su TIMINGR de verdad, y la alerta de SMBus por "
+            "SMBA (ALERTEN), pero NO calcula el PEC (PECR lee cero) ni "
+            "implementa los temporizadores de SMBus (TIMEOUTR se guarda y no "
+            "vence)",
 
             "las dos celdas de DMA del SPDIF-RX -DMA1 stream 1 canal 0 y "
             "stream 6 canal 0- estan en la tabla del chip y sin fuente en "

@@ -135,10 +135,17 @@ def nombres_ti(familia, nombre, senal):
         if familia == "MSP432E4" and num and "n" in n:
             out.append(n.replace("n", num, 1))
         if familia == "MSP432P4" and per:
-            if per == "eusci_a":
-                out.append("UCA%s%s" % (num, n.upper()))
-            elif per == "eusci_b":
-                out.append("UCB%s%s" % (num, n.upper()))
+            # La eUSCI usa los MISMOS hilos en sus modos: SIMO es TXD en UART
+            # (A) y SDA en I2C (B); SOMI es RXD y SCL. El modelo los lleva por
+            # la misma señal (eusci.h: simo_*, somi_*), así que son dos
+            # nombres de una función simulada
+            alias = {"eusci_a": {"SIMO": ["TXD"], "SOMI": ["RXD"]},
+                     "eusci_b": {"SIMO": ["SDA"], "SOMI": ["SCL"]}}
+            if per in alias:
+                letra = "A" if per == "eusci_a" else "B"
+                out.append("UC%s%s%s" % (letra, num, n.upper()))
+                for a in alias[per].get(n.upper(), []):
+                    out.append("UC%s%s%s" % (letra, num, a))
             elif per == "timer_a" and n == "TA":
                 k = re.match(r"signal_(\d+)", lin)
                 if k:
@@ -216,6 +223,30 @@ def contrasta(c, modelo):
             f.simulada = mn in hechos
             fs.append(f)
         c.mapeo = {"tipo": "pmap", "puertos": modelo_puertos(modelo), "funciones": fs}
+        # La función que el datasheet pone en un pin mapeable es la de su
+        # valor de reset del PMAP (P2.1 es PM_UCA1CLK). Si el modelo acepta
+        # ese mnemónico, el pin la tiene: PxSEL = 01 con el PMAP sin tocar
+        puertos = set(re.findall(r"P(\d+)", modelo_puertos(modelo)))
+        for pad, p in es.items():
+            m = re.match(r"P(\d+)\.", pad)
+            if not m or m.group(1) not in puertos:
+                continue
+            for f in p.funciones:
+                # La captura de un canal de Timer va con su salida: PM_TA0.1
+                # es TA0.1 y TA0.CCI1A
+                cci = re.match(r"^TA(\d)\.CCI(\d)A$", f.nombre)
+                if not f.simulada and f.modo == 1 and cci and \
+                        "PM_TA%s.%s" % (cci.group(1), cci.group(2)) in hechos:
+                    f.simulada = True
+                    f.por = "pmap"
+                    continue
+                if not f.simulada and f.modo == 1 and "PM_" + f.nombre in hechos:
+                    f.simulada = True
+                    f.por = "pmap"
+                elif not f.simulada and f.modo == 1 and "PM_" + f.nombre.replace(".", "") in \
+                        {h.replace(".", "") for h in hechos}:
+                    f.simulada = True
+                    f.por = "pmap"
     if faltan:
         raise ErrorContraste("%s: el modelo simula %d funciones que el datasheet no tiene así "
                              "(pad, número, nombre): %s" % (c.tipo, len(faltan), "; ".join(faltan)))

@@ -40,7 +40,7 @@
   </patilla>
   <patilla n="6" nombre="VBAT" clase="alimentacion" nodo="VBAT"/>
   <patilla n="7" nombre="PC13" clase="es" nodo="PC13">
-    <funcion nombre="RTC_AF1" simulada="no" por="periferico"/>
+    <funcion nombre="RTC_AF1" simulada="si" por="periferico"/>
     <funcion nombre="SYS_WKUP1" simulada="si" por="periferico"/>
   </patilla>
   <patilla n="8" nombre="PC14-OSC32_IN" clase="es" nodo="PC14">
@@ -110,7 +110,7 @@
     <funcion nombre="ADC1_IN0" analogica="si" simulada="si" por="periferico"/>
     <funcion nombre="ADC2_IN0" analogica="si" simulada="si" por="periferico"/>
     <funcion nombre="ADC3_IN0" analogica="si" simulada="si" por="periferico"/>
-    <funcion nombre="RTC_AF2" simulada="no" por="periferico"/>
+    <funcion nombre="RTC_AF2" simulada="si" por="periferico"/>
     <funcion nombre="SYS_WKUP0" simulada="si" por="periferico"/>
   </patilla>
   <patilla n="24" nombre="PA1" clase="es" nodo="PA1">
@@ -343,7 +343,7 @@
     <funcion nombre="USB_OTG_HS_DM" modo="12" simulada="si"/>
   </patilla>
   <patilla n="54" nombre="PB15" clase="es" nodo="PB15">
-    <funcion nombre="RTC_REFIN" modo="0" simulada="no"/>
+    <funcion nombre="RTC_REFIN" modo="0" simulada="si"/>
     <funcion nombre="TIM1_CH3N" modo="1" simulada="si"/>
     <funcion nombre="TIM8_CH3N" modo="3" simulada="si"/>
     <funcion nombre="I2S2_SD" modo="5" simulada="si"/>
@@ -372,7 +372,7 @@
     <funcion nombre="FMC_DA15" modo="12" simulada="si"/>
   </patilla>
   <patilla n="58" nombre="PD11" clase="es" nodo="PD11">
-    <funcion nombre="FMPI2C1_SMBA" modo="4" simulada="no"/>
+    <funcion nombre="FMPI2C1_SMBA" modo="4" simulada="si"/>
     <funcion nombre="USART3_CTS" modo="7" simulada="si"/>
     <funcion nombre="QUADSPI_BK1_IO0" modo="9" simulada="si"/>
     <funcion nombre="SAI2_SD_A" modo="10" simulada="si"/>
@@ -447,7 +447,7 @@
     <funcion nombre="TIM3_CH4" modo="2" simulada="si"/>
     <funcion nombre="TIM8_CH4" modo="3" simulada="si"/>
     <funcion nombre="I2C3_SDA" modo="4" simulada="si"/>
-    <funcion nombre="I2S_CKIN" modo="5" simulada="no"/>
+    <funcion nombre="I2S_CKIN" modo="5" simulada="si"/>
     <funcion nombre="UART5_CTS" modo="7" simulada="si"/>
     <funcion nombre="QUADSPI_BK1_IO0" modo="9" simulada="si"/>
     <funcion nombre="SDIO_D1" modo="12" simulada="si"/>

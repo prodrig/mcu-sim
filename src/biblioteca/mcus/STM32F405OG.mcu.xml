@@ -33,7 +33,7 @@
   <patilla n="A7" nombre="BOOT0" clase="arranque" nodo="BOOT0"/>
   <patilla n="A8" nombre="PDR_ON" clase="reset" nodo=""/>
   <patilla n="A9" nombre="PC13-ANTI_TAMP" clase="es" nodo="PC13">
-    <funcion nombre="RTC_AF1" modo="0" simulada="no"/>
+    <funcion nombre="RTC_AF1" modo="0" simulada="si" por="periferico"/>
   </patilla>
   <patilla n="A10" nombre="VBAT" clase="alimentacion" nodo="VBAT"/>
   <patilla n="B1" nombre="VCAP_2" clase="alimentacion" nodo="VCAP2"/>
@@ -229,7 +229,7 @@
     <funcion nombre="TIM3_CH4" modo="2" simulada="si"/>
     <funcion nombre="TIM8_CH4" modo="3" simulada="si"/>
     <funcion nombre="I2C3_SDA" modo="4" simulada="si"/>
-    <funcion nombre="I2S_CKIN" modo="5" simulada="no"/>
+    <funcion nombre="I2S_CKIN" modo="5" simulada="si"/>
     <funcion nombre="SDIO_D1" modo="12" simulada="si"/>
     <funcion nombre="DAC_EXTI9" simulada="si" por="periferico"/>
   </patilla>
@@ -357,7 +357,7 @@
   <patilla n="G9" nombre="VDDA" clase="alimentacion" nodo="VDDA"/>
   <patilla n="G10" nombre="NRST" clase="reset" nodo="NRST"/>
   <patilla n="H1" nombre="PB15" clase="es" nodo="PB15">
-    <funcion nombre="RTC_REFIN" modo="0" simulada="no"/>
+    <funcion nombre="RTC_REFIN" modo="0" simulada="si"/>
     <funcion nombre="TIM1_CH3N" modo="1" simulada="si"/>
     <funcion nombre="TIM8_CH3N" modo="3" simulada="si"/>
     <funcion nombre="I2S2_SD" modo="5" simulada="si"/>

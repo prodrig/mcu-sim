@@ -125,7 +125,7 @@ inline void SocF4::bind_mapa_af() {
     // DP, DM e ID los gobierna el PHY por el nodo analógico (bind_phy,
     // bind_id, en bind_analog): su ranura de AF solo quita el pad al GPIO.
     // SOF es una salida digital de verdad, con su pulso de 20 ciclos de HCLK
-    // [RM0090, §34.8; RM0390, §31.8]. VBUS no tiene número: es analógica, y
+    // [RM0090, capítulo del OTG; RM0390, §31.8]. VBUS no tiene número: es analógica, y
     // va como adicional.
     {
         auto af_phy = [](OtgBase& o) { return AfEndpoint{nullptr, &o.pad_phy, nullptr, false}; };
@@ -229,6 +229,11 @@ inline void SocF4::bind_mapa_af() {
     pinmux.connect_af(1, 10, 1, af_ch(tim2, 2));   // PB10 TIM2_CH3
     pinmux.connect_af(0,  3, 1, af_ch(tim2, 3));   // PA3  TIM2_CH4
     pinmux.connect_af(1, 11, 1, af_ch(tim2, 3));   // PB11 TIM2_CH4
+    // El ETR del TIM2 entra por los mismos pines que su CH1, y por el mismo
+    // AF1: el hilo va a los dos
+    pinmux.entrada_extra(0,  0, 1, &tim2.etr_in, false);   // PA0  TIM2_ETR
+    pinmux.entrada_extra(0,  5, 1, &tim2.etr_in, false);   // PA5  TIM2_ETR
+    pinmux.entrada_extra(0, 15, 1, &tim2.etr_in, false);   // PA15 TIM2_ETR
     // TIM3, TIM4 y TIM5 (AF2)
     pinmux.connect_af(0,  6, 2, af_ch(tim3, 0));   // PA6  TIM3_CH1
     pinmux.connect_af(1,  4, 2, af_ch(tim3, 0));   // PB4  TIM3_CH1
@@ -370,6 +375,8 @@ inline void SocF4::bind_mapa_af() {
     pinmux.connect_af(2,  2, 5, af_spi(spi2.miso_out, spi2.miso_oe, spi2.miso_in));
     pinmux.connect_af(2,  3, 5, af_spi(spi2.mosi_out, spi2.mosi_oe, spi2.mosi_in));
     pinmux.connect_af(2,  6, 5, AfEndpoint{&spi2.mck_out, &spi2.mck_oe, nullptr, false});
+    // I2S_CKIN (PC9, AF5): la entrada de reloj externa del I2S, que va al RCC
+    pinmux.connect_af(2,  9, 5, AfEndpoint{nullptr, nullptr, &rcc.s_i2s_ckin, false});
     // SPI3 / I2S3 (AF6): PA4/PA15 NSS/WS, PB3/PC10 SCK/CK, PB4/PC11 MISO,
     //                    PB5/PC12 MOSI/SD, PC7 MCK
     pinmux.connect_af(0,  4, 6, af_spi(spi3.nss_out,  spi3.nss_oe,  spi3.nss_in));

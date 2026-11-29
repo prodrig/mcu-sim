@@ -7688,15 +7688,18 @@ SC_MODULE(F1Tb) {
         wait(5, SC_US);
 
         // --- Marca de tiempo por el pin RTC_TS -------------------------------
+        // Por el PAD, como en la placa: PC13 es RTC_AF1 y el RTC lo toma por
+        // su cuenta, sin que el GPIO tenga que hacer nada [RM0090, tabla 39]
+        Driver pc13(dut->pinmux.analog(2, 13));
         rtc_unlock();
         r_wr(Rtc::R_ISR, Rtc::I_INIT); wait(5, SC_US);
         rtc_set_time(7, 8, 9, 10, 11, 24, 4);
         rtc_run();
         r_wr(Rtc::R_CR, (1u << 11) | (1u << 15));                 // TSE, TSIE
         wait(5, SC_US);
-        dut->rtc.af1_in.write(false);                             // reposo
+        pc13.set(false);                             // reposo
         wait(2, SC_US);
-        dut->rtc.af1_in.write(true);                              // flanco de subida
+        pc13.set(true);                              // flanco de subida
         wait(5, SC_US);
         const uint32_t tstr = r_rd(Rtc::R_TSTR), tsdr = r_rd(Rtc::R_TSDR);
         std::printf("    marca de tiempo capturada: TSTR = 0x%06X, TSDR = 0x%06X\n",
@@ -7708,8 +7711,8 @@ SC_MODULE(F1Tb) {
         check(bcd2(tsdr & 0x3Fu) == 10u && bcd2((tsdr >> 8) & 0x1Fu) == 11u,
               "y TSDR la fecha");
         // Un segundo flanco sin haber leido el primero marca desbordamiento
-        dut->rtc.af1_in.write(false); wait(2, SC_US);
-        dut->rtc.af1_in.write(true);  wait(5, SC_US);
+        pc13.set(false); wait(2, SC_US);
+        pc13.set(true);  wait(5, SC_US);
         check(r_rd(Rtc::R_ISR) & Rtc::I_TSOVF,
               "un segundo suceso sin atender el primero marca TSOVF");
         r_wr(Rtc::R_ISR, ~uint32_t(Rtc::I_TSF | Rtc::I_TSOVF));
@@ -7722,14 +7725,15 @@ SC_MODULE(F1Tb) {
         r_wr(Rtc::R_TAFCR, 1u | (1u << 2));                       // TAMP1E, TAMPIE
         check(r_rd(Rtc::R_TAFCR) & 1u,
               "TAFCR se escribe aunque el RTC este cerrado con llave");
-        dut->rtc.af1_in.write(false); wait(2, SC_US);
-        dut->rtc.af1_in.write(true);  wait(5, SC_US);
+        pc13.set(false); wait(2, SC_US);
+        pc13.set(true);  wait(5, SC_US);
         check(r_rd(Rtc::R_ISR) & Rtc::I_TAMP1F,
               "un flanco en RTC_TAMP1 levanta la bandera de manipulacion");
         check(dut->s_rtc_l21.read(), "que comparte con el timestamp la linea 21");
         r_wr(Rtc::R_ISR, ~uint32_t(Rtc::I_TAMP1F));
         r_wr(Rtc::R_TAFCR, 0);
-        dut->rtc.af1_in.write(false);
+        pc13.set(false);
+        pc13.release();
         wdg_fast(false);
     }
 
