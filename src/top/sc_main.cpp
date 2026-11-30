@@ -80,7 +80,8 @@
 #include "../parts/netlist_parts.h"
 #include "../parts/netlist_xml.h"
 #include "../parts/frontera_gui.h"  // la frontera con mcu-sim-gui, construida e inactiva
-#include "../parts/enlace_gui.h"    // y el enlace en marcha, igual
+#include "../parts/enlace_gui.h"
+#include "../parts/exporta_piezas.h"   // --exporta-piezas: las fichas como dato (T133)    // y el enlace en marcha, igual
 #include "../verif/decoder_vectors.h"
 #include "../verif/gdb_stub.h"
 #include "../core/gdb_stub_dap.h"
@@ -1200,6 +1201,8 @@ SC_MODULE(F1Tb) {
         t130_argumento_gui();
         t131_systick_tras_parada();
         t132_rebotes();
+        t133_exporta_piezas();
+        t134_build_en_el_xml();
 
         std::printf("\n=====================================================\n");
         std::printf("Resumen F1: %u comprobaciones OK, %u fallos\n", f1_pass, f1_fail);
@@ -7685,15 +7688,18 @@ SC_MODULE(F1Tb) {
         wait(5, SC_US);
 
         // --- Marca de tiempo por el pin RTC_TS -------------------------------
+        // Por el PAD, como en la placa: PC13 es RTC_AF1 y el RTC lo toma por
+        // su cuenta, sin que el GPIO tenga que hacer nada [RM0090, tabla 39]
+        Driver pc13(dut->pinmux.analog(2, 13));
         rtc_unlock();
         r_wr(Rtc::R_ISR, Rtc::I_INIT); wait(5, SC_US);
         rtc_set_time(7, 8, 9, 10, 11, 24, 4);
         rtc_run();
         r_wr(Rtc::R_CR, (1u << 11) | (1u << 15));                 // TSE, TSIE
         wait(5, SC_US);
-        dut->rtc.af1_in.write(false);                             // reposo
+        pc13.set(false);                             // reposo
         wait(2, SC_US);
-        dut->rtc.af1_in.write(true);                              // flanco de subida
+        pc13.set(true);                              // flanco de subida
         wait(5, SC_US);
         const uint32_t tstr = r_rd(Rtc::R_TSTR), tsdr = r_rd(Rtc::R_TSDR);
         std::printf("    marca de tiempo capturada: TSTR = 0x%06X, TSDR = 0x%06X\n",
@@ -7705,8 +7711,8 @@ SC_MODULE(F1Tb) {
         check(bcd2(tsdr & 0x3Fu) == 10u && bcd2((tsdr >> 8) & 0x1Fu) == 11u,
               "y TSDR la fecha");
         // Un segundo flanco sin haber leido el primero marca desbordamiento
-        dut->rtc.af1_in.write(false); wait(2, SC_US);
-        dut->rtc.af1_in.write(true);  wait(5, SC_US);
+        pc13.set(false); wait(2, SC_US);
+        pc13.set(true);  wait(5, SC_US);
         check(r_rd(Rtc::R_ISR) & Rtc::I_TSOVF,
               "un segundo suceso sin atender el primero marca TSOVF");
         r_wr(Rtc::R_ISR, ~uint32_t(Rtc::I_TSF | Rtc::I_TSOVF));
@@ -7719,14 +7725,15 @@ SC_MODULE(F1Tb) {
         r_wr(Rtc::R_TAFCR, 1u | (1u << 2));                       // TAMP1E, TAMPIE
         check(r_rd(Rtc::R_TAFCR) & 1u,
               "TAFCR se escribe aunque el RTC este cerrado con llave");
-        dut->rtc.af1_in.write(false); wait(2, SC_US);
-        dut->rtc.af1_in.write(true);  wait(5, SC_US);
+        pc13.set(false); wait(2, SC_US);
+        pc13.set(true);  wait(5, SC_US);
         check(r_rd(Rtc::R_ISR) & Rtc::I_TAMP1F,
               "un flanco en RTC_TAMP1 levanta la bandera de manipulacion");
         check(dut->s_rtc_l21.read(), "que comparte con el timestamp la linea 21");
         r_wr(Rtc::R_ISR, ~uint32_t(Rtc::I_TAMP1F));
         r_wr(Rtc::R_TAFCR, 0);
-        dut->rtc.af1_in.write(false);
+        pc13.set(false);
+        pc13.release();
         wdg_fast(false);
     }
 
@@ -15012,6 +15019,332 @@ SC_MODULE(F1Tb) {
     // reloj y no se toca ningún nodo. Por eso no mueve el tiempo simulado del
     // banco ni una picosegundo, que es la invariante que este proyecto cuida.
     // -----------------------------------------------------------------------
+    // -----------------------------------------------------------------------
+    // T133 — Las fichas como DATO: `--exporta-piezas` (fase B1 de
+    // doc/analisis_build.md). mcu-sim-build lee de cada pieza sus terminales,
+    // sus atributos y su omisión; la fuente es la misma ficha de `--help`
+    // (T126), volcada por parts/exporta_piezas.h. Lo que hay que vigilar es
+    // la única parte que no es copiar: los terminales, que la ficha nombra
+    // para una persona -«in1 .. in4», «anodo o catodo»-. TODA fila de TODA
+    // pieza tiene que entenderse: si una ficha nueva se escribe de otra
+    // manera, falla aquí y no en la ventana de quien dibuja una placa.
+    //
+    // Puro, como T126: no avanza el reloj ni toca un nodo.
+    // -----------------------------------------------------------------------
+    void t133_exporta_piezas() {
+        group("T133 Las fichas como dato: --exporta-piezas (B1 de analisis_build.md)");
+
+        // --- 1. Las formas que se entienden ---------------------------------
+        auto lista = [](const TerminalesDeFila& t) {
+            std::string s;
+            for (const std::string& n : t.nombres) { if (!s.empty()) s += " "; s += n; }
+            for (const SerieTerminales& r : t.series) {
+                if (!s.empty()) s += " ";
+                s += r.prefijo + std::to_string(r.desde) + ".." +
+                     (r.abierta ? std::string("?") : r.prefijo + std::to_string(r.hasta));
+            }
+            return s;
+        };
+        struct Caso { const char* fila; const char* espera; long cuantos; };
+        const Caso buenos[] = {
+            {"anodo",              "anodo",        1},
+            {"anodo o catodo",     "anodo catodo", 2},
+            {"anodo, catodo",      "anodo catodo", 2},
+            {"cs, sck, mosi, miso","cs sck mosi miso", 4},
+            {"3v3",                "3v3",          1},
+            {"in1 .. in4",         "in1..in4",     4},
+            {"d0 ... d15",         "d0..d15",      16},
+            {"a16 ... a23",        "a16..a23",     8},
+            {"rxd0 ... rxd3",      "rxd0..rxd3",   4},
+            {"1 .. 38",            "1..38",        38},
+            {"d0 ... dN",          "d0..?",        -1},
+            {"l0, l1, ...",        "l0..?",        -1},
+            {"1..N",               "1..?",         -1},
+            {"1..N o su nombre",   "1..?",         -1},
+        };
+        bool todos = true;
+        for (const Caso& c : buenos) {
+            const TerminalesDeFila t = analiza_terminales(c.fila);
+            if (!t.vale() || lista(t) != c.espera || t.cuantos() != c.cuantos) {
+                std::printf("    `%s`: %s -> [%s] (%ld)\n", c.fila,
+                            t.vale() ? "se entiende" : t.error.c_str(),
+                            lista(t).c_str(), t.cuantos());
+                todos = false;
+            }
+        }
+        check(todos, "las formas de las fichas se entienden: un nombre, listas con "
+                     "comas y con `o`, rangos con .. y ..., y rangos abiertos");
+        check(analiza_terminales("anodo o catodo").alternativos &&
+              !analiza_terminales("anodo, catodo").alternativos,
+              "una fila con `o` son nombres alternativos; con comas, no");
+        check(analiza_terminales("1..N o su nombre").tambien_por_nombre &&
+              !analiza_terminales("1..N").tambien_por_nombre,
+              "`o su nombre` se recuerda: los pines de un conector con nombre");
+
+        const char* malos[] = {
+            "Anodo", "in4 .. in1", "d0 ... a3", "a, , b", "a.b", "a, a",
+            "...", "a o su nombre", "pin-1", "", "a,", "l0, l2, ...",
+        };
+        bool rechaza = true;
+        for (const char* m : malos) {
+            const TerminalesDeFila t = analiza_terminales(m);
+            if (t.vale()) {
+                std::printf("    `%s` se ha entendido como [%s]\n", m, lista(t).c_str());
+                rechaza = false;
+            }
+        }
+        check(rechaza, "y lo que no es ninguna de ellas es un error que dice por "
+                       "que: mayusculas, rangos al reves o de dos nombres, comas "
+                       "sin nombre, puntos sueltos, repetidos");
+
+        // --- 2. TODA fila de TODA pieza ------------------------------------
+        unsigned filas = 0, malas = 0, piezas = 0;
+        bool todas_vuelcan = true, deterministas = true;
+        for (const std::string& tipo : Fabrica::tipos()) {
+            const Ayuda* a = Fabrica::ayuda(tipo);
+            if (!a) continue;
+            ++piezas;
+            for (const Ayuda::Fila& f : a->pines()) {
+                ++filas;
+                const TerminalesDeFila t = analiza_terminales(f.nombre);
+                if (!t.vale()) {
+                    ++malas;
+                    std::printf("    %s: `%s`: %s\n", tipo.c_str(), f.nombre.c_str(),
+                                t.error.c_str());
+                }
+            }
+            std::string err;
+            const std::string x = pieza_xml(tipo, *a, &err);
+            if (x.empty()) todas_vuelcan = false;
+            if (x != pieza_xml(tipo, *a)) deterministas = false;
+        }
+        std::printf("    %u piezas, %u filas de terminales\n", piezas, filas);
+        check(piezas == Fabrica::tipos().size() && filas >= 150,
+              "se recorren todas las piezas de la factoria y todas sus filas");
+        check(malas == 0, "y TODAS las filas de terminales se entienden");
+        check(todas_vuelcan, "cada pieza tiene su .pieza.xml");
+        check(deterministas, "y el volcado es determinista: lo versionado solo "
+                             "cambia cuando cambia una ficha");
+
+        // --- 3. Lo que sale, en dos que conocemos ---------------------------
+        const Ayuda* led = Fabrica::ayuda("Led");
+        const std::string xl = led ? pieza_xml("Led", *led) : std::string();
+        check(xl.find("<pieza tipo=\"Led\" version=\"1\">") != std::string::npos &&
+              xl.find("<terminal nombre=\"anodo\"/>") != std::string::npos &&
+              xl.find("<terminal nombre=\"catodo\"/>") != std::string::npos &&
+              xl.find("alternativos=\"si\"") != std::string::npos,
+              "el Led: sus dos terminales, cada uno por su nombre, como alternativos");
+        check(xl.find("<atributo nombre=\"vf\" omision=\"2.0\">") != std::string::npos &&
+              xl.find("<atributo nombre=\"r\" omision=\"330\">") != std::string::npos,
+              "y sus atributos con la omision de la ficha");
+        const Ayuda* con = Fabrica::ayuda("Conector");
+        const std::string xc = con ? pieza_xml("Conector", *con) : std::string();
+        check(xc.find("<serie prefijo=\"\" desde=\"1\" abierta=\"si\"/>") != std::string::npos &&
+              xc.find("<atributo nombre=\"columnas\" obligatorio=\"si\">") != std::string::npos,
+              "el Conector: pines por numero, cuantos lo dice la placa, y "
+              "`columnas` obligatorio");
+        const Ayuda* jp = Fabrica::ayuda("Jumper");
+        const std::string xj = jp ? pieza_xml("Jumper", *jp) : std::string();
+        check(xj.find("nombres=\"si\"") != std::string::npos,
+              "el Jumper: sus pines, por numero o por nombre");
+        check(xl.find("&lt;componente") != std::string::npos &&
+              xl.find("<componente") == std::string::npos,
+              "y el ejemplo de XML de la ficha va escapado, no como elementos");
+        // Un comentario XML no puede llevar `--`, y la cabecera habla de
+        // opciones de mcu-sim: que no se cuele ninguna
+        bool sin_dobles = true;
+        for (const std::string& tipo : Fabrica::tipos()) {
+            const Ayuda* a = Fabrica::ayuda(tipo);
+            if (!a) continue;
+            const std::string x = pieza_xml(tipo, *a);
+            const size_t i0 = x.find("<!--"), i1 = x.find("-->");
+            if (i0 == std::string::npos || i1 == std::string::npos ||
+                x.substr(i0 + 4, i1 - i0 - 4).find("--") != std::string::npos)
+                sin_dobles = false;
+        }
+        check(sin_dobles, "y la cabecera es un comentario XML valido: sin `--` dentro");
+    }
+
+    // -----------------------------------------------------------------------
+    // T134 — El <build> de mcu-sim-build en el XML (fase B7 de
+    // doc/analisis_build.md, decisión D2-B). mcu-sim-build guarda en la propia
+    // placa dónde puso cada pieza y las conexiones que dibujó; mcu-sim lo
+    // comprueba y NO LO GUARDA, para que nunca llegue a la ventana: las
+    // conexiones de dentro de una placa no se ven en mcu-sim-gui (N12). Lo que
+    // hay que ver aquí es eso -que la placa con y sin <build> se vuelca igual-
+    // y que una errata en el <build> no pasa en silencio.
+    //
+    // Puro: se lee XML y no se construye ni se simula nada.
+    // -----------------------------------------------------------------------
+    void t134_build_en_el_xml() {
+        group("T134 El <build> de mcu-sim-build: se comprueba y no llega a la ventana (B7)");
+
+        const std::string cuerpo =
+            "<placa nombre=\"b7\">\n"
+            "  <mcu tipo=\"STM32F407VG\" id=\"u0\"/>\n"
+            "  <componente tipo=\"Led\" id=\"LD2\"><pin nombre=\"anodo\" nodo=\"PA5\"/></componente>\n"
+            "  <componente tipo=\"Conector\" id=\"CN5\" filas=\"1\" columnas=\"10\">\n"
+            "    <pin nombre=\"6\" nodo=\"PA5\"/>\n"
+            "  </componente>\n";
+        auto con = [&](const std::string& build) { return cuerpo + build + "</placa>\n"; };
+        const std::string bueno =
+            "  <build version=\"1\" programa=\"mcu-sim-build 0.1.0\">\n"
+            "    <marco x=\"0\" y=\"0\" ancho=\"70\" alto=\"45\"/>\n"
+            "    <instancia id=\"u0\" fuente=\"mcus/STM32F407VG\" x=\"20\" y=\"10\" dibujo=\"detalle\"/>\n"
+            "    <instancia id=\"LD2\" fuente=\"piezas/Led\" x=\"5\" y=\"30\" giro=\"90\" escala=\"1.5\"/>\n"
+            "    <instancia id=\"CN5\" fuente=\"piezas/Conector\" x=\"40\" y=\"2\"/>\n"
+            "    <conexion a=\"LD2.anodo\" b=\"u0.PA5\"/>\n"
+            "    <conexion a=\"CN5.6\" b=\"u0.PA5\" trazado=\"tramos\" eje=\"v\" codos=\"31 12\" visible=\"no\"/>\n"
+            "  </build>\n";
+
+        // --- 1. Una placa con su <build> se monta, y se vuelca como sin el --
+        std::string vol_con, vol_sin;
+        {
+            Netlist n;
+            const std::string e = netlist_desde_texto(n, con(bueno));
+            check(e.empty(), e.empty() ? "una placa con un <build> bien escrito se lee"
+                                       : e.c_str());
+            check(n.avisos_build().empty(), "y sin avisos: todo lo que nombra existe");
+            std::ostringstream os; n.volcar_xml(os, "b7"); vol_con = os.str();
+        }
+        {
+            Netlist n;
+            const std::string e = netlist_desde_texto(n, con(""));
+            check(e.empty(), "la misma placa sin <build>, igual");
+            std::ostringstream os; n.volcar_xml(os, "b7"); vol_sin = os.str();
+        }
+        check(!vol_con.empty() && vol_con == vol_sin,
+              "y lo que se manda a la ventana (T_PLACA) es IDENTICO con y sin <build>");
+        check(vol_con.find("build") == std::string::npos &&
+              vol_con.find("conexion") == std::string::npos &&
+              vol_con.find("instancia") == std::string::npos,
+              "no lleva nada del <build>: las conexiones internas no llegan a "
+              "mcu-sim-gui");
+
+        // --- 2. Lo que nombra algo que no hay: aviso, y se monta igual -----
+        {
+            Netlist n;
+            const std::string e = netlist_desde_texto(n, con(
+                "  <build version=\"1\">\n"
+                "    <instancia id=\"LD9\" x=\"0\" y=\"0\"/>\n"
+                "    <conexion a=\"LD2.anodo\" b=\"R1.a\"/>\n"
+                "  </build>\n"));
+            check(e.empty(), "un <build> que nombra piezas que no hay no impide montar");
+            check(n.avisos_build().size() == 2 &&
+                  n.avisos_build()[0].find("LD9") != std::string::npos &&
+                  n.avisos_build()[1].find("R1") != std::string::npos,
+                  "pero da un aviso por cada una: la instancia LD9 y la conexion a R1");
+        }
+
+        // --- 3. Las erratas son errores -------------------------------------
+        struct Malo { const char* build; const char* busca; };
+        const Malo malos[] = {
+            {"<build/>", "sin version"},
+            {"<build version=\"2\"/>", "solo conoce la 1"},
+            {"<build version=\"1\" autor=\"x\"/>", "atributo desconocido: autor"},
+            {"<build version=\"1\"/><build version=\"1\"/>", "repetido"},
+            {"<build version=\"1\"><cosa/></build>", "elemento desconocido <cosa>"},
+            {"<build version=\"1\"><marco x=\"0\" y=\"0\" ancho=\"0\" alto=\"4\"/></build>",
+             "positivos"},
+            {"<build version=\"1\"><marco x=\"0\" y=\"0\" ancho=\"5\" alto=\"4\"/>"
+             "<marco x=\"0\" y=\"0\" ancho=\"5\" alto=\"4\"/></build>", "<marco> repetido"},
+            {"<build version=\"1\"><instancia id=\"LD2\" x=\"a\" y=\"0\"/></build>",
+             "es un numero"},
+            {"<build version=\"1\"><instancia id=\"LD2\" x=\"0\"/></build>", "id=, x= e y="},
+            {"<build version=\"1\"><instancia id=\"LD2\" x=\"0\" y=\"0\" giro=\"45\"/></build>",
+             "giro"},
+            {"<build version=\"1\"><instancia id=\"LD2\" x=\"0\" y=\"0\" escala=\"5\"/></build>",
+             "de 0.25 a 4"},
+            {"<build version=\"1\"><instancia id=\"LD2\" x=\"0\" y=\"0\" dibujo=\"foto\"/></build>",
+             "simple o detalle"},
+            {"<build version=\"1\"><instancia id=\"LD2\" x=\"0\" y=\"0\" color=\"rojo\"/></build>",
+             "atributo desconocido: color"},
+            {"<build version=\"1\"><instancia id=\"LD2\" x=\"0\" y=\"0\"/>"
+             "<instancia id=\"LD2\" x=\"1\" y=\"1\"/></build>", "repetida"},
+            {"<build version=\"1\"><conexion a=\"LD2.anodo\"/></build>", "a= y b="},
+            {"<build version=\"1\"><conexion a=\"u0.PA5\" b=\"u0.PA5\"/></build>",
+             "consigo misma"},
+            {"<build version=\"1\"><conexion a=\"LD2\" b=\"u0.PA5\"/></build>",
+             "no es ID.patilla"},
+            {"<build version=\"1\"><conexion a=\"LD2.anodo\" b=\"u0.PA5\" trazado=\"recta\"/></build>",
+             "curva o tramos"},
+            {"<build version=\"1\"><conexion a=\"LD2.anodo\" b=\"u0.PA5\" eje=\"h\"/></build>",
+             "solo van con"},
+            {"<build version=\"1\"><conexion a=\"LD2.anodo\" b=\"u0.PA5\" trazado=\"tramos\" "
+             "eje=\"x\"/></build>", "es h o v"},
+            {"<build version=\"1\"><conexion a=\"LD2.anodo\" b=\"u0.PA5\" trazado=\"tramos\" "
+             "codos=\"1 a\"/></build>", "son numeros"},
+            {"<build version=\"1\"><conexion a=\"LD2.anodo\" b=\"u0.PA5\" visible=\"quiza\"/>"
+             "</build>", "es si o no"},
+        };
+        unsigned rechazados = 0, con_motivo = 0;
+        for (const Malo& m : malos) {
+            Netlist n;
+            const std::string e = netlist_desde_texto(n, con(std::string("  ") + m.build + "\n"));
+            if (!e.empty()) ++rechazados;
+            if (e.find(m.busca) != std::string::npos) ++con_motivo;
+            else std::printf("    %s -> %s\n", m.build, e.empty() ? "(se acepta)" : e.c_str());
+        }
+        const unsigned n_malos = unsigned(sizeof malos / sizeof malos[0]);
+        check(rechazados == n_malos,
+              "las erratas del <build> son errores: version, atributos y elementos "
+              "desconocidos, numeros, giro, escala, dibujo, trazado, eje, codos, "
+              "visible, repetidos y conexiones consigo mismas");
+        check(con_motivo == n_malos, "y cada uno dice por que");
+
+        // --- 4. En un sistema -----------------------------------------------
+        auto sistema = [&](const std::string& dentro_n, const std::string& build,
+                           Netlist& n) {
+            const std::string x =
+                "<sistema nombre=\"s7\">\n"
+                "  <placa id=\"N\" nombre=\"n\">\n"
+                "    <mcu tipo=\"STM32F407VG\" id=\"u0\"/>\n"
+                "    <componente tipo=\"Conector\" id=\"CN5\" filas=\"1\" columnas=\"2\">\n"
+                "      <pin nombre=\"1\" nodo=\"PA5\"/>\n"
+                "    </componente>\n" + dentro_n +
+                "  </placa>\n"
+                "  <placa id=\"S\" nombre=\"s\">\n"
+                "    <componente tipo=\"Conector\" id=\"CN1\" filas=\"1\" columnas=\"2\"/>\n"
+                "  </placa>\n"
+                "  <hilo a=\"N/CN5.1\" b=\"S/CN1.1\"/>\n" + build +
+                "</sistema>\n";
+            XmlLector lx;
+            if (!lx.parse(x)) return lx.error();
+            return sistema_desde_xml(n, lx.raiz(), std::string());
+        };
+        {
+            Netlist n;
+            const std::string e = sistema(
+                "", "  <build version=\"1\"><linea linea=\"hilo N/CN5.1 S/CN1.1\" "
+                    "visible=\"no\"/></build>\n", n);
+            check(e.empty(), e.empty() ? "un sistema con su <build>, la visibilidad de "
+                                         "una linea, se lee" : e.c_str());
+            check(n.avisos_build().empty(), "sin avisos: la linea existe");
+        }
+        {
+            Netlist n;
+            const std::string e = sistema(
+                "", "  <build version=\"1\"><linea linea=\"hilo N/CN5.2 S/CN1.2\"/></build>\n", n);
+            check(e.empty() && n.avisos_build().size() == 1,
+                  "una linea que el sistema no tiene es un aviso, no un error");
+        }
+        {
+            Netlist n;
+            const std::string e = sistema(
+                "", "  <build version=\"1\"><conexion a=\"N/CN5.1\" b=\"S/CN1.1\"/></build>\n", n);
+            check(e.find("solo va <linea>") != std::string::npos,
+                  "en el <build> de un sistema solo van <linea>: el trazado ya lo "
+                  "dicen las <ruta>");
+        }
+        {
+            Netlist n;
+            const std::string e = sistema("    <build version=\"1\"/>\n", "", n);
+            check(e.find("escrita dentro de un <sistema>") != std::string::npos,
+                  "y una placa escrita dentro de un sistema no lleva <build>: la "
+                  "edita el sistema");
+        }
+    }
+
     void t126_ayuda_componentes() {
         group("T126 Ayuda: todo componente registrado se explica solo");
 

@@ -81,6 +81,17 @@ inline void SocF4::bind_mapa_af() {
         pinmux.connect_af(0,  0, 11, af_e(nullptr, nullptr, &eth.crs_in));     // PA0
         pinmux.connect_af(0,  3, 11, af_e(nullptr, nullptr, &eth.col_in));     // PA3
         pinmux.connect_af(1,  5, 11, af_e(&eth.pps_out, &s_true, nullptr));    // PB5
+        // Los que salen por los puertos E, G, H e I (Open Pin Data)
+        pinmux.connect_af(4,  2, 11, af_e(&eth.txd_out[3], &s_true, nullptr));  // PE2 ETH_TXD3
+        pinmux.connect_af(6,  8, 11, af_e(&eth.pps_out, &s_true, nullptr));  // PG8 ETH_PPS_OUT
+        pinmux.connect_af(6, 11, 11, af_e(&eth.tx_en_out, &s_true, nullptr));  // PG11 ETH_TX_EN
+        pinmux.connect_af(6, 13, 11, af_e(&eth.txd_out[0], &s_true, nullptr));  // PG13 ETH_TXD0
+        pinmux.connect_af(6, 14, 11, af_e(&eth.txd_out[1], &s_true, nullptr));  // PG14 ETH_TXD1
+        pinmux.connect_af(7,  2, 11, af_e(nullptr, nullptr, &eth.crs_in));  // PH2 ETH_CRS
+        pinmux.connect_af(7,  3, 11, af_e(nullptr, nullptr, &eth.col_in));  // PH3 ETH_COL
+        pinmux.connect_af(7,  6, 11, af_e(nullptr, nullptr, &eth.rxd_in[2]));  // PH6 ETH_RXD2
+        pinmux.connect_af(7,  7, 11, af_e(nullptr, nullptr, &eth.rxd_in[3]));  // PH7 ETH_RXD3
+        pinmux.connect_af(8, 10, 11, af_e(nullptr, nullptr, &eth.rx_er_in));  // PI10 ETH_RX_ER
     }
     // ---- ULPI del OTG HS (AF10) ------------------------------------------
     // Los ocho hilos de datos mas CK, STP, DIR y NXT. El enganche ELECTRICO de
@@ -106,6 +117,27 @@ inline void SocF4::bind_mapa_af() {
         pinmux.connect_af(2, 0, 10, af_u(&otg_hs.ulpi_stp_out, &s_true, nullptr));
         pinmux.connect_af(2, 2, 10, af_u(nullptr, nullptr, &otg_hs.ulpi_dir_in));
         pinmux.connect_af(2, 3, 10, af_u(nullptr, nullptr, &otg_hs.ulpi_nxt_in));
+        // DIR y NXT tienen un segundo pin en los puertos H e I
+        pinmux.connect_af(7,  4, 10, af_u(nullptr, nullptr, &otg_hs.ulpi_nxt_in));  // PH4 USB_OTG_HS_ULPI_NXT
+        pinmux.connect_af(8, 11, 10, af_u(nullptr, nullptr, &otg_hs.ulpi_dir_in));  // PI11 USB_OTG_HS_ULPI_DIR
+    }
+    // ---- Los pines de los dos USB OTG por su número de AF ----------------
+    // DP, DM e ID los gobierna el PHY por el nodo analógico (bind_phy,
+    // bind_id, en bind_analog): su ranura de AF solo quita el pad al GPIO.
+    // SOF es una salida digital de verdad, con su pulso de 20 ciclos de HCLK
+    // [RM0090, capítulo del OTG; RM0390, §31.8]. VBUS no tiene número: es analógica, y
+    // va como adicional.
+    {
+        auto af_phy = [](OtgBase& o) { return AfEndpoint{nullptr, &o.pad_phy, nullptr, false}; };
+        auto af_sof = [](OtgBase& o) { return AfEndpoint{&o.sof_out, &o.sof_oe, nullptr, false}; };
+        pinmux.connect_af(0,  8, 10, af_sof(otg_fs));   // PA8  OTG_FS_SOF
+        pinmux.connect_af(0, 10, 10, af_phy(otg_fs));   // PA10 OTG_FS_ID
+        pinmux.connect_af(0, 11, 10, af_phy(otg_fs));   // PA11 OTG_FS_DM
+        pinmux.connect_af(0, 12, 10, af_phy(otg_fs));   // PA12 OTG_FS_DP
+        pinmux.connect_af(0,  4, 12, af_sof(otg_hs));   // PA4  OTG_HS_SOF
+        pinmux.connect_af(1, 12, 12, af_phy(otg_hs));   // PB12 OTG_HS_ID
+        pinmux.connect_af(1, 14, 12, af_phy(otg_hs));   // PB14 OTG_HS_DM
+        pinmux.connect_af(1, 15, 12, af_phy(otg_hs));   // PB15 OTG_HS_DP
     }
     // Funciones alternativas — EJEMPLOS de registro de periféricos de F4/F5; la
     // tabla del sistema (AF0: SWD/JTAG y MCO1/2; AF15: EVENTOUT) se registra en
@@ -197,6 +229,11 @@ inline void SocF4::bind_mapa_af() {
     pinmux.connect_af(1, 10, 1, af_ch(tim2, 2));   // PB10 TIM2_CH3
     pinmux.connect_af(0,  3, 1, af_ch(tim2, 3));   // PA3  TIM2_CH4
     pinmux.connect_af(1, 11, 1, af_ch(tim2, 3));   // PB11 TIM2_CH4
+    // El ETR del TIM2 entra por los mismos pines que su CH1, y por el mismo
+    // AF1: el hilo va a los dos
+    pinmux.entrada_extra(0,  0, 1, &tim2.etr_in, false);   // PA0  TIM2_ETR
+    pinmux.entrada_extra(0,  5, 1, &tim2.etr_in, false);   // PA5  TIM2_ETR
+    pinmux.entrada_extra(0, 15, 1, &tim2.etr_in, false);   // PA15 TIM2_ETR
     // TIM3, TIM4 y TIM5 (AF2)
     pinmux.connect_af(0,  6, 2, af_ch(tim3, 0));   // PA6  TIM3_CH1
     pinmux.connect_af(1,  4, 2, af_ch(tim3, 0));   // PB4  TIM3_CH1
@@ -338,6 +375,8 @@ inline void SocF4::bind_mapa_af() {
     pinmux.connect_af(2,  2, 5, af_spi(spi2.miso_out, spi2.miso_oe, spi2.miso_in));
     pinmux.connect_af(2,  3, 5, af_spi(spi2.mosi_out, spi2.mosi_oe, spi2.mosi_in));
     pinmux.connect_af(2,  6, 5, AfEndpoint{&spi2.mck_out, &spi2.mck_oe, nullptr, false});
+    // I2S_CKIN (PC9, AF5): la entrada de reloj externa del I2S, que va al RCC
+    pinmux.connect_af(2,  9, 5, AfEndpoint{nullptr, nullptr, &rcc.s_i2s_ckin, false});
     // SPI3 / I2S3 (AF6): PA4/PA15 NSS/WS, PB3/PC10 SCK/CK, PB4/PC11 MISO,
     //                    PB5/PC12 MOSI/SD, PC7 MCK
     pinmux.connect_af(0,  4, 6, af_spi(spi3.nss_out,  spi3.nss_oe,  spi3.nss_in));
@@ -351,16 +390,99 @@ inline void SocF4::bind_mapa_af() {
     pinmux.connect_af(2,  7, 6, AfEndpoint{&spi3.mck_out, &spi3.mck_oe, nullptr, false});
     // Bloques de extension: su dato va por el pin MISO del SPI padre, y el CK y
     // el WS los toman de los mismos pines que el bloque principal.
-    // I2S2ext (AF6): SD en PB14 o PC2 [IR, §2.1]
-    pinmux.connect_af(1, 14, 6, af_spi(i2s2ext.miso_out, i2s2ext.miso_oe, i2s2ext.miso_in));
-    pinmux.connect_af(2,  2, 6, af_spi(i2s2ext.miso_out, i2s2ext.miso_oe, i2s2ext.miso_in));
+    // Solo si el chip los tiene: el F446 no [DS10693], y su función en el pin
+    // no existe. Lo vio el contraste con Open Pin Data (B3 de
+    // doc/analisis_build.md)
+    if (mcu.perif.i2sext) {
+        // I2S2ext (AF6): SD en PB14 o PC2 [IR, §2.1]
+        pinmux.connect_af(1, 14, 6, af_spi(i2s2ext.miso_out, i2s2ext.miso_oe, i2s2ext.miso_in));
+        pinmux.connect_af(2,  2, 6, af_spi(i2s2ext.miso_out, i2s2ext.miso_oe, i2s2ext.miso_in));
 
-    // I2S3ext (AF7): SD en PB4 o PC11 [IR, tabla AF: AF7 incluye I2S3ext]
-    pinmux.connect_af(1,  4, 7, af_spi(i2s3ext.miso_out, i2s3ext.miso_oe, i2s3ext.miso_in));
-    pinmux.connect_af(2, 11, 7, af_spi(i2s3ext.miso_out, i2s3ext.miso_oe, i2s3ext.miso_in));
+        // I2S3ext: SD en PB4 por AF7 y en PC11 por AF5 [Open Pin Data, GPIO-
+        // STM32F417_gpio_v1_0_Modes: I2S3_ext_SD]. En PC11 estuvo por AF7, y
+        // como la tabla es un mapa PISABA el USART3_RX de ese pin, que es el
+        // AF7 de PC11: el USART3 no recibía por PC11. Lo vio el contraste de
+        // B3 (doc/analisis_build.md)
+        pinmux.connect_af(1,  4, 7, af_spi(i2s3ext.miso_out, i2s3ext.miso_oe, i2s3ext.miso_in));
+        pinmux.connect_af(2, 11, 5, af_spi(i2s3ext.miso_out, i2s3ext.miso_oe, i2s3ext.miso_in));
+    }
 
-    // TODO(F4/F5): resto de la tabla AF (TIM CHx, CAN, SDIO, FSMC, ETH, ULPI,
-    //           DCMI, RTC_AF1...) conforme se implemente cada periférico.
+    // ---- LO QUE FALTABA: el contraste en la OTRA dirección --------------
+    // B3 comprobaba que todo lo que este mapa registra existe en Open Pin Data
+    // con el mismo número de AF; no comprobaba lo contrario, que todo lo que
+    // Open Pin Data da a un periférico que el modelo YA tiene esté aquí. Estas
+    // son las que faltaban (GPIO-STM32F417_gpio_v1_0_Modes y
+    // GPIO-STM32F446_gpio_v1_0_Modes, en biblioteca/fuentes/st). Las encontró un
+    // SPI3_MOSI en PB0 del F446 que el firmware elegía y que no salía por
+    // ningún sitio, sin un solo aviso.
+    //
+    // Las de los puertos H e I son solo del F405/407/415/417: el F446 no
+    // tiene más pads en esos puertos que PH0 y PH1, y registrar en un pad que
+    // ningún encapsulado suelda no saca nada por ningún sitio.
+    // Las de las dos familias
+    pinmux.connect_af(0,  7,  3, af_chn(tim8, 0));  // PA7 TIM8_CH1N
+    pinmux.connect_af(1,  9,  5, af_spi(spi2.nss_out, spi2.nss_oe, spi2.nss_in));  // PB9 I2S2_WS/SPI2_NSS
+    pinmux.connect_af(1, 14,  3, af_chn(tim8, 1));  // PB14 TIM8_CH2N
+    pinmux.connect_af(1, 15,  3, af_chn(tim8, 2));  // PB15 TIM8_CH3N
+    pinmux.connect_af(2, 12,  7, af_ck(usart3));  // PC12 USART3_CK
+    pinmux.connect_af(3,  3,  7, af_cts(usart2));  // PD3 USART2_CTS
+    pinmux.connect_af(3,  4,  7, af_rts(usart2));  // PD4 USART2_RTS
+    pinmux.connect_af(3,  7,  7, af_ck(usart2));  // PD7 USART2_CK
+    pinmux.connect_af(3, 10,  7, af_ck(usart3));  // PD10 USART3_CK
+    pinmux.connect_af(3, 11,  7, af_cts(usart3));  // PD11 USART3_CTS
+    pinmux.connect_af(3, 12,  7, af_rts(usart3));  // PD12 USART3_RTS
+    pinmux.connect_af(4,  7,  1, af_etr(tim1));  // PE7 TIM1_ETR
+    pinmux.connect_af(4,  8,  1, af_chn(tim1, 0));  // PE8 TIM1_CH1N
+    pinmux.connect_af(4, 10,  1, af_chn(tim1, 1));  // PE10 TIM1_CH2N
+    pinmux.connect_af(4, 12,  1, af_chn(tim1, 2));  // PE12 TIM1_CH3N
+    pinmux.connect_af(4, 15,  1, af_bkin(tim1));  // PE15 TIM1_BKIN
+    pinmux.connect_af(5,  0,  4, af_i2c(i2c2.sda_out, i2c2.sda_oe, i2c2.sda_in));  // PF0 I2C2_SDA
+    pinmux.connect_af(5,  1,  4, af_i2c(i2c2.scl_out, i2c2.scl_oe, i2c2.scl_in));  // PF1 I2C2_SCL
+    pinmux.connect_af(5,  2,  4, af_i2c(i2c2.smba_out, i2c2.smba_oe, i2c2.smba_in));  // PF2 I2C2_SMBA
+    pinmux.connect_af(5,  6,  3, af_ch(tim10, 0));  // PF6 TIM10_CH1
+    pinmux.connect_af(5,  7,  3, af_ch(tim11, 0));  // PF7 TIM11_CH1
+    pinmux.connect_af(5,  8,  9, af_ch(tim13, 0));  // PF8 TIM13_CH1
+    pinmux.connect_af(5,  9,  9, af_ch(tim14, 0));  // PF9 TIM14_CH1
+    pinmux.connect_af(6,  9,  8, af_rx(usart6));  // PG9 USART6_RX
+    pinmux.connect_af(6, 14,  8, af_tx(usart6));  // PG14 USART6_TX
+    // USART6: CK y control de flujo. En el LQFP100 no salen; en los de 144 y
+    // 176 patillas, CTS por PG13 o PG15 y RTS por PG8 o PG12
+    pinmux.connect_af(2,  8, 8, af_ck(usart6));    // PC8  USART6_CK
+    pinmux.connect_af(6,  7, 8, af_ck(usart6));    // PG7  USART6_CK
+    pinmux.connect_af(6,  8, 8, af_rts(usart6));   // PG8  USART6_RTS
+    pinmux.connect_af(6, 12, 8, af_rts(usart6));   // PG12 USART6_RTS
+    pinmux.connect_af(6, 13, 8, af_cts(usart6));   // PG13 USART6_CTS
+    pinmux.connect_af(6, 15, 8, af_cts(usart6));   // PG15 USART6_CTS
+    // Las de los puertos H e I (F405/407/415/417)
+    pinmux.connect_af(7,  4,  4, af_i2c(i2c2.scl_out, i2c2.scl_oe, i2c2.scl_in));  // PH4 I2C2_SCL
+    pinmux.connect_af(7,  5,  4, af_i2c(i2c2.sda_out, i2c2.sda_oe, i2c2.sda_in));  // PH5 I2C2_SDA
+    pinmux.connect_af(7,  6,  4, af_i2c(i2c2.smba_out, i2c2.smba_oe, i2c2.smba_in));  // PH6 I2C2_SMBA
+    pinmux.connect_af(7,  6,  9, af_ch(tim12, 0));  // PH6 TIM12_CH1
+    pinmux.connect_af(7,  7,  4, af_i2c(i2c3.scl_out, i2c3.scl_oe, i2c3.scl_in));  // PH7 I2C3_SCL
+    pinmux.connect_af(7,  8,  4, af_i2c(i2c3.sda_out, i2c3.sda_oe, i2c3.sda_in));  // PH8 I2C3_SDA
+    pinmux.connect_af(7,  9,  4, af_i2c(i2c3.smba_out, i2c3.smba_oe, i2c3.smba_in));  // PH9 I2C3_SMBA
+    pinmux.connect_af(7,  9,  9, af_ch(tim12, 1));  // PH9 TIM12_CH2
+    pinmux.connect_af(7, 10,  2, af_ch(tim5, 0));  // PH10 TIM5_CH1
+    pinmux.connect_af(7, 11,  2, af_ch(tim5, 1));  // PH11 TIM5_CH2
+    pinmux.connect_af(7, 12,  2, af_ch(tim5, 2));  // PH12 TIM5_CH3
+    pinmux.connect_af(7, 13,  3, af_chn(tim8, 0));  // PH13 TIM8_CH1N
+    pinmux.connect_af(7, 13,  9, af_can_tx(can1));  // PH13 CAN1_TX
+    pinmux.connect_af(7, 14,  3, af_chn(tim8, 1));  // PH14 TIM8_CH2N
+    pinmux.connect_af(7, 15,  3, af_chn(tim8, 2));  // PH15 TIM8_CH3N
+    pinmux.connect_af(8,  0,  2, af_ch(tim5, 3));  // PI0 TIM5_CH4
+    pinmux.connect_af(8,  0,  5, af_spi(spi2.nss_out, spi2.nss_oe, spi2.nss_in));  // PI0 I2S2_WS/SPI2_NSS
+    pinmux.connect_af(8,  1,  5, af_spi(spi2.sck_out, spi2.sck_oe, spi2.sck_in));  // PI1 I2S2_CK/SPI2_SCK
+    pinmux.connect_af(8,  2,  3, af_ch(tim8, 3));  // PI2 TIM8_CH4
+    pinmux.connect_af(8,  2,  5, af_spi(spi2.miso_out, spi2.miso_oe, spi2.miso_in));  // PI2 SPI2_MISO
+    pinmux.connect_af(8,  3,  3, af_etr(tim8));  // PI3 TIM8_ETR
+    pinmux.connect_af(8,  3,  5, af_spi(spi2.mosi_out, spi2.mosi_oe, spi2.mosi_in));  // PI3 I2S2_SD/SPI2_MOSI
+    pinmux.connect_af(8,  4,  3, af_bkin(tim8));  // PI4 TIM8_BKIN
+    pinmux.connect_af(8,  5,  3, af_ch(tim8, 0));  // PI5 TIM8_CH1
+    pinmux.connect_af(8,  6,  3, af_ch(tim8, 1));  // PI6 TIM8_CH2
+    pinmux.connect_af(8,  7,  3, af_ch(tim8, 2));  // PI7 TIM8_CH3
+    pinmux.connect_af(8,  9,  9, af_can_rx(can1));  // PI9 CAN1_RX
+    if (mcu.perif.i2sext)
+        pinmux.connect_af(8,  2,  6, af_spi(i2s2ext.miso_out, i2s2ext.miso_oe, i2s2ext.miso_in));  // PI2 I2S2_ext_SD
 }
 
 } // namespace stm32

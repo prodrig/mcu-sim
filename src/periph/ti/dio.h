@@ -231,8 +231,9 @@ public:
                 pad[p][i] = q;
             }
         // Los cristales: LFXIN/LFXOUT y HFXOUT/HFXIN, primarias de PJ.0-PJ.3
+        static constexpr const char* CRISTAL[4] = {"LFXIN", "LFXOUT", "HFXOUT", "HFXIN"};
         for (unsigned i = 0; i < 4; ++i) {
-            FuncionP4 f; f.analogica = true; f.nombre = "cristal";
+            FuncionP4 f; f.analogica = true; f.nombre = CRISTAL[i];
             conecta_funcion(p4::PUERTO_J, i, 1, f);
         }
         SC_METHOD(cristales_proc); sensitive << aplica_ev_;
@@ -256,6 +257,18 @@ public:
     // La señal que lleva el valor `pm` de PxMAPy
     void conecta_mapeable(unsigned pm, const FuncionP4& f) {
         if (pm < 32) mapeadas_[pm] = f;
+    }
+    // Lo registrado, para `--exporta-mcu` (soc/inventario_pines.h, B2 de
+    // doc/analisis_build.md): f(puerto, pin, func, funcion) de cada función
+    // fija, y f(valor, funcion) de cada mapeable por el PMAP
+    template <class F> void recorre_fijas(F f) const {
+        for (const auto& kv : fijas_)
+            f(kv.first >> 8, (kv.first >> 4) & 0xFu, kv.first & 0xFu, kv.second);
+    }
+    template <class F> void recorre_mapeables(F f) const {
+        for (unsigned v = 1; v < 32; ++v)
+            if (mapeadas_[v].out || mapeadas_[v].in || mapeadas_[v].analogica)
+                f(v, mapeadas_[v]);
     }
     // El PMAP ha cambiado: hay que volver a mirar los pines
     void mapa_cambiado() {

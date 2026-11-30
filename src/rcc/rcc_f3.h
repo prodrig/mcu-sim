@@ -125,6 +125,9 @@ public:
 
     // El MCO (PA8, AF0)
     sc_core::sc_signal<bool> mco_sig{"mco_sig"};
+    // EL PIN I2S_CKIN, el reloj externo del I2S (I2SSRC = 1). El mux de pines
+    // lo escribe con el pin en su AF, y el RCC mide su frecuencia
+    sc_core::sc_signal<bool> s_i2s_ckin{"s_i2s_ckin"};
 
     // Los relojes y resets de cada periférico. Son señales del RCC: el SoC ata
     // a ellas los `clk_en`/`rst_n` de cada bloque.
@@ -186,6 +189,7 @@ public:
         SC_THREAD(pll_proc);
         SC_THREAD(css_nmi_proc);
         SC_METHOD(publica_proc); sensitive << pub_ev_; dont_initialize();
+        SC_THREAD(ckin_proc);
         SC_METHOD(revisa_topes); sensitive << topes_ev_; dont_initialize();
         SC_METHOD(fuentes_proc);
         sensitive << por_ok << nrst_in_n << sysresetreq << iwdg_rst_req << wwdg_rst_req;
@@ -509,6 +513,20 @@ private:
         return clk_divide(f_pll(), d[pre & 0xFu]);
     }
 
+    double f_ckin_ = 0;
+    void ckin_proc() {
+        for (;;) {
+            wait(s_i2s_ckin.posedge_event());
+            const sc_core::sc_time t0 = sc_core::sc_time_stamp();
+            wait(s_i2s_ckin.posedge_event());
+            const double dt = (sc_core::sc_time_stamp() - t0).to_seconds();
+            if (dt <= 0.0) continue;
+            const double hz = 1.0 / dt;
+            if (std::fabs(hz - f_ckin_) <= 0.001 * hz) continue;
+            f_ckin_ = hz;
+            recalcula();
+        }
+    }
     void recalcula() {
         mcof_ = true;
         const double fh = hsi.out_hz(), fe = hse.out_hz(), fp = f_pll();
@@ -574,8 +592,8 @@ private:
         for (unsigned n = 1; n <= 5; ++n) o_ker_[K_USART1 + n - 1] = f_usart(n);
         o_ker_[K_I2C1] = f_i2c(1); o_ker_[K_I2C2] = f_i2c(2);
         o_ker_[K_TIM1] = f_tim18(1); o_ker_[K_TIM8] = f_tim18(8);
-        // I2SSRC (CFGR bit 23): 0 SYSCLK, 1 el pin I2S_CKIN, que no se modela
-        o_ker_[K_I2S] = ((cfgr_ >> 23) & 1u) ? 0.0 : f_sys_;
+        // I2SSRC (CFGR bit 23): 0 SYSCLK, 1 el pin I2S_CKIN
+        o_ker_[K_I2S] = ((cfgr_ >> 23) & 1u) ? f_ckin_ : f_sys_;
         o_ker_[K_ADC12] = f_adc12(); o_ker_[K_ADC34] = f_adc34();
         if (parado_) for (double& k : o_ker_) k = 0;
         // CIR: los RDYF suben en el flanco

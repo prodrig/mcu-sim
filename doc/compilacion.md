@@ -32,7 +32,7 @@ tocar el `Makefile`, y qué hacer cuando falla. La segunda mitad está ordenada 
 ```bash
 cd src
 make                    # el simulador: build/mcu-sim
-make test407            # construye y ejecuta la suite del F407: 2151 comprobaciones
+make test407            # construye y ejecuta la suite del F407: 2179 comprobaciones
 make test446            # y la del F446: 204 comprobaciones
 make test417            # el acelerador criptografico del F415/F417: 165
 make testf3             # el STM32F303: 428
@@ -51,6 +51,9 @@ make test446fw          # lo mismo para la del F446
 make test417fw          # y para la del F415/F417
 make fw                 # solo los firmwares de todas las suites y placas, sin simular
 make cleanfw            # borrarlos todos (deja el arbol como recien clonado)
+make biblioteca         # las fichas de las piezas para mcu-sim-build (doc/analisis_build.md, B1)
+make biblioteca-comprueba  # ¿estan al dia las versionadas?
+make exporta-mcu-comprueba # lo que el modelo simula en los pines de los 65 MCU (B2)
 make hash               # los vectores de MD5 y SHA-1, que no necesitan SystemC
 make cryp               # los de AES, DES y TDES, en las dos direcciones
 ```
@@ -638,7 +641,7 @@ arranca, y eso no lo arregla el guarda.
 
 ```bash
 make red        # 13 comprobaciones de la capa de red, sin SystemC
-make test407    # 2151 comprobaciones
+make test407    # 2179 comprobaciones
 make test446    # 204
 make test417    # 165
 ```
@@ -646,7 +649,7 @@ make test417    # 165
 Y el criterio que de verdad vale, más allá de que pasen: al final de `make test407`,
 
 ```
-TOTAL     : 2151 comprobaciones OK, 0 fallos
+TOTAL     : 2179 comprobaciones OK, 0 fallos
 Tiempo simulado: 2396293659555 ps
 ```
 

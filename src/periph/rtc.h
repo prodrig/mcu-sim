@@ -65,9 +65,15 @@ struct RtcCaps {
     bool     calibr_grueso;
     unsigned n_respaldo;
     bool     fecha_cruda = false;   // DR guarda lo escrito, sea fecha o no (S3)
+    // Las entradas de manipulación: dos en el F4 (TAMP1, TAMP2) y tres en el
+    // F303 (TAMP1-TAMP3) [RM0090 y RM0316, RTC_TAFCR]
+    unsigned n_tamper = 2;
+    // El F4 elige por qué pin entran TAMP1 y TS: RTC_AF1 o RTC_AF2
+    // (TAMP1INSEL y TSINSEL, bits 16 y 17 de TAFCR); el F303 no
+    bool     insel = true;
 };
-inline constexpr RtcCaps RTC_F4{ true, 20, false };
-inline constexpr RtcCaps RTC_F3{ false, 16, true };
+inline constexpr RtcCaps RTC_F4{ true, 20, false, 2, true };
+inline constexpr RtcCaps RTC_F3{ false, 16, true, 3, false };
 
 class Rtc : public BusSlave {
 public:
@@ -78,8 +84,36 @@ public:
     sc_core::sc_out<bool>  exti17_alarm{"exti17_alarm"};
     sc_core::sc_out<bool>  exti21_tamp_ts{"exti21_tamp_ts"};
     sc_core::sc_out<bool>  exti22_wakeup{"exti22_wakeup"};
-    // AF adicionales: RTC_OUT/RTC_TAMP1/RTC_TS en PC13 [IR, §2.1]
+    // FUNCIONES ADICIONALES. No se eligen con un número de AF: el RTC toma el
+    // pin por su cuenta, esté como esté el GPIO [RM0090 y RM0316, capítulo del RTC:
+    // «RTC alternate functions» y la tabla de RTC_AF1].
+    //   RTC_AF1 (PC13)   RTC_OUT (alarma o calibración), RTC_TAMP1, RTC_TS
+    //   RTC_AF2          RTC_TAMP2, y en el F4 TAMP1 o TS si TAMP1INSEL o
+    //                    TSINSEL (PI8 en el F407; PA0 en el F446 y el F303)
+    //   RTC_AF3          RTC_TAMP3 del F303 (PE6)
+    // Las entradas las escribe el proceso que sigue a los pads (bind_pines);
+    // la salida la toma el mux como función forzada (af1_oe a uno).
     sc_core::sc_signal<bool> af1_out{"af1_out"}, af1_in{"af1_in"};
+    sc_core::sc_signal<bool> af1_oe{"af1_oe"}, af1_od{"af1_od"};
+    sc_core::sc_signal<bool> af2_in{"af2_in"}, af3_in{"af3_in"};
+    // RTC_REFIN (PB15, AF0; y PA1 en el F303): el reloj de red de 50 o 60 Hz
+    // con el que se afina el segundo si CR.REFCKON [RM0090, capítulo del RTC: «RTC reference clock detection»]
+    sc_core::sc_signal<bool> refin_in{"refin_in"};
+
+    // Los pads de las entradas: un proceso los copia en af1_in, af2_in y
+    // af3_in, que así tienen un solo escritor
+    void bind_pines(const sc_core::sc_signal<bool>* af1, const sc_core::sc_signal<bool>* af2,
+                    const sc_core::sc_signal<bool>* af3) {
+        pin_[0] = af1; pin_[1] = af2; pin_[2] = af3;
+    }
+    void end_of_elaboration() override {
+        BusSlave::end_of_elaboration();
+        if (!pin_[0] && !pin_[1] && !pin_[2]) return;
+        sc_core::sc_spawn_options o;
+        o.spawn_method();
+        for (auto* p : pin_) if (p) o.set_sensitivity(&p->value_changed_event());
+        sc_core::sc_spawn([this] { copia_pines(); }, "rtc_pines", &o);
+    }
 
     // ---- Offsets [IR, §12.9.3] --------------------------------------------
     enum : uint32_t {
@@ -94,7 +128,8 @@ public:
         I_SHPF = 1u << 3, I_INITS = 1u << 4, I_RSF = 1u << 5,
         I_INITF = 1u << 6, I_INIT = 1u << 7, I_ALRAF = 1u << 8,
         I_ALRBF = 1u << 9, I_WUTF = 1u << 10, I_TSF = 1u << 11,
-        I_TSOVF = 1u << 12, I_TAMP1F = 1u << 13
+        I_TSOVF = 1u << 12, I_TAMP1F = 1u << 13, I_TAMP2F = 1u << 14,
+        I_TAMP3F = 1u << 15
     };
 
     Rtc(sc_core::sc_module_name nm, const RtcCaps& caps = RTC_F4)
@@ -105,7 +140,10 @@ public:
         SC_METHOD(pub_proc);    sensitive << pub_ev_;
         SC_METHOD(bkp_rst_proc); sensitive << bkp_rst_n;
         SC_METHOD(clk_proc);    sensitive << rtcclk_hz;      dont_initialize();
-        SC_METHOD(tamper_proc); sensitive << af1_in;          dont_initialize();
+        SC_METHOD(tamper_proc); sensitive << af1_in << af2_in << af3_in;
+        dont_initialize();
+        SC_METHOD(refin_proc);  sensitive << refin_in;        dont_initialize();
+        SC_THREAD(calib_proc);
         SC_METHOD(rsf_proc);    sensitive << rsf_ev_;         dont_initialize();
     }
 
@@ -131,14 +169,20 @@ protected:
     Cal      c_{};                       // calendario vivo
     uint64_t n_sec_ = 0;                 // segundos de calendario transcurridos
     sc_core::sc_time t_sec_{sc_core::SC_ZERO_TIME};   // instante del último
+    sc_core::sc_time ajuste_ref_{sc_core::SC_ZERO_TIME};  // REFIN: adelanto del próximo
     unsigned wut_cnt_ = 0xFFFFu;
     unsigned wpr_step_ = 0;              // avance de la secuencia 0xCA / 0x53
     bool     unlocked_ = false;
     bool     o_l17_ = false, o_l21_ = false, o_l22_ = false, o_af1_ = false;
     // Debe arrancar con el MISMO nivel que la señal, o el primer flanco de
     // verdad se compara contra un valor que nunca existió.
-    bool     tamp_prev_ = false;
-    sc_core::sc_event ev_cal_, ev_wut_, pub_ev_, rsf_ev_;
+    bool     tamp_prev_ = false, tamp2_prev_ = false, tamp3_prev_ = false;
+    bool     ts_prev_ = false;
+    const sc_core::sc_signal<bool>* pin_[3] = {nullptr, nullptr, nullptr};
+    bool     o_af1_oe_ = false, o_af1_od_ = false, o_cal_ = false;
+    sc_core::sc_time t_refin_{sc_core::SC_ZERO_TIME};   // último flanco de REFIN
+    bool     hay_refin_ = false;
+    sc_core::sc_event ev_cal_, ev_wut_, pub_ev_, rsf_ev_, ev_calib_;
     bool rsf_salida_ = false;
 
     // =======================================================================
@@ -165,6 +209,13 @@ protected:
     unsigned osel()   const { return (cr_ >> 21) & 3u; }
     bool     pol()    const { return (cr_ >> 20) & 1u; }
     bool     coe()    const { return (cr_ >> 23) & 1u; }
+    bool     cosel()  const { return (cr_ >> 19) & 1u; }
+    bool     refckon() const { return (cr_ >> 4) & 1u; }
+    bool     tamp1insel() const { return caps_.insel && ((tafcr_ >> 16) & 1u); }
+    bool     tsinsel()    const { return caps_.insel && ((tafcr_ >> 17) & 1u); }
+    // ALARMOUTTYPE (bit 18 de TAFCR en el F4; bit 18 también en el F303):
+    // 0 = drenador abierto, 1 = push-pull. Solo afecta a la alarma
+    bool     alarm_pp()   const { return (tafcr_ >> 18) & 1u; }
 
     // =======================================================================
     // BCD. El calendario se guarda en decimal codificado en binario porque es
@@ -323,7 +374,14 @@ protected:
             case R_ALRMBR:  if (isr_ & I_ALRBWF) alrmbr_ = v; return;
             case R_SHIFTR:  shiftr_ = v; return;     // sin efecto: véase el informe
             case R_CALR:    calr_ = v & 0x0000E1FFu; return;
-            case R_TAFCR:   tafcr_ = v & 0x0007FF0Fu; return;
+            case R_TAFCR:
+                // F4: TAMP1E/TRG, TAMPIE, TAMP2E/TRG, TAMPTS, TAMPFREQ,
+                // TAMPFLT, TAMPPRCH, TAMPPUDIS, TAMP1INSEL, TSINSEL,
+                // ALARMOUTTYPE. El F303 cambia INSEL por TAMP3E/TRG (5, 6) y
+                // trae además PC13/14/15 VALUE/MODE (18-23)
+                tafcr_ = v & (caps_.insel ? 0x0007FF9Fu : 0x00FCFFFFu);
+                update_out();
+                return;
             case R_ALRMASSR: if (isr_ & I_ALRAWF) alrmassr_ = v & 0x0F007FFFu; return;
             case R_ALRMBSSR: if (isr_ & I_ALRBWF) alrmbssr_ = v & 0x0F007FFFu; return;
             default: return;
@@ -349,7 +407,7 @@ protected:
         // uno las deja como estaban. Los demás bits de ISR no los toca esta
         // escritura [IR, §12.9-mapa].
         const uint32_t w0 = I_ALRAF | I_ALRBF | I_WUTF | I_TSF | I_TSOVF |
-                            I_TAMP1F | I_RSF;
+                            I_TAMP1F | I_TAMP2F | I_TAMP3F | I_RSF;
         const bool rsf_antes = (isr_ & I_RSF) != 0;
         isr_ = (isr_ & ~w0) | (isr_ & w0 & v);
         // Al salir de INIT el calendario se copia ya a los registros sombra
@@ -398,9 +456,20 @@ protected:
         for (;;) {
             const double f = spre_hz();
             if (f <= 0.0 || init_mode()) { wait(ev_cal_); continue; }
-            wait(sc_core::sc_time(1.0 / f, sc_core::SC_SEC), ev_cal_);
+            wait(sc_core::sc_time(1.0 / f, sc_core::SC_SEC) - ajuste_ref_, ev_cal_);
+            ajuste_ref_ = sc_core::SC_ZERO_TIME;
             if (init_mode() || spre_hz() <= 0.0) continue;
             t_sec_ = sc_core::sc_time_stamp();
+            // REFCKON: el flanco del segundo se alinea con el del reloj de
+            // red más cercano, si cae a menos de siete periodos de ck_apre.
+            // Así la deriva del LSE no se acumula [RM0090, capítulo del RTC: «RTC reference clock detection»]
+            if (refckon() && hay_refin_ && apre_hz() > 0.0) {
+                const sc_core::sc_time ventana(7.0 / apre_hz(), sc_core::SC_SEC);
+                if (t_sec_ - t_refin_ < ventana && t_sec_ > t_refin_) {
+                    ajuste_ref_ = t_sec_ - t_refin_;   // el siguiente, antes
+                    t_sec_ = t_refin_;
+                }
+            }
             tick_second();
             check_alarms();
             if (wute() && wucksel() >= 4u) tick_wut();   // WUT sobre ck_spre
@@ -471,29 +540,66 @@ protected:
     }
 
     // --- Timestamp y tamper -------------------------------------------------
+    void copia_pines() {
+        if (pin_[0]) af1_in.write(pin_[0]->read());
+        if (pin_[1]) af2_in.write(pin_[1]->read());
+        if (pin_[2]) af3_in.write(pin_[2]->read());
+    }
     void tamper_proc() {
-        const bool now = af1_in.read();
-        const bool prev = tamp_prev_;
-        tamp_prev_ = now;
+        // Lo que ve cada función: TS y TAMP1 por RTC_AF1, o por RTC_AF2 si
+        // TSINSEL o TAMP1INSEL (F4)
+        const bool a1 = af1_in.read(), a2 = af2_in.read(), a3 = af3_in.read();
+        const bool ts = tsinsel() ? a2 : a1;
+        const bool t1 = tamp1insel() ? a2 : a1;
+        const bool t2 = a2;
+        const bool t3 = a3;
         // Marca de tiempo: captura el calendario en el flanco que pida TSEDGE.
         if (tse()) {
             const bool falling = (cr_ >> 3) & 1u;       // TSEDGE
-            const bool edge = falling ? (prev && !now) : (!prev && now);
-            if (edge) {
-                if (isr_ & I_TSF) isr_ |= I_TSOVF;      // no se leyó la anterior
-                tstr_ = pack_tr(); tsdr_ = pack_dr(); tsssr_ = ssr_now();
-                isr_ |= I_TSF;
+            const bool edge = falling ? (ts_prev_ && !ts) : (!ts_prev_ && ts);
+            if (edge) marca_de_tiempo();
+        }
+        // Manipulación: TAMPxE con su polaridad TAMPxTRG [RM0090, RTC_TAFCR].
+        // Con TAMPTS, el suceso guarda además la marca de tiempo.
+        struct T { bool now, prev; unsigned en, trg; uint32_t f; };
+        T tt[3] = {{t1, tamp_prev_, 0, 1, I_TAMP1F}, {t2, tamp2_prev_, 3, 4, I_TAMP2F},
+                   {t3, tamp3_prev_, 5, 6, I_TAMP3F}};
+        for (unsigned k = 0; k < caps_.n_tamper && k < 3; ++k) {
+            if (!((tafcr_ >> tt[k].en) & 1u)) continue;
+            const bool trg = (tafcr_ >> tt[k].trg) & 1u;
+            const bool edge = trg ? (tt[k].prev && !tt[k].now) : (!tt[k].prev && tt[k].now);
+            if (edge && !(isr_ & tt[k].f)) {
+                isr_ |= tt[k].f;
+                if ((tafcr_ >> 7) & 1u) marca_de_tiempo();   // TAMPTS
                 update_irq();
             }
         }
-        // Manipulación: TAMP1E con su polaridad en TAFCR [IR, §12.9-mapa].
-        if (tafcr_ & 1u) {
-            const bool trg = (tafcr_ >> 1) & 1u;        // TAMP1TRG
-            const bool edge = trg ? (prev && !now) : (!prev && now);
-            if (edge && !(isr_ & I_TAMP1F)) {
-                isr_ |= I_TAMP1F;
-                update_irq();
+        ts_prev_ = ts; tamp_prev_ = t1; tamp2_prev_ = t2; tamp3_prev_ = t3;
+    }
+    void marca_de_tiempo() {
+        if (isr_ & I_TSF) isr_ |= I_TSOVF;          // no se leyó la anterior
+        tstr_ = pack_tr(); tsdr_ = pack_dr(); tsssr_ = ssr_now();
+        isr_ |= I_TSF;
+        update_irq();
+    }
+    // RTC_REFIN: guarda el instante del último flanco de subida
+    void refin_proc() {
+        if (refin_in.read()) { t_refin_ = sc_core::sc_time_stamp(); hay_refin_ = true; }
+    }
+    // La salida de calibración (COE): 512 Hz -RTCCLK/64- con COSEL = 0, o
+    // 1 Hz -ck_spre- con COSEL = 1 [RM0090, capítulo del RTC: «Calibration clock output»]
+    void calib_proc() {
+        for (;;) {
+            if (!coe() || osel() != 0u) {
+                if (o_cal_) { o_cal_ = false; update_out(); }
+                wait(ev_calib_);
+                continue;
             }
+            const double f = cosel() ? spre_hz() : rtcclk_hz.read() / 64.0;
+            if (f <= 0.0) { wait(ev_calib_); continue; }
+            wait(sc_core::sc_time(0.5 / f, sc_core::SC_SEC), ev_calib_);
+            o_cal_ = !o_cal_;
+            update_out();
         }
     }
 
@@ -501,23 +607,32 @@ protected:
     // Salidas
     // =======================================================================
     void update_out() {
-        // RTC_OUT saca la alarma seleccionada por OSEL, con la polaridad de POL
-        // [IR, §12.9-mapa]. Es la salida que se lleva a PC13.
-        bool o = false;
-        if (coe() || osel() != 0u) {
+        // RTC_OUT por PC13. La alarma (OSEL != 0) manda sobre la calibración
+        // (COE): saca la bandera que elige OSEL con la polaridad de POL, en
+        // drenador abierto o push-pull según ALARMOUTTYPE. La calibración es
+        // una onda cuadrada, siempre push-pull [RM0090, RTC_CR.OSEL/COE/COSEL y RTC_TAFCR.ALARMOUTTYPE].
+        bool o = false, oe = false, od = false;
+        if (osel() != 0u) {
             switch (osel()) {
                 case 1: o = (isr_ & I_ALRAF) != 0; break;
                 case 2: o = (isr_ & I_ALRBF) != 0; break;
-                case 3: o = (isr_ & I_WUTF)  != 0; break;
-                default: o = false; break;
+                default: o = (isr_ & I_WUTF) != 0; break;
             }
             if (pol()) o = !o;
+            oe = true; od = !alarm_pp();
+        } else if (coe()) {
+            o = o_cal_; oe = true;
         }
-        if (o != o_af1_) { o_af1_ = o; publish(); }
+        ev_calib_.notify(sc_core::SC_ZERO_TIME);
+        if (o != o_af1_ || oe != o_af1_oe_ || od != o_af1_od_) {
+            o_af1_ = o; o_af1_oe_ = oe; o_af1_od_ = od;
+            publish();
+        }
     }
     void update_irq() {
         const bool l17 = ((isr_ & I_ALRAF) && alraie()) || ((isr_ & I_ALRBF) && alrbie());
-        const bool l21 = ((isr_ & I_TSF) && tsie()) || ((isr_ & I_TAMP1F) && (tafcr_ & (1u << 2)));
+        const bool l21 = ((isr_ & I_TSF) && tsie()) ||
+                         ((isr_ & (I_TAMP1F | I_TAMP2F | I_TAMP3F)) && (tafcr_ & (1u << 2)));
         const bool l22 = (isr_ & I_WUTF) && wutie();
         if (l17 != o_l17_ || l21 != o_l21_ || l22 != o_l22_) {
             o_l17_ = l17; o_l21_ = l21; o_l22_ = l22;
@@ -531,6 +646,8 @@ protected:
         exti21_tamp_ts.write(o_l21_);
         exti22_wakeup.write(o_l22_);
         af1_out.write(o_af1_);
+        af1_oe.write(o_af1_oe_);
+        af1_od.write(o_af1_od_);
     }
     void clk_proc() { ev_cal_.notify(sc_core::SC_ZERO_TIME);
                       ev_wut_.notify(sc_core::SC_ZERO_TIME); }
@@ -549,8 +666,9 @@ protected:
         c_ = Cal{};                              // 1 de enero de 2001, 00:00:00
         n_sec_ = 0; wut_cnt_ = 0xFFFFu;
         wpr_step_ = 0; unlocked_ = false;
-        tamp_prev_ = af1_in.read();
-        o_l17_ = o_l21_ = o_l22_ = o_af1_ = false;
+        tamp_prev_ = ts_prev_ = af1_in.read();
+        tamp2_prev_ = af2_in.read(); tamp3_prev_ = af3_in.read();
+        o_l17_ = o_l21_ = o_l22_ = o_af1_ = o_af1_oe_ = o_af1_od_ = o_cal_ = false;
         t_sec_ = sc_core::sc_time_stamp();
         publish();
         ev_cal_.notify(sc_core::SC_ZERO_TIME);

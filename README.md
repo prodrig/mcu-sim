@@ -121,7 +121,7 @@ plataformas. Cada uno da sus comprobaciones y el tiempo simulado que tarda,
 que es su **invariante** (en `resto`, sin lo que hablan con un GDB de verdad):
 
 ```
-make test407     # 2151 comprobaciones    2281249034555 ps (resto)   STM32F407
+make test407     # 2179 comprobaciones    2281249034555 ps (resto)   STM32F407
 make test446     #  204                   1033367277932 ps           STM32F446
 make test417     #  165                       718988288 ps           STM32F417
 make testf3      #  428                 116875480154660 ps (resto)   STM32F303
@@ -292,6 +292,10 @@ ofrecerlo por red cuenta igual que repartirlo.
 El programa lo dice de sí mismo —`mcu-sim --licencia` imprime la licencia,
 dónde está el fuente y el software ajeno que lleva dentro—, lo cual no es
 adorno: es como el aviso viaja cuando alguien copia solo el ejecutable.
+`mcu-sim --version` (o `-v`) dice de qué versión es, igual que `mcu-sim-gui
+--version`: la de la etiqueta con la que se construyó una Release (`0.2.0`), o
+la de la próxima con «-desarrollo» detrás en uno compilado a mano
+(`0.2.0-desarrollo`).
 
 **El software de terceros conserva la suya**, que es más permisiva y compatible:
 SystemC, CMSIS y CoreMark son Apache-2.0 —las demás, como las de los SDK de

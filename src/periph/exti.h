@@ -159,6 +159,14 @@ public:
         SC_THREAD(event_proc);
     }
 
+    // EL DISPARO HACIA OTROS PERIFÉRICOS. Las líneas 9, 11 y 15 disparan el
+    // DAC (TSEL = 110) y los grupos regular e inyectado del ADC
+    // (EXTSEL/JEXTSEL = 1111) [RM0090 y RM0390, los capítulos del ADC (disparo externo) y del DAC (TSEL)]. Lo
+    // que les llega es la LÍNEA, el pin que elige SYSCFG_EXTICR, antes de
+    // RTSR, FTSR y las máscaras: el flanco lo elige el ADC con EXTEN (el DAC,
+    // siempre de subida). Es lo mismo que hace el modelo del F303.
+    sc_core::sc_vector<sc_core::sc_signal<bool>> disparo{"disparo", 16};
+
     const ExtiCaps& caps() const { return caps_; }
 
     // ---- Observación desde el banco de pruebas ----------------------------
@@ -261,6 +269,7 @@ private:
     sc_core::sc_signal<bool> s_cero_{"s_cero"};
     sc_core::sc_signal<bool> s_nc_[7];
 
+
     // =======================================================================
     // Fuente de cada línea
     // =======================================================================
@@ -302,6 +311,7 @@ private:
                 if (s != sel_[l]) { sel_[l] = s; resync = true; }
             }
             const bool lv = line_level(l);
+            if (l < 16 && disparo[l].read() != lv) disparo[l].write(lv);
             if (lv != lvl_[l]) {
                 if (!resync) {
                     if (lv  && ((rtsr_ >> l) & 1u)) trig |= 1ull << l;   // subida

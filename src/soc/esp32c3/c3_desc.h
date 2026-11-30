@@ -73,6 +73,30 @@ constexpr unsigned SIG_TWAI = 74, SIG_LEDC0 = 45, SIG_RMT0 = 51, SIG_I2C_SCL = 5
 constexpr unsigned SIG_U0RXD = 6, SIG_U0TXD = 6, SIG_U1RXD = 9, SIG_U1TXD = 9,
                    SIG_CPU_GPIO0 = 28;
 constexpr unsigned N_GPIO = 22;
+// Las que el modelo conecta, con su nombre de ESP-IDF v5.3.1 [gpio_sig_map.h].
+// Las salidas se habilitan desde esta tabla (control_proc); las entradas son
+// las que leen los periféricos. Las de la I2S son las de I2sEsp (S_MCLK = 12,
+// S_O_BCK..S_I_WS = 13-17, S_SD1 = 59)
+inline constexpr SenalMatriz SENALES[] = {
+    {6, "U0TXD_OUT", true},          {6, "U0RXD_IN", false},
+    {9, "U1TXD_OUT", true},          {9, "U1RXD_IN", false},
+    {12, "I2S_MCLK_OUT", true},      {12, "I2S_MCLK_IN", false},
+    {13, "I2SO_BCK_OUT", true},      {13, "I2SO_BCK_IN", false},
+    {14, "I2SO_WS_OUT", true},       {14, "I2SO_WS_IN", false},
+    {15, "I2SO_SD_OUT", true},       {15, "I2SI_SD_IN", false},
+    {16, "I2SI_BCK_OUT", true},      {16, "I2SI_BCK_IN", false},
+    {17, "I2SI_WS_OUT", true},       {17, "I2SI_WS_IN", false},
+    {45, "LEDC_LS_SIG_OUT0", true},  {46, "LEDC_LS_SIG_OUT1", true},
+    {47, "LEDC_LS_SIG_OUT2", true},  {48, "LEDC_LS_SIG_OUT3", true},
+    {49, "LEDC_LS_SIG_OUT4", true},  {50, "LEDC_LS_SIG_OUT5", true},
+    {51, "RMT_SIG_OUT0", true},      {52, "RMT_SIG_OUT1", true},
+    {53, "I2CEXT0_SCL_OUT", true},   {53, "I2CEXT0_SCL_IN", false},
+    {54, "I2CEXT0_SDA_OUT", true},   {54, "I2CEXT0_SDA_IN", false},
+    {59, "I2SO_SD1_OUT", true},
+    {63, "FSPICLK_OUT", true},       {64, "FSPIQ_IN", false},
+    {65, "FSPID_OUT", true},         {68, "FSPICS0_OUT", true},
+    {74, "TWAI_TX", true},           {74, "TWAI_RX", false},
+};
 } // namespace c3
 
 // --- El núcleo -------------------------------------------------------------------
@@ -126,8 +150,11 @@ inline const std::vector<PinEsp>& pines_c3() {
 }
 
 // --- Encapsulados [DS-C3 tabla 1-1] ---------------------------------------------------
-// QFN32 de 5x5. Con la Flash dentro (C3FH4) siguen saliendo los 22; las «X»
-// (C3FH4X) no sacan GPIO12-17, que van a la Flash interna.
+// QFN32 de 5x5. Con la Flash dentro (C3FH4, C3FH8X) siguen saliendo los 22;
+// la C3FH4X (y la C3FH4AZ) no saca GPIO12-17: sus patillas 19-24 no están
+// conectadas [DS-C3 v2.4 tabla 1-1 y nota 9 de la tabla 2-1]. La «X» del
+// nombre es la revisión v1.1, no el encapsulado: la C3FH8X saca los 22. Lo
+// encontró el contraste con el datasheet (B4b de doc/analisis_build.md).
 inline constexpr Encapsulado ENC_C3_QFN32{"QFN32", 33, 22, {0x003FFFFFu}, true};
 inline constexpr Encapsulado ENC_C3_QFN32_X{"QFN32", 33, 16, {0x003C0FFFu}, true};
 
@@ -189,7 +216,7 @@ inline constexpr McuCapsC3 MCU_ESP32C3FH4{"ESP32-C3FH4", &RV_ESP32C3, 4u << 20, 
 // El de los módulos ESP32-C3-MINI-1 (la DevKitM-1): 4 MB dentro, 85 °C
 inline constexpr McuCapsC3 MCU_ESP32C3FN4{"ESP32-C3FN4", &RV_ESP32C3, 4u << 20, 4, ENC_C3_QFN32};
 inline constexpr McuCapsC3 MCU_ESP32C3FH4X{"ESP32-C3FH4X", &RV_ESP32C3, 4u << 20, 101, ENC_C3_QFN32_X};
-inline constexpr McuCapsC3 MCU_ESP32C3FH8X{"ESP32-C3FH8X", &RV_ESP32C3, 8u << 20, 101, ENC_C3_QFN32_X};
+inline constexpr McuCapsC3 MCU_ESP32C3FH8X{"ESP32-C3FH8X", &RV_ESP32C3, 8u << 20, 101, ENC_C3_QFN32};
 
 struct RegistroCatalogoC3 {
     RegistroCatalogoC3() {

@@ -189,6 +189,7 @@ public:
     sc_core::sc_out<bool> pvd{"pvd"};                     // -> línea 16 del EXTI
     sc_core::sc_out<bool> standby_pines{"standby_pines"}; // -> los pads en alta impedancia
     sc_core::sc_out<bool> ewup1{"ewup1"};                 // -> PA0 sigue vivo en Standby
+    sc_core::sc_out<bool> ewup2{"ewup2"}, ewup3{"ewup3"}; // -> PC13 y PE6, lo mismo
     sc_core::sc_in<double> vdd_lvl{"vdd_lvl"};
     sc_core::sc_in<bool> sleeping{"sleeping"}, sleepdeep{"sleepdeep"};
     sc_core::sc_in<bool> exti_wakeup{"exti_wakeup"};
@@ -271,6 +272,8 @@ private:
         pvd.write(pvdo_);
         standby_pines.write(o_stby_pines_);
         ewup1.write((csr_ & CSR_EWUP1) != 0);
+        ewup2.write((csr_ & (CSR_EWUP1 << 1)) != 0);
+        ewup3.write((csr_ & (CSR_EWUP1 << 2)) != 0);
     }
     // Un reset del sistema -incluida la salida del Standby- no borra WUF, SBF
     // ni EWUPx: son los que le dicen al firmware por qué ha arrancado. Solo

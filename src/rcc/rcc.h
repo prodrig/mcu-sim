@@ -161,6 +161,15 @@ public:
     // El I2S1 es el SPI1 con la mitad de audio puesta, y su fuente la elige
     // I2S1SRC. En un F407 vale cero porque allí el SPI1 no hace audio.
     sc_core::sc_out<double> i2s1_hz{"i2s1_hz"};
+    // EL PIN I2S_CKIN (PC9 por AF5): un reloj externo para el I2S. Lo escribe
+    // el mux de pines cuando el pin está en esa AF, y el RCC mide su
+    // frecuencia flanco a flanco, como la del HSE en bypass. Lo eligen el
+    // I2SSRC de CFGR en el F405/407/415/417 [RM0090, RCC_CFGR.I2SSRC] y el I2S1SRC y
+    // el I2S2SRC de DCKCFGR en el F446 [RM0390, RCC_DCKCFGR].
+    sc_core::sc_signal<bool>   s_i2s_ckin{"s_i2s_ckin"};
+    // El reloj del I2S del dominio APB1 -SPI2 y SPI3, y sus I2Sext-, ya con
+    // su selector aplicado
+    sc_core::sc_signal<double> s_i2s23_hz{"s_i2s23_hz"};
 
     // ---- El over-drive del PWR (solo en los chips que lo tienen) ----------
     // Cuando está activo, los topes de los tres dominios suben: en el F446, de
@@ -365,6 +374,8 @@ public:
         // de registros (que corre en el proceso del maestro), y SystemC no
         // admite dos escritores sobre un mismo sc_signal.
         SC_METHOD(publish_proc);     sensitive << pub_ev_;    dont_initialize();
+        SC_THREAD(ckin_proc);
+        SC_METHOD(i2s23_proc);       sensitive << s_i2s_hz << pub_ev_ << i2s_ev_;
         SC_METHOD(lsi_mirror_proc);  sensitive << s_lsi_clk << s_lsi_hz;
         dont_initialize();
         SC_METHOD(iwdg_lsi_proc);    sensitive << iwdg_lsi_req; dont_initialize();
@@ -500,9 +511,8 @@ private:
     double f_ck48m_ = 0, f_sdio_ = 0, f_sai1_ = 0, f_sai2_ = 0;
     double f_i2s1_ = 0, f_i2s2_ = 0, f_spdifrx_ = 0, f_cec_ = 0, f_fmpi2c1_ = 0;
     // El pin I2S_CKIN, que es una entrada de reloj externa y no un oscilador.
-    // Hoy nadie la mueve -no hay pin conectado en el modelo- y por eso vale
-    // cero: un selector que la elija da cero, que es exactamente lo que da el
-    // silicio con ese pin al aire.
+    // Vale lo que mide ckin_proc en el pin; con el pin al aire, cero, que es
+    // exactamente lo que da el silicio.
     double f_i2s_ckin_ = 0;
     unsigned sws_ = 0;
 
@@ -956,6 +966,35 @@ private:
     // -----------------------------------------------------------------------
     // Procesos
     // -----------------------------------------------------------------------
+    // La frecuencia de I2S_CKIN: dos flancos de subida seguidos
+    sc_core::sc_event i2s_ev_;
+    void ckin_proc() {
+        for (;;) {
+            wait(s_i2s_ckin.posedge_event());
+            const sc_core::sc_time t0 = sc_core::sc_time_stamp();
+            wait(s_i2s_ckin.posedge_event());
+            const double dt = (sc_core::sc_time_stamp() - t0).to_seconds();
+            if (dt <= 0.0) continue;
+            const double hz = 1.0 / dt;
+            if (std::fabs(hz - f_i2s_ckin_) <= 0.001 * hz) continue;
+            f_i2s_ckin_ = hz;
+            if (arbol.dckcfgr && ((dckcfgr_ >> 25) & 0x3u) == 1u) f_i2s1_ = hz;
+            if (arbol.dckcfgr && ((dckcfgr_ >> 27) & 0x3u) == 1u) f_i2s2_ = hz;
+            i2s_ev_.notify(sc_core::SC_ZERO_TIME);
+            publish();
+        }
+    }
+    // El selector del reloj del I2S de APB1. Con su valor de reset (PLLI2S)
+    // pasa tal cual la salida del PLLI2S, en el mismo instante.
+    void i2s23_proc() {
+        double f = s_i2s_hz.read();
+        if (arbol.dckcfgr) {
+            if (((dckcfgr_ >> 27) & 0x3u) != 0u) f = f_i2s2_;   // I2S2SRC
+        } else if ((cfgr_ >> 23) & 1u) {
+            f = f_i2s_ckin_;                                  // I2SSRC
+        }
+        if (s_i2s23_hz.read() != f) s_i2s23_hz.write(f);
+    }
     void lsi_mirror_proc() { lsi_clk.write(s_lsi_clk.read()); lsi_hz.write(s_lsi_hz.read()); }
     void iwdg_lsi_proc() { apply_osc_controls(); update_clocks(); }
 
@@ -1298,6 +1337,7 @@ inline void Rcc::reg_write(uint32_t off, uint32_t v, uint32_t be) {
             break;
         case R_CFGR:
             cfgr_ = (cfgr_ & 0x0000000Cu) | (v & 0xFFFFFFF3u);
+            i2s_ev_.notify(sc_core::SC_ZERO_TIME);
             clocks = true;
             break;
         case R_CIR: {
@@ -1374,6 +1414,7 @@ inline void Rcc::reg_write(uint32_t off, uint32_t v, uint32_t be) {
         case R_DCKCFGR:
             if (arbol.dckcfgr) {
                 dckcfgr_ = v & 0x1FF01F1Fu;      // DIVQ, DIVQ, SRC, TIMPRE
+                i2s_ev_.notify(sc_core::SC_ZERO_TIME);
                 clocks = true;
             }
             break;

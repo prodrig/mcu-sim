@@ -46,6 +46,10 @@ public:
     sc_core::sc_in<bool>   sleeping{"sleeping"};      // CPU (WFI/WFE)
     sc_core::sc_in<bool>   sleepdeep{"sleepdeep"};    // SCB.SCR via CPU
     sc_core::sc_in<bool>   wkup_pin{"wkup_pin"};      // PA0 (EWUP)
+    // El SEGUNDO pin de despertar del F446, WKUP2 en PC13, con su EWUP2 en el
+    // bit 7 de CSR [RM0390, PWR_CSR.EWUP2]. En el F405/407/415/417 no existe: el bit
+    // es reservado y el pin no despierta a nadie.
+    sc_core::sc_in<bool>   wkup2_pin{"wkup2_pin"};
     sc_core::sc_in<bool>   exti_wakeup{"exti_wakeup"};// EXTI (salida de Stop)
     // Fuentes de despertar del Standby que no pasan por el pin [IR, §14.8]
     sc_core::sc_in<bool>   rtc_alarm{"rtc_alarm"};    // línea EXTI17
@@ -72,6 +76,7 @@ public:
     // vivo en Standby si EWUP, y la BKPSRAM solo conserva sus datos si el
     // regulador de backup está encendido [IR, §14.5.2, §14.7].
     sc_core::sc_out<bool>    ewup{"ewup"};
+    sc_core::sc_out<bool>    ewup2{"ewup2"};
     sc_core::sc_out<bool>    bre{"bre"};
     // EL OVER-DRIVE, ya conmutado (ODSWRDY). Va al RCC, que es quien decide con
     // él qué topes rigen: sin over-drive un F446 es un F407 -168/42/84- y con
@@ -88,6 +93,7 @@ public:
     // ---- PWR_CSR [IR, §14.6.2] --------------------------------------------
     static constexpr uint32_t CSR_WUF = 1u << 0, CSR_SBF = 1u << 1,
                               CSR_PVDO = 1u << 2, CSR_BRR = 1u << 3,
+                              CSR_EWUP2 = 1u << 7,
                               CSR_EWUP = 1u << 8, CSR_BRE = 1u << 9,
                               CSR_VOSRDY = 1u << 14;
     // ---- El over-drive [RM0390, §5.1.3 y §5.4] ----------------------------
@@ -149,14 +155,16 @@ public:
     // el F407 no. Con él a false, los cuatro bits de arriba no se pueden
     // escribir y sus banderas no suben nunca — que es lo que hace el silicio
     // con un bit reservado.
-    explicit Pwr(sc_core::sc_module_name nm, bool con_over_drive = false)
-        : BusSlave(nm, addr::PWR_B, 0x400), hay_od_(con_over_drive) {
+    explicit Pwr(sc_core::sc_module_name nm, bool con_over_drive = false,
+                 bool con_wkup2 = false)
+        : BusSlave(nm, addr::PWR_B, 0x400), hay_od_(con_over_drive),
+          hay_wkup2_(con_wkup2) {
         SC_HAS_PROCESS(Pwr);
         SC_THREAD(power_fsm);
         SC_THREAD(bkp_reg_proc);
         SC_THREAD(over_drive_proc);
         SC_METHOD(sense_proc);
-        sensitive << sleeping << sleepdeep << exti_wakeup << wkup_pin << vdd_lvl
+        sensitive << sleeping << sleepdeep << exti_wakeup << wkup_pin << wkup2_pin << vdd_lvl
                   << rtc_alarm << rtc_tamper << rtc_wkup << dbg_lp;
         dont_initialize();
         SC_METHOD(idd_proc);
@@ -185,10 +193,11 @@ protected:
     LpMode   modo_ = LP_RUN;
     bool     o_dbp_ = false, o_vos_ = true, o_stop_ = false, o_stby_ = false;
     bool     o_pvd_ = false, pvdo_ = false;
-    bool     wkup_prev_ = false;
+    bool     wkup_prev_ = false, wkup2_prev_ = false;
     double   i_dd_ = 0.0, i_bat_ = 0.0;
     unsigned n_stop_ = 0, n_stby_ = 0, n_desp_ = 0;
     const bool hay_od_ = false;          // ¿este chip tiene over-drive?
+    const bool hay_wkup2_ = false;       // ¿y un segundo pin WKUP?
     sc_core::sc_event pub_ev_, fsm_ev_, idd_ev_, bkp_ev_, od_ev_;
 
     bool pdds() const { return (cr_ & CR_PDDS) != 0; }
@@ -232,9 +241,11 @@ protected:
                 return;
             }
             case R_CSR: {
-                // Solo EWUP y BRE son de escritura; el resto son banderas.
+                // Solo EWUP y BRE son de escritura -y EWUP2 donde lo hay-; el
+                // resto son banderas.
                 const uint32_t antes = csr_;
-                csr_ = (csr_ & ~(CSR_EWUP | CSR_BRE)) | (v & (CSR_EWUP | CSR_BRE));
+                const uint32_t w = CSR_EWUP | CSR_BRE | (hay_wkup2_ ? CSR_EWUP2 : 0u);
+                csr_ = (csr_ & ~w) | (v & w);
                 if ((antes ^ csr_) & CSR_BRE) bkp_ev_.notify(sc_core::SC_ZERO_TIME);
                 idd_ev_.notify(sc_core::SC_ZERO_TIME);
                 return;
@@ -252,6 +263,7 @@ protected:
         standby_req.write(o_stby_);
         lp_mode.write(uint8_t(modo_));
         ewup.write((csr_ & CSR_EWUP) != 0);
+        ewup2.write((csr_ & CSR_EWUP2) != 0);
         bre.write((csr_ & CSR_BRE) != 0);
         over_drive.write((csr_ & CSR_ODSWRDY) != 0);
         idd.write(i_dd_);
@@ -324,7 +336,7 @@ protected:
         if (rst_n.read()) return;
         const bool vdd_ok = vdd_lvl.read() > 1.7;
         const uint32_t guarda = vdd_ok ? (csr_ & (CSR_WUF | CSR_SBF | CSR_EWUP |
-                                                  CSR_BRE | CSR_BRR)) : 0u;
+                                                  CSR_EWUP2 | CSR_BRE | CSR_BRR)) : 0u;
         cr_  = 0x0000C000u;
         csr_ = CSR_VOSRDY | guarda;   // el over-drive se pierde con el reset
         if (!vdd_ok) { modo_ = LP_RUN; o_stop_ = o_stby_ = false; }
@@ -373,12 +385,16 @@ protected:
         const bool w = wkup_pin.read();
         if (w && !wkup_prev_ && (csr_ & CSR_EWUP)) csr_ |= CSR_WUF;
         wkup_prev_ = w;
+        const bool w2 = wkup2_pin.read();
+        if (w2 && !wkup2_prev_ && (csr_ & CSR_EWUP2)) csr_ |= CSR_WUF;
+        wkup2_prev_ = w2;
         publish();
         fsm_ev_.notify(sc_core::SC_ZERO_TIME);
     }
 
     bool hay_despertador_standby() const {
         return ((csr_ & CSR_EWUP) && wkup_pin.read()) ||
+               ((csr_ & CSR_EWUP2) && wkup2_pin.read()) ||
                rtc_alarm.read() || rtc_tamper.read() || rtc_wkup.read();
     }
 

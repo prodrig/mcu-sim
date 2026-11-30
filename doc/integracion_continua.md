@@ -13,7 +13,7 @@ Que las suites pasen lo comprueba cualquiera. Lo que se comprueba aquí es que
 **el tiempo simulado no se mueva**, al picosegundo:
 
 ```
-test407    2151 comprobaciones    2281249034555 ps   (resto: sin T96 ni T97)
+test407    2179 comprobaciones    2281249034555 ps   (resto: sin T96 ni T97)
 test446     204                   1033367277932 ps
 test417     165                       718988288 ps
 testserie   189                    400677589564 ps
@@ -534,8 +534,12 @@ Con `v0.1.0`, el `mcu-sim` que se repartía decía de sí mismo
 `v0.2.0` la saca el `Makefile.mcu-sim` **de la etiqueta**: GitHub pone
 `GITHUB_REF_TYPE=tag` y `GITHUB_REF_NAME=v0.2.0` en el entorno de cada paso, y
 con eso `VERSION_MCU_SIM` vale `0.2.0` en todos los `make` del trabajo, sin
-tocar el workflow. En una rama, o a mano, sigue siendo «desarrollo», salvo que
-se diga: `make -f Makefile.mcu-sim mcu-sim VERSION_MCU_SIM=0.2.0`.
+tocar el workflow. En una rama, o a mano, es la de la próxima Release con
+«-desarrollo» detrás (`0.2.0-desarrollo`), como `mcu-sim-gui`, salvo que se
+diga otra: `make -f Makefile.mcu-sim mcu-sim VERSION_MCU_SIM=0.2.0`. Esa base
+es `VERSION_BASE_MCU_SIM` en `src/top/sim_main.cpp`, el equivalente del
+`project(... VERSION ...)` del `CMakeLists.txt` de la GUI; al preparar una
+Release se sube en los dos.
 
 **Y cómo se publica**, con lo de §7 aprendido:
 

@@ -405,6 +405,33 @@ SC_MODULE(PinMux), public af_sel_if {
         af_tab_[key(port, pin, af)] = ep;
         if (ep.in) in_users_[ep.in].push_back(Src{port, pin, af, ep.idle_in});
     }
+    // UNA SEGUNDA ENTRADA en la misma ranura. Hay pines cuya AF lleva a la vez
+    // dos entradas de un periférico: el TIM2_CH1 y el TIM2_ETR de PA0, PA5 y
+    // PA15 por AF1 son el mismo hilo, y el silicio lo lleva a los dos
+    // [Open Pin Data; RM0090, TIMx_SMCR: ETR]. La ranura conserva el endpoint que ya
+    // tenía -el que conduce el pad-; esto solo añade quién más escucha.
+    void entrada_extra(unsigned port, unsigned pin, uint8_t af,
+                       sc_core::sc_signal<bool>* in, bool idle) {
+        in_users_[in].push_back(Src{port, pin, af, idle});
+    }
+    // Lo registrado en una ranura, o nullptr
+    const AfEndpoint* registrada(unsigned port, unsigned pin, uint8_t af) const {
+        auto it = af_tab_.find(key(port, pin, af));
+        return it == af_tab_.end() ? nullptr : &it->second;
+    }
+    // OTRO NOMBRE para lo que ya hay en una ranura: el I2S2_CK que es el
+    // SPI2_SCK, el USART1_DE que es el USART1_RTS, el TIM2_ETR que entra por
+    // el mismo hilo que el TIM2_CH1. Solo cuenta para --exporta-mcu, que
+    // contrasta por nombre en las familias que lo saben.
+    struct OtroNombre { unsigned port, pin; uint8_t af; const char* nombre;
+                        const sc_core::sc_object* senal; };
+    void otro_nombre(unsigned port, unsigned pin, uint8_t af, const char* nombre,
+                     const sc_core::sc_object* senal) {
+        otros_nombres_.push_back(OtroNombre{port, pin, af, nombre, senal});
+    }
+    template <class F> void recorre_otros_nombres(F f) const {
+        for (const OtroNombre& o : otros_nombres_) f(o);
+    }
     // Registra la misma AF en todos los pines de todos los puertos (EVENTOUT).
     void connect_af_all(uint8_t af, const AfEndpoint& ep) {
         for (unsigned p = 0; p < N_GPIO_PORTS; ++p)
@@ -417,6 +444,46 @@ SC_MODULE(PinMux), public af_sel_if {
     // F446RE [vs_446re, §8.3].
     bool tiene_af(unsigned port, unsigned pin, uint8_t af) const {
         return af_tab_.find(key(port, pin, af)) != af_tab_.end();
+    }
+    // LAS FUNCIONES ADICIONALES: las que no se eligen con un número de AF
+    // porque el periférico toma el pad por su cuenta -el pin WKUP, los
+    // osciladores, el VBUS del USB, las entradas EXTI que disparan el ADC- y
+    // que este mux por eso no enruta. Se anotan aquí solo para poder decir
+    // que se simulan (`--exporta-mcu`, B2 y B3 de doc/analisis_build.md): el
+    // enganche de verdad lo hace quien las registra, con `analog()` o
+    // `pad_din`. `nombre` es el de Open Pin Data.
+    struct Adicional { unsigned port, pin; const char* nombre; const sc_core::sc_object* senal; };
+    void adicional(unsigned port, unsigned pin, const char* nombre,
+                   const sc_core::sc_object* senal) {
+        adicionales_.push_back(Adicional{port, pin, nombre, senal});
+    }
+    template <class F> void recorre_adicionales(F f) const {
+        for (const Adicional& a : adicionales_) f(a);
+    }
+    // LOS PINES DE DESPERTAR además de PA0 (el F446 tiene dos, el F303
+    // tres). Con su EWUPx a uno, el pin queda forzado como entrada con
+    // pull-down, sea cual sea su configuración de GPIO, y sigue vivo en
+    // Standby [RM0090, RM0390 y RM0316: PWR_CSR.EWUPx]. El
+    // PA0 de siempre entra por `wkup_en`.
+    void pin_despertar(unsigned port, unsigned pin, const sc_core::sc_signal<bool>* en) {
+        despertar_[idx(port, pin)] = en;
+    }
+    // UNA SALIDA FORZADA: un periférico que, cuando `oe` vale uno, conduce el
+    // pad sin pasar por el GPIO ni por su AF. Es el RTC_OUT de PC13 [RM0090,
+    // capítulo del RTC: «RTC alternate functions»]. `od`, si está y vale uno, lo hace en drenador
+    // abierto: baja el pad con un cero y lo suelta con un uno.
+    struct Forzada { const sc_core::sc_signal<bool> *oe, *val, *od; };
+    void salida_forzada(unsigned port, unsigned pin, const sc_core::sc_signal<bool>* oe,
+                        const sc_core::sc_signal<bool>* val,
+                        const sc_core::sc_signal<bool>* od = nullptr) {
+        forzadas_[idx(port, pin)] = Forzada{oe, val, od};
+    }
+    // Todo lo registrado, en orden (puerto, pin, AF): f(puerto, pin, af, ep).
+    // Lo usa `--exporta-mcu` para decir qué funciones alternativas SIMULA el
+    // modelo en cada pin (soc/inventario_pines.h, B2 de doc/analisis_build.md)
+    template <class F> void recorre_af(F f) const {
+        for (const auto& kv : af_tab_)
+            f(kv.first >> 12, (kv.first >> 4) & 0xFFu, uint8_t(kv.first & 0xFu), kv.second);
     }
     // Ruta analógica (ADC/DAC/HSE/LSE): devuelve el nodo del pin, sea propio o
     // compartido con otro pad.
@@ -499,6 +566,16 @@ private:
         }
         o.set_sensitivity(&standby.value_changed_event());
         o.set_sensitivity(&wkup_en.value_changed_event());
+        {
+            auto it = despertar_.find(k);
+            if (it != despertar_.end() && it->second)
+                o.set_sensitivity(&it->second->value_changed_event());
+            auto f = forzadas_.find(k);
+            if (f != forzadas_.end()) {
+                for (auto* x : {f->second.oe, f->second.val, f->second.od})
+                    if (x) o.set_sensitivity(&x->value_changed_event());
+            }
+        }
         o.set_sensitivity(&dbg_pins.value_changed_event());
         sc_core::sc_spawn([this, p, i, k] { drive_pad(p, i, k); },
                           ("mux_out_" + std::to_string(k)).c_str(), &o);
@@ -506,8 +583,14 @@ private:
     }
 
     // ¿Sobrevive este pin al apagado del dominio de 1,2 V? [IR, §14.5.2]
-    bool pin_de_standby(unsigned p, unsigned i) const {
+    // ¿Es un pin de despertar con su EWUP a uno?
+    bool despertar_activo(unsigned p, unsigned i) const {
         if (p == 0 && i == 0 && wkup_en.read()) return true;      // PA0-WKUP
+        auto it = despertar_.find(idx(p, i));
+        return it != despertar_.end() && it->second && it->second->read();
+    }
+    bool pin_de_standby(unsigned p, unsigned i) const {
+        if (despertar_activo(p, i)) return true;
         if (!dbg_pins.read()) return false;
         if (p == 0 && (i == 13 || i == 14 || i == 15)) return true;  // SWDIO/CLK/JTDI
         if (p == 1 && (i == 3 || i == 4)) return true;               // SWO/NJTRST
@@ -522,6 +605,27 @@ private:
             return;
         }
         PadDrive d = gpio_drive[k].read();       // configuración del puerto
+        {
+            auto it = forzadas_.find(k);
+            if (it != forzadas_.end() && it->second.oe && it->second.oe->read()) {
+                const Forzada& f = it->second;
+                const bool v = f.val && f.val->read();
+                const bool od = f.od && f.od->read();
+                PadDrive w = gpio_drive[k].read();
+                w.analog = false;
+                w.od = false;
+                w.out = v;
+                w.oe = od ? !v : true;
+                pad_drive[k].write(w);
+                return;
+            }
+        }
+        if (despertar_activo(p, i)) {            // entrada con pull-down, forzada
+            PadDrive w;
+            w.pupd = 2;
+            pad_drive[k].write(w);
+            return;
+        }
         const uint8_t a = af_sel_[p][i];
         if (a != AF_NONE) {
             const AfEndpoint* ep = find_af(p, i, a);
@@ -560,6 +664,10 @@ private:
     }
 
     std::map<unsigned, AfEndpoint> af_tab_;
+    std::vector<Adicional> adicionales_;
+    std::vector<OtroNombre> otros_nombres_;
+    std::map<unsigned, const sc_core::sc_signal<bool>*> despertar_;
+    std::map<unsigned, Forzada> forzadas_;
     std::map<sc_core::sc_signal<bool>*, std::vector<Src>> in_users_;
     std::array<std::array<uint8_t, N_PORT_PINS>, N_GPIO_PORTS> af_sel_{};
     sc_core::sc_event af_ev_[N_GPIO_PORTS * N_PORT_PINS];

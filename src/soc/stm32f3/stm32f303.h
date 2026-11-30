@@ -634,8 +634,11 @@ private:
         pinmux.connect_af(0,  8, 0, af(&rcc.mco_sig, &s_true_, nullptr));
         // EVENTOUT (AF15), en los pines en que la base de pines la pone
         for (const PinAf& x : tabla_af())
-            if (x.af == 15 && std::strcmp(x.senal, "EVENTOUT") == 0)
-                pinmux.connect_af(x.puerto, x.pin, 15, af(&s_evt_out_, &s_true_, nullptr));
+            if (x.af == 15 && std::strcmp(x.senal, "EVENTOUT") == 0) {
+                AfEndpoint ep = af(&s_evt_out_, &s_true_, nullptr);
+                ep.nombre = x.senal;
+                pinmux.connect_af(x.puerto, x.pin, 15, ep);
+            }
     }
 
     // =======================================================================
@@ -653,6 +656,7 @@ private:
     sc_core::sc_signal<bool> s_iwdg_lsi_{"s_iwdg_lsi"}, s_iwdg_hw_{"s_iwdg_hw"};
     sc_core::sc_signal<bool> s_stby_pines_{"s_stby_pines"};
     sc_core::sc_signal<bool> s_ewup1_{"s_ewup1"};
+    sc_core::sc_signal<bool> s_ewup2_{"s_ewup2"}, s_ewup3_{"s_ewup3"};
     sc_core::sc_signal<double> s_cero_hz_{"s_cero_hz"};
     sc_core::sc_vector<sc_core::sc_signal<bool>> s_nc_{"s_nc", 96};
     unsigned nc_ = 0;
@@ -798,6 +802,29 @@ private:
         pwr.wkup[0](pinmux.pad_din[0 * N_PORT_PINS + 0]);     // WKUP1: PA0
         pwr.wkup[1](pinmux.pad_din[2 * N_PORT_PINS + 13]);    // WKUP2: PC13
         pwr.wkup[2](pinmux.pad_din[4 * N_PORT_PINS + 6]);     // WKUP3: PE6
+        pwr.ewup2(s_ewup2_); pwr.ewup3(s_ewup3_);
+        pinmux.pin_despertar(2, 13, &s_ewup2_);
+        pinmux.pin_despertar(4, 6, &s_ewup3_);
+        pinmux.adicional(0, 0, "SYS_WKUP1", &pwr.wkup[0]);
+        pinmux.adicional(2, 13, "SYS_WKUP2", &pwr.wkup[1]);
+        pinmux.adicional(4, 6, "SYS_WKUP3", &pwr.wkup[2]);
+        // El RTC en sus pines: TAMP1, TS y RTC_OUT en PC13, TAMP2 en PA0 y
+        // TAMP3 en PE6; REFIN por AF0 en PA1 y PB15 [RM0316, capítulo del RTC: «RTC alternate functions»]
+        rtc.bind_pines(&pinmux.pad_din[2 * N_PORT_PINS + 13], &pinmux.pad_din[0],
+                       &pinmux.pad_din[4 * N_PORT_PINS + 6]);
+        pinmux.salida_forzada(2, 13, &rtc.af1_oe, &rtc.af1_out, &rtc.af1_od);
+        pinmux.adicional(2, 13, "RTC_TAMP1", &rtc.af1_in);
+        pinmux.adicional(2, 13, "RTC_TS", &rtc.af1_in);
+        pinmux.adicional(2, 13, "RTC_OUT_ALARM", &rtc.af1_out);
+        pinmux.adicional(2, 13, "RTC_OUT_CALIB", &rtc.af1_out);
+        pinmux.adicional(0, 0, "RTC_TAMP2", &rtc.af2_in);
+        pinmux.adicional(4, 6, "RTC_TAMP3", &rtc.af3_in);
+        {
+            AfEndpoint ref{nullptr, nullptr, &rtc.refin_in, false};
+            ref.nombre = "RTC_REFIN";
+            pinmux.connect_af(0, 1, 0, ref);
+            pinmux.connect_af(1, 15, 0, ref);
+        }
         pwr.rtc_ev[0](s_exti_in_[17 - 16]);
         pwr.rtc_ev[1](s_exti_in_[19 - 16]);
         pwr.rtc_ev[2](s_exti_in_[20 - 16]);
@@ -853,6 +880,19 @@ private:
         for (unsigned i = 0; i < 16; ++i) {
             adc12.ext[i](disparo(EXT12[i]));  adc12.jext[i](disparo(JEXT12[i]));
             adc34.ext[i](disparo(EXT34[i]));  adc34.jext[i](disparo(JEXT34[i]));
+        }
+        // Los disparos por EXTI salen de cualquier pin con ese número: el que
+        // elija SYSCFG_EXTICR
+        for (unsigned p = 0; p < N_PUERTOS; ++p) {
+            pinmux.adicional(p, 11, "ADC1_EXTI11", &s_exti_ln_[2]);
+            pinmux.adicional(p, 11, "ADC2_EXTI11", &s_exti_ln_[2]);
+            pinmux.adicional(p, 15, "ADC1_EXTI15", &s_exti_ln_[3]);
+            pinmux.adicional(p, 15, "ADC2_EXTI15", &s_exti_ln_[3]);
+            pinmux.adicional(p, 9, "DAC_EXTI9", &s_exti_ln_[1]);
+            if (mcu.tiene(F3A_ADC34)) {
+                pinmux.adicional(p, 2, "ADC3_EXTI2", &s_exti_ln_[0]);
+                pinmux.adicional(p, 2, "ADC4_EXTI2", &s_exti_ln_[0]);
+            }
         }
         // Los relojes: ADCxy_CK del RCC (CKMODE = 00) o HCLK
         adc12.ker_hz(rcc.s_ker[RccF3::K_ADC12]);
@@ -1114,6 +1154,14 @@ private:
         if (s == "I2C1_SDA") return E(&i2c1.sda_out, &i2c1.sda_oe, &i2c1.sda_in, true);
         if (s == "I2C2_SCL") return E(&i2c2.scl_out, &i2c2.scl_oe, &i2c2.scl_in, true);
         if (s == "I2C2_SDA") return E(&i2c2.sda_out, &i2c2.sda_oe, &i2c2.sda_in, true);
+        if (s == "I2C1_SMBA") return E(&i2c1.smba_out, &i2c1.smba_oe, &i2c1.smba_in, true);
+        if (s == "I2C2_SMBA") return E(&i2c2.smba_out, &i2c2.smba_oe, &i2c2.smba_in, true);
+        // DP y DM son del transceptor, por el nodo analógico: la ranura AF14
+        // solo le quita el pad al GPIO [RM0316, capítulo del USB]
+        if ((s == "USB_DM" || s == "USB_DP") && mcu.tiene(F3A_USB))
+            return E(nullptr, &usb.pad_phy, nullptr, false);
+        // El reloj externo del I2S, hacia el RCC (I2SSRC)
+        if (s == "I2S_CKIN") return E(nullptr, nullptr, &rcc.s_i2s_ckin, false);
         // El bxCAN (S6): TX push-pull, RX con reposo recesivo
         if (s == "CAN_TX") return E(&can.tx_out, &can.tx_oe, nullptr, true);
         if (s == "CAN_RX") return E(nullptr, nullptr, &can.rx_in, true);
@@ -1146,9 +1194,43 @@ private:
         return false;
     }
     void conecta_pines_s3() {
+        // La tabla es la de toda la familia. Las funciones de un periférico que
+        // esta línea no tiene (`mcu.sin`: el TIM8 del F302 [PINDATA]) no se
+        // registran: el periférico tiene sus ventanas reservadas y no se
+        // mueve, y su función en el pin no existe en el chip. Lo vio el
+        // contraste de B3 (doc/analisis_build.md)
+        const std::string sin = std::string(" ") + mcu.sin + " ";
         for (const PinAf& x : tabla_af()) {
+            const char* barra = std::strchr(x.senal, '_');
+            if (barra && sin.find(" " + std::string(x.senal, size_t(barra - x.senal)) + " ") !=
+                             std::string::npos)
+                continue;
             AfEndpoint ep;
-            if (endpoint(x.senal, ep)) pinmux.connect_af(x.puerto, x.pin, x.af, ep);
+            if (!endpoint(x.senal, ep)) continue;
+            ep.nombre = x.senal;          // el de Open Pin Data, para --exporta-mcu
+            auto senal = [](const AfEndpoint& e) -> const sc_core::sc_object* {
+                return e.out ? static_cast<const sc_core::sc_object*>(e.out)
+                             : e.in ? static_cast<const sc_core::sc_object*>(e.in) : e.oe;
+            };
+            // UN HILO, DOS NOMBRES. Open Pin Data da a veces dos señales en la
+            // misma ranura: el I2S2_CK y el SPI2_SCK (el mismo hilo del mismo
+            // bloque), el USART1_DE y el USART1_RTS, o el TIM2_CH1 y el
+            // TIM2_ETR, que entran los dos. Antes la segunda pisaba a la
+            // primera, y el TIM2 perdía su CH1 en PA0
+            if (const AfEndpoint* prev = pinmux.registrada(x.puerto, x.pin, x.af)) {
+                if (ep.out == prev->out && ep.in == prev->in) {
+                    pinmux.otro_nombre(x.puerto, x.pin, x.af, x.senal, senal(ep));
+                } else if (!ep.out && ep.in) {
+                    pinmux.entrada_extra(x.puerto, x.pin, x.af, ep.in, ep.idle_in);
+                    pinmux.otro_nombre(x.puerto, x.pin, x.af, x.senal, ep.in);
+                } else if (!prev->out && prev->in && ep.out) {
+                    const AfEndpoint antes = *prev;
+                    pinmux.connect_af(x.puerto, x.pin, x.af, ep);   // la entrada de antes sigue
+                    pinmux.otro_nombre(x.puerto, x.pin, x.af, antes.nombre, senal(antes));
+                }
+                continue;
+            }
+            pinmux.connect_af(x.puerto, x.pin, x.af, ep);
         }
     }
 

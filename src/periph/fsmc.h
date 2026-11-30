@@ -124,6 +124,18 @@ constexpr FsmcCaps caps_fsmc_f407() {
     c.kind = "FSMC F407VG (4 bancos; 8 hilos de direccion en LQFP100)";
     return c;
 }
+// El MISMO bloque en un encapsulado que saca los puertos F y G (LQFP144,
+// LQFP176, UFBGA176): los veintiséis hilos de dirección A0-A25, los cuatro
+// chip selects del banco 1 (NE1-NE4), los de las NAND (NCE2, NCE3), los dos
+// de la PC Card (NCE4_1, NCE4_2) con NIORD, NIOWR y NREG, y las líneas de
+// interrupción INT2, INT3 e INTR [RM0090, capítulo del FSMC: «External
+// device address mapping» y la tabla de pines del DS8626].
+constexpr FsmcCaps caps_fsmc_f407_completo() {
+    FsmcCaps c = caps_fsmc_f407();
+    c.lineas_addr = 26; c.addr_base = 0; c.chip_sel_pin = 4;
+    c.kind = "FSMC F407 (4 bancos; 26 hilos de direccion: puertos F y G)";
+    return c;
+}
 // Solo memorias estáticas: los cuatro chip selects del banco 1 y nada más. Es
 // como aparece el bloque en los derivados sin NAND.
 constexpr FsmcCaps caps_fsmc_nor() {
@@ -147,6 +159,7 @@ constexpr FsmcCaps caps_fsmc_min() {
 }
 
 inline constexpr FsmcCaps CAPS_FSMC_F407 = caps_fsmc_f407();
+inline constexpr FsmcCaps CAPS_FSMC_F407_COMPLETO = caps_fsmc_f407_completo();
 inline constexpr FsmcCaps CAPS_FSMC_NOR  = caps_fsmc_nor();
 inline constexpr FsmcCaps CAPS_FSMC_MIN  = caps_fsmc_min();
 
@@ -168,11 +181,20 @@ public:
     // los suelta al leer, que es de donde sale el tiempo de vuelta del bus
     // (BUSTURN) y la razón de que exista.
     sc_core::sc_vector<sc_core::sc_signal<bool>> d_out, d_oe, d_in;   // D0-15
-    sc_core::sc_vector<sc_core::sc_signal<bool>> a_out;               // A16-A23
+    sc_core::sc_vector<sc_core::sc_signal<bool>> a_out;               // A0-A25
     sc_core::sc_vector<sc_core::sc_signal<bool>> ne;                  // NE1-4 / NCEx
     sc_core::sc_signal<bool> noe{"noe"}, nwe{"nwe"}, nl{"nl"};
     sc_core::sc_vector<sc_core::sc_signal<bool>> nbl;                 // NBL0/1
     sc_core::sc_signal<bool> nwait_in{"nwait_in"};
+    // La PC Card: los ciclos de E/S van por NIORD/NIOWR, y los de atributos y
+    // E/S bajan NREG. NCE4_2 es el chip select del byte alto en 16 bits. CD
+    // (detección de tarjeta) entra y el controlador no la usa: es para que el
+    // firmware la lea por GPIO o la lleve a una EXTI [RM0090, capítulo del FSMC: «NAND Flash/PC Card controller»].
+    sc_core::sc_signal<bool> niord{"niord"}, niowr{"niowr"}, nreg{"nreg"},
+                             nce4_2{"nce4_2"}, cd_in{"cd_in"};
+    // Las líneas de interrupción de los bancos 2, 3 y 4: INT2, INT3 e INTR.
+    // De ellas salen IRS, ILS e IFS de SR2, SR3 y SR4 [RM0090, FSMC_SRx].
+    sc_core::sc_signal<bool> int2_in{"int2_in"}, int3_in{"int3_in"}, intr_in{"intr_in"};
 
     // ---- Registros [IR, §12.18.2] -----------------------------------------
     enum : uint32_t {
@@ -204,7 +226,7 @@ public:
     FsmcBase(sc_core::sc_module_name nm, const FsmcCaps& c)
         : sc_core::sc_module(nm),
           d_out("d_out", 16), d_oe("d_oe", 16), d_in("d_in", 16),
-          a_out("a_out", 8), ne("ne", 4), nbl("nbl", 2), caps(c) {
+          a_out("a_out", 26), ne("ne", 4), nbl("nbl", 2), caps(c) {
         mem.register_b_transport(this, &FsmcBase::bt_mem);
         SC_HAS_PROCESS(FsmcBase);
         // UN SOLO ESCRITOR DE LOS PINES. El ciclo de bus lo dispara cualquier
@@ -216,7 +238,7 @@ public:
         SC_THREAD(bus_proc);
         SC_METHOD(pub_proc);  sensitive << pub_ev_;
         SC_METHOD(rst_proc);  sensitive << rst_n;
-        SC_METHOD(nand_int_proc); sensitive << nwait_in;
+        SC_METHOD(nand_int_proc); sensitive << int2_in << int3_in << intr_in;
         dont_initialize();
         reset_regs();
     }
@@ -301,14 +323,13 @@ protected:
     static unsigned subbanco_de(uint64_t a) {
         return unsigned((a >> 26) & 3u);                 // 4 x 64 MB
     }
-    // EL CHIP SELECT DE UN BANCO NAND NO TIENE PAD PROPIO.
-    // En el LQFP100, PD7 es a la vez FSMC_NE1 y FSMC_NCE2: es EL MISMO pad, y
-    // el controlador saca por él uno u otro según a qué banco vaya el acceso.
-    // NCE3 (PG9) y NCE4 (PG12/PG13) viven en puertos que este encapsulado no
-    // trae, de modo que esas líneas se quedan dentro del chip [IR, cap. 2].
-    unsigned ne_nand(unsigned b) const {
-        if (b == 1) return caps.chip_sel_pin <= 1 ? 0u : 1u;
-        return b;
+    // EL CHIP SELECT DE UN BANCO NAND NO TIENE PAD PROPIO: comparte el de un
+    // NE del banco 1. PD7 es NE1 y NCE2, PG9 es NE2 y NCE3, y PG10 es NE3 y
+    // NCE4_1; el controlador saca por cada uno lo que pida el banco al que va
+    // el acceso [RM0090, capítulo del FSMC]. En el LQFP100 solo sale PD7: NCE3 y los de
+    // la PC Card se quedan dentro del chip [IR, cap. 2].
+    static unsigned ne_nand(unsigned b) {
+        return b == 1 ? 0u : b == 2 ? 1u : 2u;          // NCE2, NCE3, NCE4_1
     }
 
     // =======================================================================
@@ -511,9 +532,10 @@ protected:
     // =======================================================================
     void soltar_bus() {
         for (unsigned i = 0; i < 16; ++i) { d_oe[i].write(false); d_out[i].write(false); }
-        for (unsigned i = 0; i < 8; ++i) a_out[i].write(false);
+        for (unsigned i = 0; i < 26; ++i) a_out[i].write(false);
         for (unsigned i = 0; i < 4; ++i) ne[i].write(true);       // activos a cero
         noe.write(true); nwe.write(true); nl.write(true);
+        niord.write(true); niowr.write(true); nreg.write(true); nce4_2.write(true);
         nbl[0].write(true); nbl[1].write(true);
     }
     void pon_datos(uint32_t v, unsigned nbits) {
@@ -529,10 +551,10 @@ protected:
         return v;
     }
     void pon_direccion(uint32_t a) {
-        // Solo salen las líneas que el encapsulado tiene: en el LQFP100,
-        // A16-A23. Las de abajo no existen, y por eso hace falta multiplexar.
-        for (unsigned i = 0; i < 8 && i < caps.lineas_addr; ++i)
-            a_out[i].write(((a >> (caps.addr_base + i)) & 1u) != 0);
+        // El controlador conduce los veintiséis hilos; cuáles llegan a una
+        // patilla lo dice el encapsulado. En el LQFP100 solo A16-A23, y por
+        // eso allí hace falta multiplexar.
+        for (unsigned i = 0; i < 26; ++i) a_out[i].write(((a >> i) & 1u) != 0);
     }
     sc_core::sc_time hclk_t(unsigned n) const {
         const double f = hclk_hz.read();
@@ -554,6 +576,7 @@ protected:
             return;
         }
         if (k.kind == FsmcKind::NorPsram) { acceso_estatico(gp, t, b); return; }
+        if (k.kind == FsmcKind::PcCard)   { acceso_pccard(gp, t, b); return; }
         acceso_nand(gp, t, b);
     }
 
@@ -703,8 +726,8 @@ protected:
         const unsigned pin_ce = ne_nand(b);
         for (unsigned i = 0; i < len; ++i) {
             ne[pin_ce].write(false);
-            a_out[0].write(cle);                 // A16 = CLE
-            a_out[1].write(ale);                 // A17 = ALE
+            a_out[16].write(cle);                // A16 = CLE
+            a_out[17].write(ale);                // A17 = ALE
             esperar(setup + 1u);
             if (gp.is_write()) {
                 pon_datos(d[i], 8);
@@ -723,7 +746,7 @@ protected:
             }
             esperar(hold + 1u);
             ne[pin_ce].write(true);
-            a_out[0].write(false); a_out[1].write(false);
+            a_out[16].write(false); a_out[17].write(false);
             hclk_total += setup + espera_ + hold + 3u + (gp.is_write() ? 1u : 0u);
             ++n_ciclos_;
         }
@@ -731,6 +754,82 @@ protected:
         t += hclk_t(hclk_total);
         if (gp.is_write()) n_wr_ += len; else n_rd_ += len;
         gp.set_response_status(tlm::TLM_OK_RESPONSE);
+    }
+
+    // =======================================================================
+    // La PC Card / CompactFlash (banco 4) [RM0090, capítulo del FSMC: «NAND Flash/PC Card controller»]
+    //
+    // Tres espacios en la ventana de 0x9000_0000: memoria común (hasta
+    // 0x93FF_FFFF), atributos (desde 0x9800_0000) y E/S (desde 0x9C00_0000),
+    // con los tiempos de PMEM4, PATT4 y PIO4. Once hilos de dirección
+    // (A0-A10). La común va con NOE/NWE y NREG alto; la de atributos, con
+    // NOE/NWE y NREG bajo; la de E/S, con NIORD/NIOWR y NREG bajo. En 16 bits
+    // (PWID = 01) NCE4_1 elige el byte bajo y NCE4_2 el alto; en 8, solo
+    // NCE4_1 y los datos por D0-D7.
+    // =======================================================================
+    void acceso_pccard(tlm::tlm_generic_payload& gp, sc_core::sc_time& t, unsigned b) {
+        if (!(pcr_[b] & PCR_PBKEN)) {
+            gp.set_response_status(tlm::TLM_ADDRESS_ERROR_RESPONSE);
+            return;
+        }
+        const uint64_t a = gp.get_address();
+        const uint32_t off = uint32_t(a - 0x90000000ull);
+        const bool io = off >= 0x0C000000u, attr = !io && off >= 0x08000000u;
+        if (!io && !attr && off >= 0x04000000u) {        // hueco entre espacios
+            gp.set_response_status(tlm::TLM_ADDRESS_ERROR_RESPONSE);
+            return;
+        }
+        const uint32_t r = io ? pio4_ : attr ? patt_[b] : pmem_[b];
+        const unsigned setup = (r >> 0) & 0xFFu, espera_ = (r >> 8) & 0xFFu,
+                       hold = (r >> 16) & 0xFFu;
+        const bool w16 = ((pcr_[b] >> 4) & 3u) == 1u;
+        const bool escr = gp.is_write();
+        const unsigned len = gp.get_data_length();
+        unsigned char* d = gp.get_data_ptr();
+        const unsigned paso = w16 ? 2u : 1u;
+        unsigned hclk_total = 0;
+        for (unsigned i = 0; i < len; i += paso) {
+            const uint32_t dir = (off + i) & 0x7FFu;     // A0-A10
+            const bool dos = w16 && i + 1 < len;
+            pon_direccion(dir);
+            nreg.write(!(io || attr));
+            ne[2].write(false);                          // NCE4_1
+            nce4_2.write(!dos);                          // NCE4_2: byte alto
+            esperar(setup + 1u);
+            sc_core::sc_signal<bool>& strobe = io ? (escr ? niowr : niord)
+                                                  : (escr ? nwe : noe);
+            if (escr) {
+                pon_datos(uint32_t(d[i]) | (dos ? uint32_t(d[i + 1]) << 8 : 0u),
+                          dos ? 16u : 8u);
+                strobe.write(false);
+                esperar_pcard(b, espera_ + 1u);
+                strobe.write(true);
+                esperar(1);                              // t_DH
+                suelta_datos();
+            } else {
+                strobe.write(false);
+                esperar_pcard(b, espera_ + 1u);
+                const uint32_t v = lee_datos(dos ? 16u : 8u);
+                strobe.write(true);
+                d[i] = uint8_t(v);
+                if (dos) d[i + 1] = uint8_t(v >> 8);
+            }
+            esperar(hold + 1u);
+            ne[2].write(true); nce4_2.write(true); nreg.write(true);
+            hclk_total += setup + espera_ + hold + 3u + (escr ? 1u : 0u);
+            ++n_ciclos_;
+        }
+        ult_hclk_ = hclk_total;
+        t += hclk_t(hclk_total);
+        if (escr) n_wr_ += len; else n_rd_ += len;
+        gp.set_response_status(tlm::TLM_OK_RESPONSE);
+    }
+    // NWAIT alarga el ciclo de la PC Card si PCR4.PWAITEN [RM0090, FSMC_PCRx.PWAITEN]
+    void esperar_pcard(unsigned b, unsigned n) {
+        esperar(n);
+        if (!(pcr_[b] & PCR_PWAITEN)) return;
+        unsigned extra = 0;
+        while (!nwait_in.read() && extra < 256u) { esperar(1); ++extra; }
     }
 
     // =======================================================================
@@ -779,14 +878,21 @@ protected:
 
     // Las tres interrupciones de la NAND: flanco de subida, nivel alto y flanco
     // de bajada de la señal de listo/ocupado [IR, §12.18.2-C, FSMC_SRx].
+    // Cada banco mira SU línea: INT2 el 2, INT3 el 3 e INTR el 4. La del
+    // listo/ocupado de una NAND se puede llevar a NWAIT -para que el
+    // controlador espere- o a INTx -para que interrumpa-; son dos usos
+    // distintos de la misma señal y aquí son dos entradas.
     void nand_int_proc() {
-        for (unsigned b = 1; b <= 2; ++b) {
-            if (caps.banco[b].kind != FsmcKind::Nand) continue;
-            if (nwait_in.read()) sr_[b] |= SR_IRS | SR_ILS;
-            else                 sr_[b] |= SR_IFS;
+        const bool lv[4] = {false, int2_in.read(), int3_in.read(), intr_in.read()};
+        for (unsigned b = 1; b <= 3; ++b) {
+            if (caps.banco[b].kind == FsmcKind::Ninguno) continue;
+            if (lv[b] == int_prev_[b]) continue;
+            if (lv[b]) sr_[b] |= SR_IRS | SR_ILS; else sr_[b] |= SR_IFS;
+            int_prev_[b] = lv[b];
         }
         actualiza_irq();
     }
+    bool int_prev_[4] = {false, false, false, false};
     void actualiza_irq() {
         bool v = false;
         for (unsigned b = 1; b < 4; ++b) {

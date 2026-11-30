@@ -95,6 +95,38 @@ public:
                  }}};
     }
     std::vector<std::string> limitaciones() const override { return chip_->limitaciones(); }
+    // B2 y B4: la función 0 del IO_MUX de cada pin y las señales de la matriz
+    // GPIO que el modelo conecta, de su tabla (c6::SENALES)
+    InventarioPines inventario_pines() override {
+        InventarioPines inv;
+        inv.hay = true;
+        for (unsigned p = 0; p < chip_->gpio.n_pines(); ++p) {
+            const PinEsp& x = chip_->gpio.pin_esp(p);
+            if (x.tipo == PinEsp::NoModelada || x.tipo == PinEsp::Gpio) continue;
+            FuncionDePin f;
+            f.puerto = 0; f.pin = p; f.modo = 0;
+            f.nombre = x.fn0 ? x.fn0 : "";
+            inv.fijas.push_back(f);
+        }
+        // El SAR ADC lee estos pads directamente (saradc_esp.h: el canal n del
+        // ADC1 es GPIOn; el C6 no tiene ADC2) [DS-C6 tabla 2-9]
+        static const char* const ADC[7] = {"ADC1_CH0", "ADC1_CH1", "ADC1_CH2", "ADC1_CH3", "ADC1_CH4", "ADC1_CH5", "ADC1_CH6"};
+        for (unsigned p = 0; p < 7; ++p) {
+            FuncionDePin f;
+            f.puerto = 0; f.pin = p; f.modo = -1; f.analogica = true;
+            f.nombre = ADC[p]; f.senal = "saradc";
+            inv.fijas.push_back(f);
+        }
+        inv.mapeo = "matriz";
+        for (const SenalMatriz& m : c6::SENALES) {
+            FuncionDePin f;
+            f.modo = int(m.indice);
+            f.nombre = m.nombre;
+            f.senal = m.salida ? "salida" : "entrada";
+            inv.mapeables.push_back(f);
+        }
+        return inv;
+    }
 
     void registra_nodos(const std::string& prefijo, NodeMap& n) override {
         ContextoNomenclatura& c = ContextoNomenclatura::g();

@@ -113,12 +113,20 @@
 // ESTA A PROPOSITO SIN RELLENAR EN EL PARCHE QUE LO INTRODUJO: ponerle un
 // nombre a la titularidad de otro no es cosa de quien escribe el codigo.
 // ---------------------------------------------------------------------------
-// La version que `mcu-sim` dice de si mismo en el saludo con la GUI (T_HOLA,
-// clave `mcu_sim`). Es informativa: lo que decide si los dos se entienden es
-// la version del PROTOCOLO, no esta. Quien empaqueta puede fijarla al
-// compilar (-DVERSION_MCU_SIM=\"0.2.0\").
+// La version que `mcu-sim` dice de si mismo: con `-v` o `--version`, en
+// `--argumentos` y en el saludo con la GUI (T_HOLA, clave `mcu_sim`). Es
+// informativa: lo que decide si los dos se entienden es la version del
+// PROTOCOLO, no esta.
+//
+// Se escribe igual que la de `mcu-sim-gui`: la de la proxima Release con
+// «-desarrollo» detras (`0.2.0-desarrollo`) en lo compilado a mano, y la de la
+// etiqueta sola en una Release (el Makefile pasa -DVERSION_MCU_SIM=\"0.2.0\"
+// al construir `v0.2.0`). VERSION_BASE_MCU_SIM es el equivalente del
+// `project(... VERSION 0.2.0)` del CMakeLists.txt de la GUI: al preparar una
+// Release se sube en los dos sitios a la vez.
+#define VERSION_BASE_MCU_SIM "0.2.0"
 #ifndef VERSION_MCU_SIM
-#define VERSION_MCU_SIM "desarrollo"
+#define VERSION_MCU_SIM VERSION_BASE_MCU_SIM "-desarrollo"
 #endif
 
 #ifndef TITULAR_COPYRIGHT
@@ -133,6 +141,8 @@
 #include "../parts/netlist_xml.h"
 #include "../parts/frontera_gui.h"
 #include "../parts/enlace_gui.h"
+#include "../parts/exporta_piezas.h"
+#include "exporta_mcu.h"
 #include "../soc/stm32f4_mcu.h"
 #include "../soc/stm32f446.h"
 #include "../soc/msp432p4/msp432p4_mcu.h"
@@ -651,6 +661,13 @@ SC_MODULE(Sim) {
         resuelve_memorias();
         for (const std::string& q : placa.valida_electrica(nodos)) {
             stm32::avisa_consola("  [elec] %s\n", q.c_str());
+            avisos_placa.push_back(q);
+            ++n_avisos;
+        }
+        // Lo de mcu-sim-build que nombra algo que la placa no tiene: se monta
+        // igual, y lo arregla mcu-sim-build al abrirla (B7, lee_build)
+        for (const std::string& q : placa.avisos_build()) {
+            stm32::avisa_consola("  [build] %s\n", q.c_str());
             avisos_placa.push_back(q);
             ++n_avisos;
         }
@@ -2454,12 +2471,22 @@ static const OpcionCli OPCIONES[] = {
      "frena la simulacion al reloj de pared. Con --gui el ritmo lo dice la ventana"},
     {"--gui", "valor_opcional", "texto", "localhost:3344", "", "", false, false,
      "localhost:3344", "habla con mcu-sim-gui. Con la ventana, la pone ella"},
+    {"--exporta-piezas", "valor", "texto", "", "", "", false, false, "biblioteca/piezas",
+     "escribe en la carpeta DIR, que tiene que existir, un TIPO.pieza.xml por cada "
+     "tipo de componente: su ficha de --help como dato, para mcu-sim-build. No "
+     "necesita placa"},
+    {"--exporta-mcu", "valor", "texto", "", "", "", false, false, "STM32F446RE",
+     "escribe por la salida, en XML, los pads que el MCU TIPO saca a su encapsulado "
+     "y las funciones que el modelo simula en cada uno, para mcu-sim-build. No "
+     "necesita placa"},
     {"--argumentos", "accion", "", "", "", "", false, false, "",
      "esta lista de opciones, en XML, para mcu-sim-gui"},
     {"--help", "accion", "", "", "", "", false, false, "",
      "la ayuda; con COMPONENTE, la de ese componente"},
     {"--licencia", "accion", "", "", "", "", false, false, "",
      "licencia, donde esta el fuente y el software ajeno que lleva"},
+    {"--version", "accion", "", "", "", "", false, false, "",
+     "la version; tambien -v"},
 };
 
 static int vuelca_argumentos() {
@@ -2610,6 +2637,55 @@ int sc_main(int argc, char** argv) {
         else if (a == "--traza-gdb") g_traza_gdb = true;
         else if (a == "--verbose") stm32::verbose() = true;
         else if (a == "--argumentos") return vuelca_argumentos();
+        // `-v` y `--version`, como `mcu-sim-gui` (QCommandLineParser::
+        // addVersionOption): el nombre y la version en una linea por la
+        // salida estandar, y sale con 0. No necesita placa
+        else if (a == "-v" || a == "--version") {
+            std::printf("mcu-sim %s\n", VERSION_MCU_SIM);
+            return 0;
+        }
+        // `--exporta-piezas DIR`: las fichas de la factoria como XML, una por
+        // tipo, para la biblioteca de mcu-sim-build (parts/exporta_piezas.h,
+        // fase B1 de doc/analisis_build.md). No necesita placa ni simula
+        else if (a == "--exporta-piezas" || a.rfind("--exporta-piezas=", 0) == 0) {
+            std::string dir;
+            if (a.rfind("--exporta-piezas=", 0) == 0) dir = a.substr(17);
+            else if (i + 1 < argc && argv[i + 1][0] != '-') dir = argv[++i];
+            if (dir.empty()) {
+                std::fprintf(stderr, "--exporta-piezas: falta la carpeta, como en "
+                             "--exporta-piezas biblioteca/piezas\n");
+                return 1;
+            }
+            unsigned n = 0;
+            const std::string e = stm32::exporta_piezas(dir, &n);
+            if (!e.empty()) {
+                std::fprintf(stderr, "--exporta-piezas: %s\n", e.c_str());
+                return 1;
+            }
+            std::printf("%u piezas en %s\n", n, dir.c_str());
+            return 0;
+        }
+        // `--exporta-mcu TIPO`: lo que el modelo sabe de los pines de un chip
+        // (top/exporta_mcu.h, fase B2 de doc/analisis_build.md). Construye el
+        // chip y no simula
+        else if (a == "--exporta-mcu" || a.rfind("--exporta-mcu=", 0) == 0) {
+            std::string tipo;
+            if (a.rfind("--exporta-mcu=", 0) == 0) tipo = a.substr(14);
+            else if (i + 1 < argc && argv[i + 1][0] != '-') tipo = argv[++i];
+            if (tipo.empty()) {
+                std::fprintf(stderr, "--exporta-mcu: falta el tipo, como en --exporta-mcu "
+                             "STM32F446RE. Los que hay: %s\n", tipos_como_texto().c_str());
+                return 1;
+            }
+            std::string x;
+            const std::string e = stm32::exporta_mcu(tipo, x);
+            if (!e.empty()) {
+                std::fprintf(stderr, "--exporta-mcu: %s\n", e.c_str());
+                return 1;
+            }
+            std::fputs(x.c_str(), stdout);
+            return 0;
+        }
         else if (a == "--mcus") g_lista_mcus = true;
         else if (a == "--memorias") g_lista_memorias = true;
         // `--contenido ID=FICHERO`: como --firmware, con el id de un MCU o de
@@ -2953,6 +3029,11 @@ int sc_main(int argc, char** argv) {
                 "                                mcu-sim-gui construya su dialogo\n"
                 "     sim --help COMPONENTE      que hace ese componente y que\n"
                 "                                atributos admite en el XML\n"
+                "     sim --exporta-piezas DIR   la ficha de cada componente como\n"
+                "                                DIR/TIPO.pieza.xml, para mcu-sim-build\n"
+                "     sim --exporta-mcu TIPO     los pads de ese MCU y lo que el modelo\n"
+                "                                simula en cada uno, en XML\n"
+                "     sim -v, --version          la version\n"
                 "     sim --licencia             licencia de mcu-sim (AGPLv3), donde\n"
                 "                                esta el fuente y el software ajeno\n"
                 "                                que lleva dentro\n"
