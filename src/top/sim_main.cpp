@@ -113,8 +113,9 @@
 // ESTA A PROPOSITO SIN RELLENAR EN EL PARCHE QUE LO INTRODUJO: ponerle un
 // nombre a la titularidad de otro no es cosa de quien escribe el codigo.
 // ---------------------------------------------------------------------------
-// La version que `mcu-sim` dice de si mismo en el saludo con la GUI (T_HOLA,
-// clave `mcu_sim`). Es informativa: lo que decide si los dos se entienden es
+// La version que `mcu-sim` dice de si mismo: con `-v` o `--version`, en
+// `--argumentos` y en el saludo con la GUI (T_HOLA, clave `mcu_sim`). Es
+// informativa: lo que decide si los dos se entienden es
 // la version del PROTOCOLO, no esta. Quien empaqueta puede fijarla al
 // compilar (-DVERSION_MCU_SIM=\"0.2.0\").
 #ifndef VERSION_MCU_SIM
@@ -2477,6 +2478,8 @@ static const OpcionCli OPCIONES[] = {
      "la ayuda; con COMPONENTE, la de ese componente"},
     {"--licencia", "accion", "", "", "", "", false, false, "",
      "licencia, donde esta el fuente y el software ajeno que lleva"},
+    {"--version", "accion", "", "", "", "", false, false, "",
+     "la version; tambien -v"},
 };
 
 static int vuelca_argumentos() {
@@ -2627,6 +2630,13 @@ int sc_main(int argc, char** argv) {
         else if (a == "--traza-gdb") g_traza_gdb = true;
         else if (a == "--verbose") stm32::verbose() = true;
         else if (a == "--argumentos") return vuelca_argumentos();
+        // `-v` y `--version`, como `mcu-sim-gui` (QCommandLineParser::
+        // addVersionOption): el nombre y la version en una linea por la
+        // salida estandar, y sale con 0. No necesita placa
+        else if (a == "-v" || a == "--version") {
+            std::printf("mcu-sim %s\n", VERSION_MCU_SIM);
+            return 0;
+        }
         // `--exporta-piezas DIR`: las fichas de la factoria como XML, una por
         // tipo, para la biblioteca de mcu-sim-build (parts/exporta_piezas.h,
         // fase B1 de doc/analisis_build.md). No necesita placa ni simula
@@ -3016,6 +3026,7 @@ int sc_main(int argc, char** argv) {
                 "                                DIR/TIPO.pieza.xml, para mcu-sim-build\n"
                 "     sim --exporta-mcu TIPO     los pads de ese MCU y lo que el modelo\n"
                 "                                simula en cada uno, en XML\n"
+                "     sim -v, --version          la version\n"
                 "     sim --licencia             licencia de mcu-sim (AGPLv3), donde\n"
                 "                                esta el fuente y el software ajeno\n"
                 "                                que lleva dentro\n"
