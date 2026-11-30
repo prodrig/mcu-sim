@@ -115,11 +115,18 @@
 // ---------------------------------------------------------------------------
 // La version que `mcu-sim` dice de si mismo: con `-v` o `--version`, en
 // `--argumentos` y en el saludo con la GUI (T_HOLA, clave `mcu_sim`). Es
-// informativa: lo que decide si los dos se entienden es
-// la version del PROTOCOLO, no esta. Quien empaqueta puede fijarla al
-// compilar (-DVERSION_MCU_SIM=\"0.2.0\").
+// informativa: lo que decide si los dos se entienden es la version del
+// PROTOCOLO, no esta.
+//
+// Se escribe igual que la de `mcu-sim-gui`: la de la proxima Release con
+// «-desarrollo» detras (`0.2.0-desarrollo`) en lo compilado a mano, y la de la
+// etiqueta sola en una Release (el Makefile pasa -DVERSION_MCU_SIM=\"0.2.0\"
+// al construir `v0.2.0`). VERSION_BASE_MCU_SIM es el equivalente del
+// `project(... VERSION 0.2.0)` del CMakeLists.txt de la GUI: al preparar una
+// Release se sube en los dos sitios a la vez.
+#define VERSION_BASE_MCU_SIM "0.2.0"
 #ifndef VERSION_MCU_SIM
-#define VERSION_MCU_SIM "desarrollo"
+#define VERSION_MCU_SIM VERSION_BASE_MCU_SIM "-desarrollo"
 #endif
 
 #ifndef TITULAR_COPYRIGHT

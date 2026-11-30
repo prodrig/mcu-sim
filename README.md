@@ -292,9 +292,10 @@ ofrecerlo por red cuenta igual que repartirlo.
 El programa lo dice de sí mismo —`mcu-sim --licencia` imprime la licencia,
 dónde está el fuente y el software ajeno que lleva dentro—, lo cual no es
 adorno: es como el aviso viaja cuando alguien copia solo el ejecutable.
-`mcu-sim --version` (o `-v`) dice de qué versión es, como `mcu-sim-gui
---version`: la de la etiqueta con la que se construyó una Release, o
-«desarrollo» en uno compilado a mano.
+`mcu-sim --version` (o `-v`) dice de qué versión es, igual que `mcu-sim-gui
+--version`: la de la etiqueta con la que se construyó una Release (`0.2.0`), o
+la de la próxima con «-desarrollo» detrás en uno compilado a mano
+(`0.2.0-desarrollo`).
 
 **El software de terceros conserva la suya**, que es más permisiva y compatible:
 SystemC, CMSIS y CoreMark son Apache-2.0 —las demás, como las de los SDK de
