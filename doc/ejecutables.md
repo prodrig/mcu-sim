@@ -212,6 +212,10 @@ repositorio** —que es como las placas nombran sus firmwares y sus dibujos—:
   espera al terminal de su VCP: Ctrl-C);
 - `verif/fw/`: los firmwares de ejemplo y de las suites (`.bin`), con las
   licencias de lo que va compilado dentro (CMSIS y CoreMark, en sus carpetas);
+- `biblioteca/`: la biblioteca de `mcu-sim-build` —las fichas y los dibujos
+  de las piezas, el patillaje de los MCU y los conectores con nombre—, sin sus
+  fuentes ni sus herramientas. `mcu-sim-build` la importa sola si se le dice
+  dónde está este `mcu-sim` (`doc/analisis_build.md`, G13);
 - el `README.md`, el `TERCEROS.md` con las licencias del software ajeno, y —en
   Windows y Linux, donde SystemC va dentro del binario— la licencia y el aviso
   de atribución de SystemC.

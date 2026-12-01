@@ -1,10 +1,12 @@
 # Análisis de `mcu-sim-build`: placas y sistemas dibujados en vez de escritos
 
 > Rama `build` de `mcu-sim` y de `mcu-sim-gui`. Este documento es el mismo en
-> las dos (`doc/analisis_build.md`). **Estado: análisis, con las
-> decisiones tomadas** (24-11-2026). No hay código todavía. D1 a D4 (§6) las
-> eligió el autor: **D1-A**, **D2-B**, **D3-C** y **D4-A**, con B14 más
-> adelante. Lo que de ellas cambia el plan está ya en §3.5, §5.3, §7, §8 y §9.
+> las dos (`doc/analisis_build.md`). **Estado (01-12-2026): hecho**, de B1 a
+> B7 y de G8 a G13 (§9); queda B14, después. D1 a D4 (§6) las eligió el autor:
+> **D1-A**, **D2-B**, **D3-C** y **D4-A**. El análisis de partida se conserva
+> tal cual, y lo que cambió al hacerlo va dicho en cada sitio («Como quedó
+> en...», «Lo que dio...»). Cómo se usa `mcu-sim-build`: §8 de la guía de
+> usuario de `mcu-sim-gui`.
 
 ---
 
@@ -116,7 +118,7 @@ Y lo que el enunciado no dice, pero sin lo cual lo anterior no funciona:
 
 ### 2.1 En `mcu-sim`
 
-* **`src/placas/`**: 62 placas, 29 sistemas y 47 SVG. Los SVG no están hechos
+* **`src/placas/`**: 62 placas, 29 sistemas (25 con la raíz `<sistema>`; los otros cuatro lo nombran en sus comentarios) y 47 SVG. Los SVG no están hechos
   con un editor. Unos están escritos a mano y otros salen de cinco guiones:
   `dibuja_st.py`, `dibuja_ti.py`, `dibuja_esp.py`, `dibuja_motores.py` y
   `dibuja_cnc.py`. Los guiones llevan cada uno su propia clase `Svg`, casi
@@ -596,21 +598,28 @@ mcu-sim-gui/
     ficha.{h,cpp}           leer .pieza.xml, .forma.xml, .mcu.xml y perfiles;
                             el generador de las paramétricas (sin pantalla)
     biblioteca.{h,cpp}      importar carpetas, el índice, la caché (sin pantalla)
-    catalogo.{h,cpp}        fichas y dibujos de cada instancia (sin pantalla)
-    documento.{h,cpp}       el modelo: instancias, conexiones, marco, bus
+    catalogo.{h,cpp}        fichas y dibujos de cada instancia; el glifo
+                            genérico (sin pantalla)
+    documento.{h,cpp}       el modelo de una placa: instancias, conexiones,
+                            marco, bus, comentarios
     redes.{h,cpp}           union-find, nombres de nodo (§3.1) (sin pantalla)
-    exporta_placa.{h,cpp}   XML y SVG de una placa nueva (sin pantalla)
-    abre.{h,cpp}            reabrir una placa con <build> (sin pantalla)
+    exporta_placa.{h,cpp}   XML y SVG de una placa (sin pantalla)
+    abre.{h,cpp}            reabrir una placa propia: comentarios, bandeja, el
+                            XML manda (G11, sin pantalla)
     importa.{h,cpp}         leer una placa cualquiera y reconstruirla en
                             rejilla: la prueba de ida y vuelta (sin pantalla)
-    valida.{h,cpp}          QProcess: mcu-sim X.xml --valida, y su informe
-    lienzo.{h,cpp}          QGraphicsScene/View; items de pieza, terminal,
-                            conexión y marco
-    panel_biblioteca.{h,cpp}, panel_propiedades.{h,cpp}
+    sistema.{h,cpp}         el modelo de un sistema, su escritura como texto y
+                            las tarjetas (G12, sin pantalla)
+    valida.{h,cpp}          QProcess: mcu-sim X.xml --valida o --netlist
+    lienzo.{h,cpp}, lienzo_sistema.{h,cpp}
+                            QGraphicsScene/View de una placa y de un sistema
+    panel_biblioteca.{h,cpp}, panel_propiedades.{h,cpp}, panel_sistema.{h,cpp}
     ventana_build.{h,cpp}, main_build.cpp
   tests/
     prueba_biblioteca.cpp, prueba_redes.cpp, prueba_exporta.cpp (ida y
-    vuelta), prueba_build.cpp (la ventana, sin pantalla)
+    vuelta), prueba_reabre.cpp, prueba_sistema.cpp, prueba_build.cpp (la
+    ventana, sin pantalla)
+  empaquetado/mcu-sim-build.{desktop,svg}, ci/empaqueta-*.sh (G13)
 ```
 
 Igual que en `mcu-sim-gui`, **lo que no pinta no enlaza `Widgets`**: la
@@ -948,10 +957,10 @@ orden sea claro.
 | **B7** ✔ | mcu-sim | **`<build>` en placas y sistemas** (D2-B, §7): se admite, se comprueba y no sale en `T_PLACA` ni en el SVG. `doc/parts.md` §2 lo documenta | El parser, con su prueba (T134) y la de `mcu-sim-gui` | Una placa con `<build>` valida y simula igual que sin él. `T_PLACA` no lo lleva. Un `<build>` repetido, mal colocado o con `version` desconocida es un error. Una `<instancia>` que no está es un aviso. «Guardar en el XML» de la ventana lo deja intacto |
 | **G8** ✔ | gui | Biblioteca `trazado` (D7), sin cambio de comportamiento | `src/trazado.{h,cpp}`: enganches, curva, tramos, codos, esquinas redondeadas; la ilustración la usa | Todas las pruebas actuales de `mcu-sim-gui`, sin tocar: `prueba_ilustracion` 353 y `prueba_ventana` 83, las mismas |
 | **G9** ✔ | gui | `mcu-sim-build`: esqueleto y biblioteca persistente (D6) | El ejecutable abre, importa carpetas (la primera vez, las de mcu-sim si hay `MCU_SIM_SRC` o se conoce el ejecutable) y enseña piezas y tarjetas con su miniatura -cacheada en PNG- y su resumen | `prueba_biblioteca` (22): importar, el índice que se reutiliza sin releer, un fichero cambiado que se relee solo, uno borrado que se marca y el refresco completo que lo quita, las miniaturas de la caché |
-| **G10** ✔ | gui | **Placa nueva**: lienzo, colocar, id, mover, girar, escalar, borrar, marco, conexiones (Ctrl+clic, curva, tramos, ocultar, alternar), propiedades, deshacer. Redes → nodos, exportar XML+SVG con su `<build>`, validar | **Primera versión usable**: una placa nueva de principio a fin, y se reabre (el `<build>`; sin los comentarios, que son de G11) | `prueba_redes` (22), `prueba_build` (39: la ventana sin pantalla, con Ctrl+clic de verdad) y la **prueba de ida y vuelta** (`prueba_exporta`): **49 placas** del repositorio se reconstruyen desde la biblioteca, se exportan, dan el mismo netlist que la original -comparado sobre el XML: las mismas redes con los mismos terminales, sin `--netlist`-, `mcu-sim --valida` las acepta y reabiertas dan el mismo XML. Las 17 que no se reconstruyen llevan lo que aún no se dibuja (`<ref>`, `<transmision>`, `<ilustracion>`, varios MCU) y se dicen. `ky040` es de ellas (lleva `<ilustracion>`); van `pololu_a4988` y `nucleo_f446re` en su lugar |
-| **G11** | gui | **Reabrir placas propias** (D3-C): leer el `<build>` (hecho en G10, `abre.cpp`), regenerar conservando los comentarios (§3.5), la bandeja de los componentes añadidos a mano | Editar una placa hecha con `mcu-sim-build` | `prueba_reabre`: abrir y guardar sin cambios da los mismos bytes. Un comentario de encima de un componente viaja con él. Uno fuera de la regla se anuncia. Un componente añadido a mano aparece en la bandeja |
-| **G12** | gui | **Sistemas**: nuevos y existentes, hilos, acoples, rutas, `<mcu ref>` y rutas relativas | Sistemas de principio a fin | Los 29 sistemas: abrir y guardar sin cambios da los mismos bytes. Rehacer `nucleo_f446re_servo.xml` en el lienzo da el mismo netlist. «Guardar en el XML» de `mcu-sim-gui` deja intacto el `<build>` |
-| **G13** | gui | Empaquetado (Linux, Windows y macOS), CI, `doc/guia de usuario.md` y notas de versión | `mcu-sim-build` en los paquetes de la Release | CI de las tres plataformas, con y sin la vista 3D |
+| **G10** ✔ | gui | **Placa nueva**: lienzo, colocar, id, mover, girar, escalar, borrar, marco, conexiones (Ctrl+clic, curva, tramos, ocultar, alternar), propiedades, deshacer. Redes → nodos, exportar XML+SVG con su `<build>`, validar | **Primera versión usable**: una placa nueva de principio a fin, y se reabre (el `<build>`; sin los comentarios, que son de G11) | `prueba_redes` (22), `prueba_build` (la ventana sin pantalla, con Ctrl+clic de verdad) y la **prueba de ida y vuelta** (`prueba_exporta`): **49 placas** del repositorio se reconstruyen desde la biblioteca, se exportan, dan el mismo netlist que la original -sobre el XML, y desde G11 también el de `mcu-sim --netlist`, ya montadas: nodo a nodo-, `mcu-sim --valida` las acepta y reabiertas dan el mismo XML. Las 17 que no se reconstruyen llevan lo que aún no se dibuja (`<ref>`, `<transmision>`, `<ilustracion>`, varios MCU) y se dicen. `ky040` es de ellas (lleva `<ilustracion>`); van `pololu_a4988` y `nucleo_f446re` en su lugar |
+| **G11** ✔ | gui | **Reabrir placas propias** (D3-C): leer el `<build>`, regenerar conservando los comentarios (§3.5), la bandeja de los componentes añadidos a mano | `abre.cpp`: los comentarios de cabecera y de justo encima de un `<mcu>`, `<nodo>`, `<componente>` o el `<build>` viajan con su elemento (también al renombrarlo); los demás se dicen al abrir y se pregunta al exportar. Un componente sin `<instancia>` va a la bandeja, unido como dice el XML; una `<instancia>` sin componente se descarta; **las uniones las manda el XML** (lo que une y el `<build>` no, se añade; al revés, se quita). Una fuente que ya no está: la pieza de su tipo o el glifo genérico. Y en `mcu-sim`, **`--netlist`** (§2 de `parts.md`) | `prueba_reabre` (36): abrir y exportar sin cambios da los mismos bytes; editada a mano, cada caso de los de la izquierda; y reabierta otra vez, ya sin avisos. `prueba_exporta`, con `--netlist`: las 49 placas, el mismo netlist que la original |
+| **G12** ✔ | gui | **Sistemas**: nuevos y existentes, hilos, acoples, rutas, `<mcu ref>` y rutas relativas | `sistema.cpp` escribe COMO TEXTO: solo cambia lo cambiado, y comentarios, `<memoria>`, `<jumper>` y placas escritas dentro se quedan. Las tarjetas, con su dibujo y sus pines (o uno genérico con sus conectores). En el lienzo: colocar, mover, girar, hilos en curva o tramos (con su `<ruta>`), **acoplar** (dos conectores o una pila), ocultar (el `<build>` del sistema), el firmware de cada MCU. Una placa sin `<build>` se abre como sistema de una tarjeta (D3-C) o se reconstruye; una en otra unidad se copia junto al sistema | `prueba_sistema` (100): **los 25 sistemas** (no 29: los otros cuatro solo lo nombran en sus comentarios), leídos y escritos sin cambios, dan los mismos bytes, y los 478 pines de conector de sus hilos están en los dibujos; uno editado solo cambia lo editado; **`nucleo_f446re_servo` rehecho desde cero, en otra carpeta, da el mismo netlist** (`--netlist`). `prueba_build`: un sistema de principio a fin en la ventana. «Guardar en el XML» de `mcu-sim-gui` ya dejaba el `<build>` (prueba de B7) |
+| **G13** ✔ | gui | Empaquetado (Linux, Windows y macOS), CI, `doc/guia de usuario.md` y notas de versión | `mcu-sim-build` en los paquetes: en Linux, su propio AppImage junto al de la ventana; en Windows, `mcu-sim-build.exe` en la misma carpeta; en macOS, su propia `.app`. El CI clona `mcu-sim` (su biblioteca está versionada) para las pruebas de `mcu-sim-build`, y comprueba que arranca. El §8 de la guía, el README y las notas de versión de los dos repositorios. En `mcu-sim`, `make datos` (y con él cada paquete) lleva `biblioteca/`, y `mcu-sim-build` la busca junto al ejecutable | `ci/empaqueta-linux.sh` probado aquí: los dos AppImage arrancan. Windows y macOS, en el CI |
 | **B14** | mcu-sim | *(Después, D4-B)* `perfil=` en `Conector` y `Jumper`, acoples compatibles y alias por uso | — | Suite de `mcu-sim` |
 
 **Lo que encontró la ida y vuelta de G10.** (1) `cripto_f417` unía un
@@ -963,6 +972,13 @@ un `<pin>` con un nombre que la pieza no tiene, **sin avisar** (también con
 función como alias del nodo (`SPICS0` por `GPIO14`, `c3_desc.h`); el
 `.mcu.xml` no lo dice aparte, pero está en el nombre de la patilla
 (`SPICS0/GPIO14`), y de ahí lo lee `mcu-sim-build`.
+
+**Lo que encontró G12.** Los dibujos y los sistemas cuadran: cada pin de
+conector que nombra un `<hilo>` está, con ese id, en el SVG de su placa. Las
+placas sin dibujo propio (los adaptadores de las BSL, el shield de LEDs, la
+pila PC/104...) se ven con sus conectores. Y las variantes de un SVG
+(`SERVO.cuerpo@azul`) se pintan todas a la vez en el lienzo: `mcu-sim-build`
+no elige variante, porque no simula; la ventana sí.
 
 **Orden y paralelismo.** B1 a B7, G8 y G9 no dependen entre sí y se
 pueden hacer en cualquier orden. G10 necesita B1, B5, **B7** y G8, pero **no** los

@@ -422,13 +422,20 @@ exporta-mcu-comprueba: $(MCUSIM)
 # -placas/nucleo_y_shield.xml, verif/fw/blinky446/blinky446.bin- porque las
 # placas los nombran asi, relativos a donde se lanza. Con las licencias de lo
 # que va compilado dentro de los firmwares (CMSIS, CoreMark): copiarlos es
-# redistribuirlos. Solo se copia lo que ha cambiado. Con el B de siempre
+# redistribuirlos. Y la biblioteca de mcu-sim-build (doc/analisis_build.md,
+# G13): las piezas, los MCU y los conectores, sin sus fuentes ni sus
+# herramientas, para que mcu-sim-build la encuentre junto al ejecutable. Solo
+# se copia lo que ha cambiado. Con el B de siempre
 # acaba en src/build/, que git no ve. Es lo mismo que llevan los paquetes del
 # CI.
 #   make datos B=/c/build/mcu-sim
 DATOS := $(wildcard placas/*.xml placas/*.svg) \
          $(wildcard verif/fw/*.bin verif/fw/*/*.bin) \
-         $(wildcard verif/fw/*/LICENSE*)
+         $(wildcard verif/fw/*/LICENSE*) \
+         biblioteca/LEEME.md \
+         $(wildcard biblioteca/piezas/*.xml biblioteca/piezas/*.svg) \
+         $(wildcard biblioteca/mcus/*.xml biblioteca/mcus/*.svg) \
+         $(wildcard biblioteca/conectores/*.xml biblioteca/conectores/*.svg)
 DATOS_B := $(addprefix $(B)/,$(DATOS))
 datos: $(DATOS_B)
 $(DATOS_B): $(B)/%: %

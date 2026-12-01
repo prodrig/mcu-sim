@@ -25,6 +25,11 @@ funciona hacia adelante pero no hacia atrás, así que se construye a propósito
 la distribución más antigua que soportamos. Si la tuya es anterior, toca
 compilar: `doc/compilacion.md`.
 
+Cada paquete trae, además del ejecutable, las placas de ejemplo con sus
+dibujos, los firmwares y la `biblioteca/` de **`mcu-sim-build`** —el editor de
+placas y sistemas que viene con `mcu-sim-gui`—: basta decirle a éste dónde
+está `mcu-sim` para que la importe.
+
 `SHA256SUMS.txt` va al lado si quieres comprobar la descarga.
 
 La guía completa —qué hacer en cada plataforma y qué mirar cuando no arranca—
