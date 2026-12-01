@@ -59,17 +59,17 @@
      ========================================================================= -->
 <placa nombre="boostxl-edumkii">
   <!-- Los cuatro conectores; las patillas de alimentacion, con su nombre -->
-  <componente tipo="Conector" id="J1" filas="1" columnas="10">
+  <componente tipo="Conector" id="J1" perfil="boosterpack.j1" filas="1" columnas="10">
     <pin nombre="1" nodo="3V3"/>
   </componente>
-  <componente tipo="Conector" id="J2" filas="1" columnas="10">
+  <componente tipo="Conector" id="J2" perfil="boosterpack.j2" filas="1" columnas="10">
     <pin nombre="10" nodo="GND"/>   <!-- 20 -->
   </componente>
-  <componente tipo="Conector" id="J3" filas="1" columnas="10">
+  <componente tipo="Conector" id="J3" perfil="boosterpack.j3" filas="1" columnas="10">
     <pin nombre="1" nodo="5V"/>     <!-- 21 -->
     <pin nombre="2" nodo="GND"/>    <!-- 22 -->
   </componente>
-  <componente tipo="Conector" id="J4" filas="1" columnas="10"/>
+  <componente tipo="Conector" id="J4" perfil="boosterpack.j4" filas="1" columnas="10"/>
 
   <!-- Lo que tiene varios conductores: el bus I2C, las alimentaciones, la
        linea de J4.39 y la de la pinza -->

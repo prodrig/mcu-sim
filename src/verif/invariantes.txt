@@ -82,7 +82,9 @@
 #  2165, y el resto, al picosegundo: 2281249034555. Y T134, el <build> de
 #  mcu-sim-build en el XML -fase B7-, tambien pura: 2165 -> 2179. Y el
 #  2026-11-28, en T-netlist, que un <pin> con un nombre que la pieza no tiene
-#  es un error de declaracion: cinco comprobaciones puras mas, 2179 -> 2184.)
+#  es un error de declaracion: cinco comprobaciones puras mas, 2179 -> 2184.
+#  Y el 2026-12-01, B14 -los perfiles de conector: perfil=, el alias por uso y
+#  los acoples compatibles-, doce mas, tambien puras: 2184 -> 2196.)
 #
 # O sea que contrastar el total generaba un fallo falso en una plataforma y
 # tapaba el criterio de verdad. Contrastar `resto` no afloja nada: quita del
@@ -95,7 +97,7 @@
 # mas lo que T96 y T97 gasten sin esperar a nadie.
 
 # suite      comprobaciones   tiempo simulado (ps)   cifra
-test407               2184      2281249034555        resto
+test407               2196      2281249034555        resto
 test446                204      1033367277932        total
 test417                165           718988288        total
 # El banco del puente UART (P-14). Crece con cada fase del plan de

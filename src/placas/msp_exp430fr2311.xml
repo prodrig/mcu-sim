@@ -100,14 +100,14 @@
   </componente>
 
   <!-- Los conectores BoosterPack de 20 pines [esquema, hoja 3] -->
-  <componente tipo="Conector" id="J1" filas="1" columnas="10">
+  <componente tipo="Conector" id="J1" perfil="boosterpack.j1" filas="1" columnas="10">
     <pin nombre="1" nodo="DVCC"/>  <pin nombre="2" nodo="P1.4"/>  <pin nombre="3" nodo="P1.6"/>
     <pin nombre="4" nodo="P1.7"/>  <pin nombre="5" nodo="P1.0"/>  <pin nombre="6" nodo="P1.5"/>
     <pin nombre="7" nodo="P2.3"/>  <pin nombre="8" nodo="P2.1"/>  <pin nombre="9" nodo="P1.3"/>
     <pin nombre="10" nodo="P1.2"/>
   </componente>
   <!-- J2: 11-20, aquí 1-10 (1 es el 11; el 17 no va a nada) -->
-  <componente tipo="Conector" id="J2" filas="1" columnas="10">
+  <componente tipo="Conector" id="J2" perfil="boosterpack.j2" filas="1" columnas="10">
     <pin nombre="1" nodo="P1.1"/>  <pin nombre="2" nodo="P2.6"/>  <pin nombre="3" nodo="P2.7"/>
     <pin nombre="4" nodo="P2.5"/>  <pin nombre="5" nodo="P2.4"/>  <pin nombre="6" nodo="RST"/>
     <pin nombre="8" nodo="P2.2"/>  <pin nombre="9" nodo="P2.0"/>

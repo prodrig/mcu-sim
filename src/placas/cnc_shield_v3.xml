@@ -38,7 +38,7 @@
      ========================================================================= -->
 <placa nombre="cnc-shield-v3">
   <!-- Los conectores Arduino: los de la Nucleo, al reves -->
-  <componente tipo="Conector" id="J5" filas="1" columnas="10">   <!-- D8..D15 -->
+  <componente tipo="Conector" id="J5" perfil="arduino_uno_r3.digital_alto" filas="1" columnas="10">   <!-- D8..D15 -->
     <pin nombre="1" nodo="EN"/>
     <pin nombre="2" nodo="FIN.XMIN"/>
     <pin nombre="3" nodo="FIN.YMIN"/>
@@ -47,13 +47,13 @@
     <pin nombre="6" nodo="SPN.DIR"/>
     <pin nombre="7" nodo="GND"/>
   </componente>
-  <componente tipo="Conector" id="J6" filas="1" columnas="8">    <!-- potencia -->
+  <componente tipo="Conector" id="J6" perfil="arduino_uno_r3.alimentacion" filas="1" columnas="8">    <!-- potencia -->
     <pin nombre="3" nodo="CTL.ESTOP"/>
     <pin nombre="5" nodo="CINCO"/>
     <pin nombre="6" nodo="GND"/>
     <pin nombre="7" nodo="GND"/>
   </componente>
-  <componente tipo="Conector" id="J8" filas="1" columnas="6">    <!-- A0..A5 -->
+  <componente tipo="Conector" id="J8" perfil="arduino_uno_r3.analogico" filas="1" columnas="6">    <!-- A0..A5 -->
     <pin nombre="1" nodo="CTL.ABORT"/>
     <pin nombre="2" nodo="CTL.HOLD"/>
     <pin nombre="3" nodo="CTL.RESUME"/>
@@ -61,7 +61,7 @@
     <pin nombre="5" nodo="CTL.SDA"/>
     <pin nombre="6" nodo="CTL.SCL"/>
   </componente>
-  <componente tipo="Conector" id="J9" filas="1" columnas="8">    <!-- D0..D7 -->
+  <componente tipo="Conector" id="J9" perfil="arduino_uno_r3.digital_bajo" filas="1" columnas="8">    <!-- D0..D7 -->
     <pin nombre="3" nodo="STEP_X"/>
     <pin nombre="4" nodo="STEP_Y"/>
     <pin nombre="5" nodo="STEP_Z"/>

@@ -192,7 +192,7 @@
        pin]. Numerados como en la serigrafia: J1 1-10, J2 11-20, J3 21-30 y
        J4 31-40. El 3V3 es DVCC, las masas DVSS y el 5V, el del USB.
        =================================================================== -->
-  <componente tipo="Conector" id="J1" filas="1" columnas="10">
+  <componente tipo="Conector" id="J1" perfil="boosterpack.j1" filas="1" columnas="10">
     <pin nombre="1" nodo="DVCC"/>   <!-- 3V3 -->
     <pin nombre="2" nodo="P6.0"/>   <!-- A15 -->
     <pin nombre="3" nodo="P3.2"/>   <!-- UCA2RXD -->
@@ -204,7 +204,7 @@
     <pin nombre="9" nodo="P6.5"/>   <!-- UCB1SCL -->
     <pin nombre="10" nodo="P6.4"/>  <!-- UCB1SDA -->
   </componente>
-  <componente tipo="Conector" id="J2" filas="1" columnas="10">
+  <componente tipo="Conector" id="J2" perfil="boosterpack.j2" filas="1" columnas="10">
     <pin nombre="1" nodo="P3.6"/>   <!-- 11 -->
     <pin nombre="2" nodo="P5.2"/>   <!-- 12, A3 -->
     <pin nombre="3" nodo="P5.0"/>   <!-- 13, A5 -->
@@ -216,7 +216,7 @@
     <pin nombre="9" nodo="P2.5"/>   <!-- 19, TA0.2 -->
     <pin nombre="10" nodo="DVSS"/>  <!-- 20, GND -->
   </componente>
-  <componente tipo="Conector" id="J3" filas="1" columnas="10">
+  <componente tipo="Conector" id="J3" perfil="boosterpack.j3" filas="1" columnas="10">
     <pin nombre="1" nodo="5V"/>     <!-- 21, 5V -->
     <pin nombre="2" nodo="DVSS"/>   <!-- 22, GND -->
     <pin nombre="3" nodo="P6.1"/>   <!-- 23, A14 -->
@@ -228,7 +228,7 @@
     <pin nombre="9" nodo="P5.4"/>   <!-- 29, A1 -->
     <pin nombre="10" nodo="P5.5"/>  <!-- 30, A0 -->
   </componente>
-  <componente tipo="Conector" id="J4" filas="1" columnas="10">
+  <componente tipo="Conector" id="J4" perfil="boosterpack.j4" filas="1" columnas="10">
     <pin nombre="1" nodo="P3.7"/>   <!-- 31 -->
     <pin nombre="2" nodo="P3.5"/>   <!-- 32 -->
     <pin nombre="3" nodo="P5.1"/>   <!-- 33 -->

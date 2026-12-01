@@ -243,7 +243,7 @@
        EXP1 (P1) a la izquierda y EXP2 (P2) a la derecha, el 1 arriba. Las masas son la
        del chip (VSS); los 3V, el nodo de antes del puente IDD.
        =================================================================== -->
-  <componente tipo="Conector" id="EXP1" filas="2" columnas="25">   <!-- P1 -->
+  <componente tipo="Conector" id="EXP1" perfil="discovery_f3.p1" filas="2" columnas="25">   <!-- P1 -->
     <pin nombre="1" nodo="3V"/>    <pin nombre="2" nodo="3V"/>
     <pin nombre="3" nodo="VSS"/>   <pin nombre="4" nodo="NRST"/>
     <pin nombre="5" nodo="PC1"/>   <pin nombre="6" nodo="PC0"/>
@@ -270,7 +270,7 @@
     <pin nombre="47" nodo="PC6"/>  <pin nombre="48" nodo="PC7"/>
     <pin nombre="49" nodo="VSS"/>  <pin nombre="50" nodo="VSS"/>
   </componente>
-  <componente tipo="Conector" id="EXP2" filas="2" columnas="25">   <!-- P2 -->
+  <componente tipo="Conector" id="EXP2" perfil="discovery_f3.p2" filas="2" columnas="25">   <!-- P2 -->
     <pin nombre="1" nodo="5V"/>    <pin nombre="2" nodo="5V"/>
     <pin nombre="3" nodo="PF9"/>   <pin nombre="4" nodo="PF10"/>
     <!-- 5 y 6: PF0 y PF1, por SB17 y SB18, abiertos de fabrica -->

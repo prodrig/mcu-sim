@@ -76,7 +76,7 @@
        el 16 de cada una no va a ninguna parte (NC). El dibujo, esp32c6_devkitc1.svg
        (placas/dibuja_esp.py) -->
   <!-- J1, a la izquierda con el USB abajo -->
-  <componente tipo="Conector" id="J1" filas="1" columnas="16">
+  <componente tipo="Conector" id="J1" perfil="esp32c6_devkitc1.j1" filas="1" columnas="16">
     <pin nombre="1" nodo="VDDA3P3"/>   <!-- 3V3 -->
     <pin nombre="2" nodo="CHIP_PU"/>   <!-- RST -->
     <pin nombre="3" nodo="GPIO4"/>
@@ -94,7 +94,7 @@
     <pin nombre="15" nodo="GND"/>   <!-- G -->
   </componente>
   <!-- J3, a la derecha -->
-  <componente tipo="Conector" id="J3" filas="1" columnas="16">
+  <componente tipo="Conector" id="J3" perfil="esp32c6_devkitc1.j3" filas="1" columnas="16">
     <pin nombre="1" nodo="GND"/>   <!-- G -->
     <pin nombre="2" nodo="GPIO16"/>   <!-- TX, U0TXD -->
     <pin nombre="3" nodo="GPIO17"/>   <!-- RX, U0RXD -->

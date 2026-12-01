@@ -50,6 +50,7 @@
 #include <string>
 #include <vector>
 #include "part_base.h"
+#include "perfiles_conector.h"  // B14: perfil= en un Conector o un Jumper
 #include "part_factory.h"
 #include "exporta_piezas.h"   // admite_terminal: los terminales de la ficha
 #include "xml_min.h"
@@ -132,6 +133,31 @@ struct GeomConector {
     // hacia arriba. Para la ventana nada mas: un hilo llega al borde de un pin
     // acodado y al centro de uno derecho, que es donde se ve el cable
     bool     acodado = false;
+    // B14: su perfil -arduino_uno_r3.digital_alto, boosterpack.j1...-, si lo
+    // dice. Da su forma y el USO de cada pin (parts/perfiles_conector.h)
+    const PerfilConector* perfil = nullptr;
+    // El uso del pin k, como OTRO NOMBRE suyo: `CN5.D13` es `CN5.6`. Solo si
+    // el uso es un nombre válido -como los de nombres=: letras, cifras, '_',
+    // '.' y '+', con alguna letra-, no se repite en el perfil -dos GND no
+    // dicen cuál- y no es ya el nombre o el número de otro pin. Vacío si no
+    std::string alias_k(unsigned k) const {
+        if (!perfil || k < 1 || k > perfil->pines.size()) return {};
+        const std::string u = perfil->pines[k - 1].uso;
+        if (u.empty() || u.front() == '.' || u.back() == '.') return {};
+        bool letra = false;
+        for (char ch : u) {
+            const bool l = (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z');
+            letra = letra || l;
+            if (!(l || (ch >= '0' && ch <= '9') || ch == '_' || ch == '.' || ch == '+')) return {};
+        }
+        if (!letra) return {};
+        unsigned veces = 0;
+        for (const PinPerfil& p : perfil->pines) veces += u == p.uso;
+        if (veces != 1) return {};
+        for (unsigned j = 1; j <= n(); ++j)
+            if (pin_k(j) == u) return {};          // ya se llama así (él u otro)
+        return u;
+    }
     // El puente de un Jumper escrito como lo lleva el dibujo: `5V-VCC`, por
     // orden de pin; con dos, `1-2+3-4`, por el orden en que se dicen; `no` sin
     // puente (vease Netlist::variante)
@@ -791,7 +817,21 @@ public:
     // La geometría de un conector declarado, o "" y el problema.
     static std::string geometria(const Instancia& i, GeomConector& g) {
         unsigned f = 1, c = 0;
-        const std::string tf = i.txt("filas", "1"), tc = i.txt("columnas");
+        // B14: con perfil=, la forma es la suya; filas= y columnas=, si se
+        // dicen, tienen que coincidir
+        const PerfilConector* pf = nullptr;
+        if (i.params.count("perfil")) {
+            pf = perfil_conector(i.txt("perfil"));
+            if (!pf) {
+                std::string hay;
+                for (const PerfilConector& p : perfiles_conector()) hay += std::string(" ") + p.nombre;
+                return "perfil=\"" + i.txt("perfil") + "\" no existe; los que hay:" + hay +
+                       " (`sim --help perfiles`)";
+            }
+        }
+        const std::string pf_f = pf ? std::to_string(pf->filas) : "1",
+                          pf_c = pf ? std::to_string(pf->columnas) : "";
+        const std::string tf = i.txt("filas", pf_f.c_str()), tc = i.txt("columnas", pf_c.c_str());
         if (!entero_estricto(tf, f) || f < 1)
             return "filas=\"" + tf + "\" no vale: un entero, 1 o mas";
         if (tc.empty()) return "falta columnas=\"N\"";
@@ -803,6 +843,16 @@ public:
         if (nu != "zigzag" && nu != "filas")
             return "numeracion=\"" + nu + "\" no vale: zigzag o filas";
         g.filas = f; g.columnas = c; g.zigzag = (nu == "zigzag");
+        if (pf) {
+            if (f != pf->filas || c != pf->columnas)
+                return "es de " + std::to_string(f) + "x" + std::to_string(c) + " y su perfil " +
+                       pf->nombre + " de " + std::to_string(pf->filas) + "x" + std::to_string(pf->columnas);
+            if (f > 1 && c > 1 && !g.zigzag)
+                return std::string("su perfil ") + pf->nombre + " va numerado en zigzag, no por filas";
+            if (pf->pines.size() != g.n())
+                return std::string("el perfil ") + pf->nombre + " esta mal: no tiene un uso por pin";
+            g.perfil = pf;
+        }
         const std::string ac = i.txt("acodado", "no");
         if (ac != "si" && ac != "no")
             return "acodado=\"" + ac + "\" no vale: si o no";
@@ -994,6 +1044,20 @@ public:
         std::map<std::string, GeomConector> conectores;
         std::set<std::string> pines_conector;
 
+        // Los nombres que se citan -en un <pin>, un hilo o un nodo-: un uso
+        // de perfil solo se vuelve nombre de su pin si alguien lo cita (B14)
+        std::set<std::string> citados;
+        for (const Instancia& i : inst_)
+            if (!es_conector(i.tipo))
+                for (const Conexion& c : i.pines) citados.insert(c.nodo);
+        for (const auto& h : hilos_) { citados.insert(h.first); citados.insert(h.second); }
+        for (const auto& u : uniones_) {
+            citados.insert(u.first);
+            for (const std::string& x : u.second) citados.insert(x);
+        }
+        for (const std::string& n : declarados_) citados.insert(n);
+        for (const std::string& n : externos_) citados.insert(n);
+
         // 1. Cada conector: sus N pines, con su nodo o al aire
         for (Instancia& i : inst_) {
             if (!es_conector(i.tipo)) continue;
@@ -1027,6 +1091,11 @@ public:
             std::map<std::string, unsigned> por_nombre;
             for (unsigned k = 1; k <= n; ++k)
                 if (g.pin_k(k) != std::to_string(k)) por_nombre[g.pin_k(k)] = k;
+            // ...o por su uso, si tiene perfil (B14): <pin nombre="D13">
+            for (unsigned k = 1; k <= n; ++k) {
+                const std::string a = g.alias_k(k);
+                if (!a.empty() && !por_nombre.count(a)) por_nombre[a] = k;
+            }
             std::map<unsigned, std::string> dado;
             bool mal = false;
             for (const Conexion& c : i.pines) {
@@ -1061,6 +1130,17 @@ public:
                 const auto it = dado.find(k);
                 if (it != dado.end() && it->second != nm) pares.emplace_back(nm, it->second);
                 todos.push_back(Conexion{g.pin_k(k), nm});
+                // `CN5.D13`, si alguien lo cita: el mismo nodo que `CN5.6`. No
+                // si parece un pad o una patilla de MCU (`EXP1.PA5`)
+                const std::string a = g.alias_k(k);
+                if (a.empty()) continue;
+                const std::string otro = i.id + "." + a;
+                std::string pr, al;
+                unsigned pp = 0, qq = 0;
+                if (!citados.count(otro) || pad_desde_nombre(otro, pr, pp, qq) || alim_desde_nombre(otro, pr, al))
+                    continue;
+                pines_conector.insert(otro);
+                pares.emplace_back(nm, otro);
             }
             // El puente de un Jumper: sus dos pines, el mismo nodo
             // (salvo si se puede quitar: entonces es un contacto entre los dos, M12)
@@ -1123,6 +1203,22 @@ public:
                     err.push_back(que + "en espejo hace falta la misma forma en los dos "
                                   "(filas, columnas y numeracion)");
                     bien = false;
+                }
+            }
+            // B14: dos conectores con perfil solo se enchufan si cada pin cae
+            // sobre uno con el MISMO USO (el mismo perfil, sin espejo, siempre)
+            for (size_t c = 1; c < cs.size() && bien; ++c) {
+                const GeomConector& gk = conectores[cs[c]];
+                if (!g0.perfil || !gk.perfil) continue;
+                for (unsigned k = 1; k <= g0.n(); ++k) {
+                    const unsigned kk = a.espejo ? g0.espejo(k) : k;
+                    const std::string u0 = g0.perfil->pines[k - 1].uso, uk = gk.perfil->pines[kk - 1].uso;
+                    if (u0 == uk) continue;
+                    err.push_back(que + "no son compatibles: el pin " + std::to_string(k) + " de " + cs[0] +
+                                  " (" + g0.perfil->nombre + ") es " + u0 + ", y el que le cae encima, el " +
+                                  std::to_string(kk) + " de " + cs[c] + " (" + gk.perfil->nombre + "), es " + uk);
+                    bien = false;
+                    break;
                 }
             }
             if (!bien) continue;

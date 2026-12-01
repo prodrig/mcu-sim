@@ -208,7 +208,7 @@
        del 11 al 20, y en la placa el 20 (GND) es el de arriba, como dice la
        norma y la serigrafia. Aqui va como la serigrafia.
        =================================================================== -->
-  <componente tipo="Conector" id="J1" filas="1" columnas="10">
+  <componente tipo="Conector" id="J1" perfil="boosterpack.j1" filas="1" columnas="10">
     <pin nombre="1" nodo="VDD"/>    <!-- 3V3 -->
     <pin nombre="2" nodo="PE4"/>    <!-- AIN9 -->
     <pin nombre="3" nodo="PC4"/>    <!-- U7Rx -->
@@ -220,7 +220,7 @@
     <pin nombre="9" nodo="PB2"/>    <!-- I2C0SCL -->
     <pin nombre="10" nodo="PB3"/>   <!-- I2C0SDA -->
   </componente>
-  <componente tipo="Conector" id="J3" filas="1" columnas="10">
+  <componente tipo="Conector" id="J3" perfil="boosterpack.j3" filas="1" columnas="10">
     <pin nombre="1" nodo="5V"/>     <!-- 21 -->
     <pin nombre="2" nodo="GND"/>    <!-- 22 -->
     <pin nombre="3" nodo="PE0"/>    <!-- 23, AIN3 -->
@@ -232,7 +232,7 @@
     <pin nombre="9" nodo="PM4"/>    <!-- 29 -->
     <pin nombre="10" nodo="PM5"/>   <!-- 30 -->
   </componente>
-  <componente tipo="Conector" id="J4" filas="1" columnas="10">
+  <componente tipo="Conector" id="J4" perfil="boosterpack.j4" filas="1" columnas="10">
     <pin nombre="1" nodo="PL3"/>    <!-- 31 -->
     <pin nombre="2" nodo="PL2"/>    <!-- 32 -->
     <pin nombre="3" nodo="PL1"/>    <!-- 33 -->
@@ -244,7 +244,7 @@
     <pin nombre="9" nodo="PF2"/>    <!-- 39, M0PWM2 -->
     <pin nombre="10" nodo="PF1"/>   <!-- 40, M0PWM1 -->
   </componente>
-  <componente tipo="Conector" id="J2" filas="1" columnas="10">
+  <componente tipo="Conector" id="J2" perfil="boosterpack.j2" filas="1" columnas="10">
     <pin nombre="1" nodo="PP2"/>    <!-- 11 -->
     <pin nombre="2" nodo="PN3"/>    <!-- 12 -->
     <pin nombre="3" nodo="PN2"/>    <!-- 13 -->

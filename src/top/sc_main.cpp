@@ -13679,6 +13679,81 @@ SC_MODULE(F1Tb) {
                   "admite_terminal: el Led tiene anodo y catodo, y no osc_out");
         }
         {
+            // B14 (doc/analisis_build.md): los perfiles de conector. Un
+            // Conector con perfil= toma su forma de el; el uso de cada pin es
+            // otro nombre suyo, si alguien lo cita; y un acople entre dos con
+            // perfil solo vale si cada pin cae sobre uno con el mismo uso
+            auto resuelve = [](const std::string& xml, Netlist& n) {
+                const std::string e = netlist_desde_texto(n, xml);
+                if (!e.empty()) return std::vector<std::string>{e};
+                return n.resuelve_alias();
+            };
+            auto alguno = [](const std::vector<std::string>& v, const char* t) {
+                for (const std::string& x : v) if (x.find(t) != std::string::npos) return true;
+                return false;
+            };
+            {
+                Netlist n;
+                const auto e = resuelve(
+                    "<placa><componente tipo=\"Conector\" id=\"CN5\" perfil=\"arduino_uno_r3.digital_alto\">"
+                    "<pin nombre=\"D13\" nodo=\"PA5\"/></componente>"
+                    "<componente tipo=\"Led\" id=\"L\"><pin nombre=\"anodo\" nodo=\"CN5.D12\"/></componente>"
+                    "</placa>", n);
+                GeomConector g;
+                const Instancia* cn = nullptr;
+                for (const Instancia& i : n.instancias()) if (i.id == "CN5") cn = &i;
+                check(e.empty() && cn && Netlist::geometria(*cn, g).empty() && g.n() == 10 && g.perfil,
+                      "perfil=: la forma de su perfil, 1x10, sin decir filas ni columnas");
+                check(n.canonico("CN5.6") == "PA5", "<pin nombre=\"D13\">: el pin 6, por su uso");
+                check(n.canonico("CN5.D12") == n.canonico("CN5.5"), "y CN5.D12, citado por el LED, es CN5.5");
+                check(g.alias_k(7) == "GND" && g.alias_k(8) == "AREF", "GND, que aqui sale una vez, y AREF tambien son alias");
+            }
+            {
+                Netlist n;
+                const auto e = resuelve("<placa><componente tipo=\"Conector\" id=\"CN6\" "
+                                        "perfil=\"arduino_uno_r3.alimentacion\"/>"
+                                        "<componente tipo=\"Led\" id=\"L\"><pin nombre=\"anodo\" nodo=\"CN6.GND\"/>"
+                                        "</componente></placa>", n);
+                GeomConector g;
+                for (const Instancia& i : n.instancias()) if (i.id == "CN6") Netlist::geometria(i, g);
+                check(g.alias_k(6).empty() && g.alias_k(7).empty() && g.alias_k(5) == "+5V",
+                      "dos GND no son alias de ninguno; +5V si");
+                check(n.canonico("CN6.GND") == "CN6.GND", "y CN6.GND no se resuelve a ningun pin");
+                (void)e;
+            }
+            {
+                Netlist n;
+                const auto e = resuelve("<placa><componente tipo=\"Conector\" id=\"X\" perfil=\"no.existe\"/></placa>", n);
+                check(alguno(e, "no existe") && alguno(e, "arduino_uno_r3.digital_alto"),
+                      "un perfil que no existe es un error, que dice los que hay");
+                Netlist m;
+                const auto f = resuelve("<placa><componente tipo=\"Conector\" id=\"X\" perfil=\"boosterpack.j1\" "
+                                        "columnas=\"8\"/></placa>", m);
+                check(alguno(f, "su perfil boosterpack.j1 de 1x10"), "y una forma que no es la del perfil, tambien");
+            }
+            {
+                auto acople = [&](const char* pa, const char* pb, bool espejo) {
+                    Netlist n;
+                    const std::string x = std::string("<placa><componente tipo=\"Conector\" id=\"A\" ") + pa +
+                                          "/><componente tipo=\"Conector\" id=\"B\" " + pb + "/></placa>";
+                    std::vector<std::string> e{netlist_desde_texto(n, x)};
+                    if (!e[0].empty()) return e;
+                    n.acopla("A", "B", espejo);
+                    return n.resuelve_alias();
+                };
+                check(acople("perfil=\"boosterpack.j1\"", "perfil=\"boosterpack.j1\"", false).empty(),
+                      "acoplar dos boosterpack.j1: vale");
+                check(acople("perfil=\"boosterpack.j1\"", "columnas=\"10\"", false).empty(),
+                      "con uno sin perfil, tambien: no hay con que comparar");
+                check(alguno(acople("perfil=\"arduino_uno_r3.alimentacion\"", "perfil=\"arduino_uno_r3.digital_bajo\"", false),
+                             "no son compatibles: el pin 1 de A (arduino_uno_r3.alimentacion) es NC"),
+                      "alimentacion con digital_bajo, los dos de 8: no son compatibles, y dice el primer pin");
+                check(alguno(acople("perfil=\"boosterpack.j1\"", "perfil=\"boosterpack.j1\"", true),
+                             "no son compatibles"),
+                      "dos boosterpack.j1 en espejo, tampoco: el 1 caeria sobre el 10");
+            }
+        }
+        {
             // Referirse a un componente que se declara DESPUES: el netlist se
             // construye en orden, asi que eso no puede funcionar.
             Netlist malo;

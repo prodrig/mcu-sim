@@ -322,7 +322,35 @@ static void muere(const std::string& msg) {
 // componentes que se añadan en el futuro». La otra media es que la macro de
 // registro exige la ayuda, así que no se puede añadir una pieza sin ella.
 // ---------------------------------------------------------------------------
+// `--help perfiles`: los perfiles de conector (B14); `--help PERFIL`, uno
+static int ayuda_de_perfiles(const std::string& que) {
+    if (que == "perfiles") {
+        std::printf("Los perfiles de conector: perfil=\"...\" en un Conector o un Jumper.\n"
+                    "Dan su forma y el uso de cada pin: `CN5.D13` es otro nombre de `CN5.6`,\n"
+                    "y un <acopla> entre dos con perfil comprueba que cada pin cae sobre\n"
+                    "uno con el mismo uso. `--help PERFIL` dice los de uno.\n\n");
+        for (const PerfilConector& p : perfiles_conector())
+            std::printf("  %-30s %ux%-3u %s\n", p.nombre, p.filas, p.columnas, p.titulo);
+        return 0;
+    }
+    const PerfilConector* p = perfil_conector(que);
+    if (!p) return -1;
+    std::printf("%s: %s, %ux%u, en zigzag\n  (%s)\n\n", p->nombre, p->titulo, p->filas, p->columnas, p->fuente);
+    GeomConector g;
+    g.filas = p->filas;
+    g.columnas = p->columnas;
+    g.perfil = p;
+    for (unsigned k = 1; k <= p->pines.size(); ++k) {
+        const PinPerfil& q = p->pines[k - 1];
+        const std::string a = g.alias_k(k);
+        std::printf("  %3u  %-12s %-13s %s%s\n", k, q.uso, q.clase, q.otros,
+                    a.empty() ? "  (sin alias: se repite o no es un nombre)" : "");
+    }
+    return 0;
+}
+
 static int ayuda_de_componente(const std::string& que) {
+    if (const int r = ayuda_de_perfiles(que); r >= 0) return r;
     const std::string tipo = Fabrica::busca_laxo(que);
     if (tipo.empty()) {
         std::fprintf(stderr,
@@ -2925,6 +2953,7 @@ int sc_main(int argc, char** argv) {
             if (!que.empty()) return ayuda_de_componente(que);
             std::printf(
                 "uso: sim placa.xml [firmware.bin] [ms]\n"
+                "     sim --help perfiles        los perfiles de conector (perfil=)\n"
                 "     sim placa.xml --valida     solo comprueba la placa\n"
                 "     sim placa.xml --netlist    lo mismo, y cada nodo electrico\n"
                 "                                con lo que toca\n"

@@ -108,25 +108,25 @@
 
   <!-- Los conectores BoosterPack de 40 pines [esquema, hoja 2]: J1 (1-10)
        y J3 (21-30, aquí 1-10), J4 (31-40, aquí 1-10) y J2 (11-20, aquí 1-10) -->
-  <componente tipo="Conector" id="J1" filas="1" columnas="10">
+  <componente tipo="Conector" id="J1" perfil="boosterpack.j1" filas="1" columnas="10">
     <pin nombre="1" nodo="DVCC"/>  <pin nombre="2" nodo="P1.5"/>  <pin nombre="3" nodo="P1.6"/>
     <pin nombre="4" nodo="P1.7"/>  <pin nombre="5" nodo="P3.6"/>  <pin nombre="6" nodo="P5.2"/>
     <pin nombre="7" nodo="P4.5"/>  <pin nombre="8" nodo="P3.4"/>  <pin nombre="9" nodo="P1.3"/>
     <pin nombre="10" nodo="P1.2"/>
   </componente>
-  <componente tipo="Conector" id="J3" filas="1" columnas="10">
+  <componente tipo="Conector" id="J3" perfil="boosterpack.j3" filas="1" columnas="10">
     <pin nombre="1" nodo="5V"/>    <pin nombre="2" nodo="DVSS"/>  <pin nombre="3" nodo="P1.4"/>
     <pin nombre="4" nodo="P5.3"/>  <pin nombre="5" nodo="P5.1"/>  <pin nombre="6" nodo="P5.0"/>
     <pin nombre="7" nodo="P5.4"/>  <pin nombre="8" nodo="P1.1"/>  <pin nombre="9" nodo="P3.5"/>
     <pin nombre="10" nodo="P3.1"/>
   </componente>
-  <componente tipo="Conector" id="J4" filas="1" columnas="10">
+  <componente tipo="Conector" id="J4" perfil="boosterpack.j4" filas="1" columnas="10">
     <pin nombre="1" nodo="P3.2"/>  <pin nombre="2" nodo="P3.3"/>  <pin nombre="3" nodo="P2.4"/>
     <pin nombre="4" nodo="P3.7"/>  <pin nombre="5" nodo="P6.4"/>  <pin nombre="6" nodo="P6.3"/>
     <pin nombre="7" nodo="P6.2"/>  <pin nombre="8" nodo="P6.1"/>  <pin nombre="9" nodo="P6.0"/>
     <pin nombre="10" nodo="P2.1"/>
   </componente>
-  <componente tipo="Conector" id="J2" filas="1" columnas="10">
+  <componente tipo="Conector" id="J2" perfil="boosterpack.j2" filas="1" columnas="10">
     <pin nombre="1" nodo="P3.0"/>  <pin nombre="2" nodo="P2.5"/>  <pin nombre="3" nodo="P4.4"/>
     <pin nombre="4" nodo="P4.7"/>  <pin nombre="5" nodo="P4.6"/>  <pin nombre="6" nodo="RST"/>
     <pin nombre="7" nodo="P4.0"/>  <pin nombre="8" nodo="P2.2"/>  <pin nombre="9" nodo="P2.0"/>

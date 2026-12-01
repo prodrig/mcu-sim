@@ -471,8 +471,15 @@ REGISTRA_PARTE(Conector,
       .pin("1..N", "los que se usen",
            "Cada pin, por su numero -o por su nombre, si lo tiene-, al nodo de "
            "la placa al que va soldado.")
-      .atr("columnas", "(obligatorio)", "Cuantos pines tiene cada fila.")
-      .atr("filas", "1", "Cuantas filas: 2 en un IDC o en un morpho.")
+      .atr("columnas", "(obligatorio)", "Cuantos pines tiene cada fila. Con perfil=, el del "
+           "perfil, y si se dice tiene que coincidir.")
+      .atr("filas", "1", "Cuantas filas: 2 en un IDC o en un morpho. Con perfil=, el del perfil.")
+      .atr("perfil", "(ninguno)",
+           "EL PERFIL DEL CONECTOR, si es uno con nombre: arduino_uno_r3.digital_alto, "
+           "st_morpho.cn7, boosterpack.j1... (`sim --help perfiles`). Da su forma y el USO "
+           "de cada pin, que es otro nombre suyo -`CN5.D13` es `CN5.6`, si el uso no se "
+           "repite-; y un <acopla> entre dos conectores con perfil solo vale si cada pin "
+           "cae sobre uno con el mismo uso.")
       .atr("acodado", "no",
            "si: los pines salen de lado, por el borde de la placa -una tira "
            "acodada, como la de un KY-040-; no: hacia arriba. Solo cambia el "
@@ -625,6 +632,8 @@ REGISTRA_PARTE(Jumper,
            "\"no\": el jumper sin puente, y cada pin por su lado.")
       .atr("columnas, filas, numeracion, nombres, acodado", "como en Conector",
            "La forma de la tira y los nombres de sus pines.")
+      .atr("perfil", "(ninguno)", "Como en Conector: la forma y el uso de cada pin de un "
+           "conector con nombre (`sim --help perfiles`).")
       .nota("EL DIBUJO ENSEÑA EL PUENTE QUE HAY. Un elemento del SVG con id "
             "`JP1@5V-VCC` -el id del jumper, una arroba y los dos pines unidos "
             "por orden de pin, con un guion- es como se ve el puente en esa "

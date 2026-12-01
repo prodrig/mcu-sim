@@ -360,7 +360,9 @@ biblioteca: $(MCUSIM)
 # Los conectores con nombre (B6): perfiles, conjuntos y el <cableado> de cada
 # placa que los lleva, CONTRASTADOS con la norma (Arduino, ST morpho,
 # BoosterPack) y con biblioteca/mcus. Si algo no cuadra no escribe nada:
-# biblioteca/herramientas/genera_conectores.py
+# biblioteca/herramientas/genera_conectores.py. Escribe tambien
+# parts/perfiles_conector.h, los perfiles para el simulador (B14): tras
+# regenerarlo, hay que recompilar mcu-sim
 biblioteca-conectores:
 	$(PYTHON) biblioteca/herramientas/genera_conectores.py $(BIBLIOTECA)/conectores
 
@@ -400,10 +402,11 @@ biblioteca-comprueba: $(MCUSIM) exporta-mcu-comprueba
 	@diff -r $(BIBLIOTECA)/piezas $(B)/biblioteca-nueva/piezas && \
 	 echo "biblioteca/piezas al dia" || \
 	 { echo "biblioteca/piezas NO esta al dia: make biblioteca"; exit 1; }
-	$(PYTHON) biblioteca/herramientas/genera_conectores.py $(B)/biblioteca-nueva/conectores
+	$(PYTHON) biblioteca/herramientas/genera_conectores.py $(B)/biblioteca-nueva/conectores $(B)/biblioteca-nueva/perfiles_conector.h
 	@diff -r $(BIBLIOTECA)/conectores $(B)/biblioteca-nueva/conectores && \
-	 echo "biblioteca/conectores al dia" || \
-	 { echo "biblioteca/conectores NO esta al dia: make biblioteca-conectores"; exit 1; }
+	 diff parts/perfiles_conector.h $(B)/biblioteca-nueva/perfiles_conector.h && \
+	 echo "biblioteca/conectores y parts/perfiles_conector.h al dia" || \
+	 { echo "biblioteca/conectores o parts/perfiles_conector.h NO esta al dia: make biblioteca-conectores"; exit 1; }
 	@diff -r $(BIBLIOTECA)/mcus $(B)/biblioteca-nueva/mcus && \
 	 echo "biblioteca/mcus al dia" || \
 	 { echo "biblioteca/mcus NO esta al dia: make biblioteca-mcus"; exit 1; }

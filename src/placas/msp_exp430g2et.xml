@@ -111,7 +111,7 @@
        Los conectores BOOSTERPACK [hoja 3, «BoosterPack Headers»]: J1 1-10
        y J2 11-20, como en la serigrafia
        =================================================================== -->
-  <componente tipo="Conector" id="J1" filas="1" columnas="10">
+  <componente tipo="Conector" id="J1" perfil="boosterpack.j1" filas="1" columnas="10">
     <pin nombre="1" nodo="DVCC"/>   <!-- +3.3V -->
     <pin nombre="2" nodo="P1.0"/>   <!-- Analog_In, LED1 -->
     <pin nombre="3" nodo="P1.1"/>   <!-- LP_UART_RX -->
@@ -123,7 +123,7 @@
     <pin nombre="9" nodo="P2.1"/>   <!-- I2C_SCL -->
     <pin nombre="10" nodo="P2.2"/>  <!-- I2C_SDA -->
   </componente>
-  <componente tipo="Conector" id="J2" filas="1" columnas="10">
+  <componente tipo="Conector" id="J2" perfil="boosterpack.j2" filas="1" columnas="10">
     <pin nombre="1" nodo="P2.3"/>   <!-- 11, GPIO -->
     <pin nombre="2" nodo="P2.4"/>   <!-- 12, GPIO -->
     <pin nombre="3" nodo="P2.5"/>   <!-- 13, GPIO -->

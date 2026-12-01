@@ -22,10 +22,10 @@
      Enchufada a una Nucleo, es placas/nucleo_y_shield.xml.
      ========================================================================= -->
 <placa nombre="shield-leds">
-  <componente tipo="Conector" id="J5" filas="1" columnas="10"/>   <!-- D8..D15 -->
-  <componente tipo="Conector" id="J6" filas="1" columnas="8"/>    <!-- potencia -->
-  <componente tipo="Conector" id="J8" filas="1" columnas="6"/>    <!-- A0..A5 -->
-  <componente tipo="Conector" id="J9" filas="1" columnas="8"/>    <!-- D0..D7 -->
+  <componente tipo="Conector" id="J5" perfil="arduino_uno_r3.digital_alto" filas="1" columnas="10"/>   <!-- D8..D15 -->
+  <componente tipo="Conector" id="J6" perfil="arduino_uno_r3.alimentacion" filas="1" columnas="8"/>    <!-- potencia -->
+  <componente tipo="Conector" id="J8" perfil="arduino_uno_r3.analogico" filas="1" columnas="6"/>    <!-- A0..A5 -->
+  <componente tipo="Conector" id="J9" perfil="arduino_uno_r3.digital_bajo" filas="1" columnas="8"/>    <!-- D0..D7 -->
 
   <!-- D13 lleva YA un LED en la Nucleo (LD2): con este, dos piezas conducen
        el mismo pin, y es a proposito. Se dice aqui, que es donde se sabe -->

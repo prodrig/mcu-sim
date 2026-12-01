@@ -346,7 +346,7 @@ Cuatro reglas:
   ficha (`--help TIPO`): sus nombres sueltos y sus series, cerradas
   (`in1 .. in4`) o abiertas (`l0, l1, ...`: cualquier `l<n>`, sin ceros a la
   izquierda). Los pines de un `Conector` o un `Jumper` se miran aparte, por
-  número o por su nombre de `nombres=`. Antes, un `<pin>` así no se conectaba
+  número, por su nombre de `nombres=` o por su uso, si tiene `perfil=`. Antes, un `<pin>` así no se conectaba
   a nada, y en silencio.
 * **Los terminales que la pieza necesita y no están se resuelven a un nodo
   vacío**, y el montaje falla con un error de nodo desconocido. La tabla de cada
@@ -420,7 +420,7 @@ y lo que las une se dice en el sistema, que es donde se sabe.
 | :--- | :--- |
 | `<placa id="A" fichero="x.xml"/>` | Una placa, de su fichero (relativo a la carpeta del sistema) |
 | `<placa id="A" nombre="..."> ... </placa>` | O escrita dentro, con lo mismo que una `<placa>` suelta |
-| `<acopla a="A/CN9" b="B/J9" [espejo="si"]/>` | Dos `Conector` (§4.1) enchufados: el pin *k* de uno con el *k* del otro; en espejo, con el que le cae enfrente |
+| `<acopla a="A/CN9" b="B/J9" [espejo="si"]/>` | Dos `Conector` (§4.1) enchufados: el pin *k* de uno con el *k* del otro; en espejo, con el que le cae enfrente. Si los dos tienen `perfil`, cada pin tiene que caer sobre uno con el mismo uso |
 | `<acopla conectores="A/J1 B/J1 C/J1"/>` | Una **pila** (PC/104, cabeceras apilables): el pin *k* es el mismo en todos. Un conector va en un acople solo |
 | `<hilo a="A/CN9.2" b="B/PA3"/>` | Dos nodos cualesquiera, unidos: un cable, un cruce TX↔RX |
 | `<mcu ref="A/u0" firmware= depuracion= puerto_gdb= contenido=/>` | Lo que el montaje decide de un chip de una placa, sin tocar su fichero |
@@ -1280,8 +1280,9 @@ que se puede colgar otra pieza. Dos conectores se enchufan en un `<sistema>`
 
 | Parámetro | Omisión | Efecto |
 | :--- | :--- | :--- |
-| `columnas` | *(obligatorio)* | Cuántos pines tiene cada fila |
-| `filas` | `1` | Cuántas filas: 2 en un IDC, en un morpho o en la cabecera de una Raspberry Pi |
+| `columnas` | *(obligatorio)* | Cuántos pines tiene cada fila. Con `perfil`, el del perfil (y si se dice, tiene que coincidir) |
+| `filas` | `1` | Cuántas filas: 2 en un IDC, en un morpho o en la cabecera de una Raspberry Pi. Con `perfil`, el del perfil |
+| `perfil` | *(ninguno)* | **El conector con nombre que es** (abajo): `arduino_uno_r3.digital_alto`, `st_morpho.cn7`, `boosterpack.j1`... `mcu-sim --help perfiles` los dice |
 | `acodado` | `no` | `si`: los pines salen **de lado**, por el borde de la placa —una tira acodada, como la del KY-040, la pantalla TFT, el servo o el FT232RL—; `no`: hacia arriba, como los de la Nucleo. Solo cambia el dibujo de `mcu-sim-gui`: un hilo llega al **borde** de un pin acodado y al **centro** de uno derecho, con un círculo. Va en su `<conector>` de `T_PLACA`. Otro valor es un error |
 | `numeracion` | `zigzag` | `zigzag`: el 1 y el 2 enfrentados, impares en una fila y pares en la otra. `filas`: la primera fila entera, del 1 a `columnas`, y luego la siguiente |
 | `nombres` | *(ninguno)* | **Los nombres de los pines**, uno por pin y en orden, separados por espacios; `-` para uno que se sigue llamando por su número (abajo) |
@@ -1327,6 +1328,29 @@ no puede hacer de `ID.nombre` un pad (`X.PA0`) ni una patilla de alimentación
 como `P1`, porque `P1.1` sería el pad `PB1`. Con todos sus pines con nombre,
 sí: `P1.COM` no es ningún pad.
 
+**Los perfiles: conectores con nombre.** Un Arduino UNO R3, un morpho de ST o
+un BoosterPack de TI no son una tira cualquiera: cada pin tiene un **uso** que
+dice su norma (D13, GND, +3V3...). Con `perfil="arduino_uno_r3.digital_alto"`:
+
+* la forma es la del perfil, y `filas` y `columnas` sobran (si se dicen,
+  tienen que coincidir);
+* **el uso de cada pin es otro nombre suyo**: `CN5.D13` es `CN5.6`, en un
+  `<pin nodo="CN5.D13">`, en un `<hilo>` (`N/CN5.D13`) o al soldar el propio
+  conector (`<pin nombre="D13" nodo="PA5"/>`). Solo si el uso es un nombre
+  válido, no se repite en el perfil —los dos GND del de alimentación no dicen
+  cuál— y no parece un pad (`EXP1.PA5`);
+* **un `<acopla>` entre dos conectores con perfil comprueba que cada pin cae
+  sobre uno con el mismo uso**: un morpho no entra en un conector Arduino, y
+  dos `boosterpack.j1` en espejo tampoco, porque el 1 caería sobre el 10. Con
+  uno sin perfil no hay con qué comparar, y vale como siempre.
+
+`mcu-sim --help perfiles` los lista, y `mcu-sim --help boosterpack.j1` dice el
+uso de cada pin de uno. Salen de `src/biblioteca/conectores` (las normas y los
+manuales que citan), y los lleva compilados `parts/perfiles_conector.h`, que
+genera `make biblioteca-conectores`. Las placas del repositorio con conectores
+de norma ya lo dicen: la NUCLEO-F446RE, sus shields, las LaunchPad, la
+BOOSTXL-EDUMKII, la STM32F3DISCOVERY y las DevKit de los ESP32.
+
 **Alimentación, masa, reset y arranque también pasan.** Un pin se puede
 soldar a `VDD`, `VSS` (la masa del chip), `NRST`, `BOOT0` o cualquiera de los
 diez pads de alimentación y arranque, y llevarlos así a otra placa o unirlos
@@ -1344,7 +1368,7 @@ simulación en marcha.
 | Parámetro | Omisión | Efecto |
 | :--- | :--- | :--- |
 | `puente` | *(obligatorio)* | **Los dos pines que une**, por nombre o por número: `"5V VCC"`. Tienen que ser vecinos —uno al lado del otro en la misma fila o columna—. Un bloque que lleva **varios puentes** los dice separados por comas, sin que un pin esté en dos: `"1 2, 3 4"`. `"no"`: sin puente |
-| `columnas`, `filas`, `numeracion`, `nombres`, `acodado` | como en `Conector` | La forma de la tira, los nombres de sus pines y hacia dónde salen |
+| `columnas`, `filas`, `numeracion`, `nombres`, `acodado`, `perfil` | como en `Conector` | La forma de la tira, los nombres de sus pines, hacia dónde salen y su perfil |
 
 ```xml
 <!-- El jumper de un adaptador FT232RL: 5V arriba, VCC en medio, 3.3V abajo -->

@@ -3,7 +3,8 @@
 # genera_conectores.py — Los conectores con nombre: perfiles, conjuntos y su
 # cableado en cada placa (fase B6 de doc/analisis_build.md)
 #
-#   python3 genera_conectores.py [SALIDA]   (por omisión, biblioteca/conectores)
+#   python3 genera_conectores.py [SALIDA [CABECERA]]
+#        (por omisión, biblioteca/conectores y parts/perfiles_conector.h)
 #
 # Escribe:
 #   PERFIL.conector.xml   una tira con nombre (arduino_uno_r3.digital_alto,
@@ -13,7 +14,9 @@
 #   CONJUNTO.svg          de una Nucleo-64) y un <cableado> por cada placa del
 #                         repositorio que los lleva: qué nodo va a cada pin;
 #   CONJUNTO.PLACA.svg    el conjunto con el uso Y el nodo de cada pin en esa
-#                         placa.
+#                         placa;
+#   parts/perfiles_conector.h  los perfiles, para que mcu-sim los conozca
+#                         (B14): perfil= en un Conector o un Jumper.
 #
 # DE DÓNDE SALE CADA COSA:
 #   * los usos, de la norma: Arduino UNO R3 y ST morpho de UM1724 Rev 17
@@ -27,8 +30,8 @@
 #     verdad del simulador.
 #
 # Y SE CONTRASTA (si algo no cuadra, no se escribe nada y acaba mal):
-#   * cada tira de una placa tiene la forma de su perfil (filas, columnas) y
-#     pines dentro de rango;
+#   * cada tira de una placa lo dice con perfil= (B14), tiene la forma de su
+#     perfil (filas, columnas) y pines dentro de rango;
 #   * un pin de masa del perfil va a una masa en la placa, uno de
 #     alimentación a una alimentación, uno de reset a un reset, y uno «NC»
 #     no se usa; una E/S de una placa con MCU va a un pad de ese MCU (de
@@ -187,7 +190,7 @@ class Placa:
             self.tiras[c.getAttribute("id")] = dict(
                 filas=int(c.getAttribute("filas") or 1), columnas=int(c.getAttribute("columnas") or 1),
                 numeracion=c.getAttribute("numeracion") or "zigzag", nombres=c.getAttribute("nombres"),
-                pines=pines)
+                perfil=c.getAttribute("perfil"), pines=pines)
 
     def pads(self):
         out = set()
@@ -258,6 +261,10 @@ def contrasta(conjunto, perfiles, miembros, placa, mapa):
             errores.append("%s: no tiene la tira %s" % (placa.nombre, tira))
             continue
         t = placa.tiras[tira]
+        # B14: la tira lo dice con perfil=, y mcu-sim lo comprueba al acoplar
+        if t["perfil"] != miembros[miembro]:
+            errores.append('%s.%s: lleva perfil="%s" y es %s' % (
+                placa.nombre, tira, t["perfil"], miembros[miembro]))
         titulo, filas, columnas, _, pines = perfiles[miembros[miembro]]
         if (t["filas"], t["columnas"]) != (filas, columnas):
             errores.append("%s.%s: es de %dx%d y su perfil %s de %dx%d" % (
@@ -420,7 +427,66 @@ def conjunto_xml(nombre, titulo, miembros, geo, cableados, fuente_geo):
     return "\n".join(s) + "\n"
 
 
-def genera(salida):
+def cadena_c(t):
+    return '"' + t.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def cabecera_cpp(perfiles):
+    """parts/perfiles_conector.h: los perfiles, para que mcu-sim los conozca (B14)."""
+    s = ["// =============================================================================",
+         "// perfiles_conector.h — Los perfiles de conector con nombre, para mcu-sim",
+         "// (fase B14 de doc/analisis_build.md)",
+         "//",
+         "// LO GENERA biblioteca/herramientas/genera_conectores.py, de las mismas tablas",
+         "// que biblioteca/conectores/*.conector.xml: no se edita a mano. `make",
+         "// biblioteca-comprueba` dice si esta al dia.",
+         "//",
+         "// Un Conector o un Jumper con perfil=\"arduino_uno_r3.digital_alto\" toma de",
+         "// aqui su forma (filas y columnas) y el USO de cada pin: `CN5.D13` es otro",
+         "// nombre de `CN5.6`, y un <acopla> entre dos conectores con perfil solo vale",
+         "// si los pines que se enchufan tienen el mismo uso.",
+         "// =============================================================================",
+         "#pragma once",
+         "",
+         "#include <string>",
+         "#include <vector>",
+         "",
+         "struct PinPerfil {",
+         "    const char* uso;      // D13, GND, +3V3...",
+         "    const char* clase;    // es, alimentacion, masa, referencia, reset, control, nc",
+         "    const char* otros;    // otros usos: SPI_SCK...",
+         "};",
+         "",
+         "struct PerfilConector {",
+         "    const char* nombre;",
+         "    const char* titulo;",
+         "    unsigned filas, columnas;",
+         "    const char* fuente;",
+         "    std::vector<PinPerfil> pines;   // del 1 al N, en zigzag",
+         "};",
+         "",
+         "inline const std::vector<PerfilConector>& perfiles_conector() {",
+         "    static const std::vector<PerfilConector> t = {"]
+    for nombre, (titulo, filas, columnas, fuente, pines) in sorted(perfiles.items()):
+        s.append("        {%s, %s, %d, %d, %s, {" % (cadena_c(nombre), cadena_c(titulo), filas, columnas,
+                                                   cadena_c(fuente)))
+        for p in pines:
+            s.append("            {%s, %s, %s}," % (cadena_c(p[0]), cadena_c(p[1]), cadena_c(p[2])))
+        s.append("        }},")
+    s += ["    };",
+          "    return t;",
+          "}",
+          "",
+          "inline const PerfilConector* perfil_conector(const std::string& nombre) {",
+          "    for (const PerfilConector& p : perfiles_conector())",
+          "        if (nombre == p.nombre) return &p;",
+          "    return nullptr;",
+          "}",
+          ""]
+    return "\n".join(s)
+
+
+def genera(salida, cabecera=None):
     errores = []
     perfiles = dict(PERFILES)
     conjuntos = {k: dict(v) for k, v in CONJUNTOS.items()}
@@ -430,6 +496,8 @@ def genera(salida):
         miembros = {}
         for tira, perfil in tiras.items():
             t = pl.tiras[tira]
+            if t["perfil"] != perfil:
+                errores.append('%s.%s: lleva perfil="%s" y es %s' % (placa, tira, t["perfil"], perfil))
             pines = []
             for k in range(1, t["filas"] * t["columnas"] + 1):
                 n = t["pines"].get(str(k))
@@ -481,6 +549,9 @@ def genera(salida):
         escritos.append((nombre + ".svg", dibujo(nombre, c["titulo"], c["miembros"], perfiles, geo)))
     if errores:
         return errores, 0
+    if cabecera:
+        with open(cabecera, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(cabecera_cpp(perfiles))
     for fn in os.listdir(salida):
         if fn.endswith((".xml", ".svg")):
             os.remove(os.path.join(salida, fn))
@@ -492,7 +563,8 @@ def genera(salida):
 
 def main():
     salida = sys.argv[1] if len(sys.argv) > 1 else SALIDA
-    errores, n = genera(salida)
+    cabecera = sys.argv[2] if len(sys.argv) > 2 else os.path.join(SRC, "parts", "perfiles_conector.h")
+    errores, n = genera(salida, cabecera)
     for e in errores:
         print("ERROR " + e)
     if errores:

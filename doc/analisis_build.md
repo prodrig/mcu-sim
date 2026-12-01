@@ -2,7 +2,7 @@
 
 > Rama `build` de `mcu-sim` y de `mcu-sim-gui`. Este documento es el mismo en
 > las dos (`doc/analisis_build.md`). **Estado (01-12-2026): hecho**, de B1 a
-> B7 y de G8 a G13 (§9); queda B14, después. D1 a D4 (§6) las eligió el autor:
+> B7, de G8 a G13 y B14 (§9). D1 a D4 (§6) las eligió el autor:
 > **D1-A**, **D2-B**, **D3-C** y **D4-A**. El análisis de partida se conserva
 > tal cual, y lo que cambió al hacerlo va dicho en cada sitio («Como quedó
 > en...», «Lo que dio...»). Cómo se usa `mcu-sim-build`: §8 de la guía de
@@ -585,6 +585,29 @@ Lo que cambió respecto a lo previsto:
 `Conector` gana `perfil=`. `mcu-sim` comprobaría entonces que un `<acopla>`
 une dos perfiles compatibles, y `CN5.D13` sería un alias válido de `CN5.6`.
 
+**Como quedó en B14** (D4-B, después de D4-A). `perfil=` en un `Conector` o
+un `Jumper`:
+* la forma sale del perfil: `filas` y `columnas` sobran, y si se dicen
+  tienen que coincidir;
+* el uso de cada pin es otro nombre suyo (`CN5.D13` es `CN5.6`), **solo si
+  alguien lo cita**: así una placa que no los usa da el mismo netlist, nodo a
+  nodo. No hay alias de un uso que se repite (los dos GND) ni del que parece
+  un pad (`EXP1.PA5`);
+* un `<acopla>` entre dos conectores con perfil comprueba que cada pin cae
+  sobre uno con el **mismo uso**, también en espejo: no «el mismo perfil»,
+  sino lo que de verdad se enchufa;
+* `mcu-sim --help perfiles` y `mcu-sim --help PERFIL`.
+
+Los perfiles los lleva compilados `parts/perfiles_conector.h`, que genera
+`genera_conectores.py` con los `.conector.xml` (y que `biblioteca-comprueba`
+mira al día): el simulador no lee la biblioteca al arrancar. **Las placas
+existentes sí llevan `perfil=`** -las 18 con conectores de norma o con las
+tiras propias de su conjunto-, y `genera_conectores.py` exige que cada tira
+de un conjunto lo diga y sea el suyo. Sus 91 netlists (`--netlist`) son los
+de antes, sin cambiar ni un nodo, y `mcu-sim-build` escribe `perfil=` en
+el conector que se coloca desde un perfil, y no deja acoplar dos que no
+casan.
+
 ---
 
 ## 5. Cómo es `mcu-sim-build`
@@ -783,7 +806,7 @@ ninguna de las 62 placas existentes. Las consecuencias:
   dice por qué no se puede y ofrece abrirla **como sistema de una tarjeta**.
 * A y B siguen siendo posibles más adelante sin cambiar ningún formato.
 
-### D4 — Los conectores con nombre: solo en la biblioteca, o también en el simulador · **elegida: A, con B después**
+### D4 — Los conectores con nombre: solo en la biblioteca, o también en el simulador · **elegida: A, con B después (hecha, B14)**
 
 | | Opción | A favor | En contra |
 | :--- | :--- | :--- | :--- |
@@ -961,7 +984,7 @@ orden sea claro.
 | **G11** ✔ | gui | **Reabrir placas propias** (D3-C): leer el `<build>`, regenerar conservando los comentarios (§3.5), la bandeja de los componentes añadidos a mano | `abre.cpp`: los comentarios de cabecera y de justo encima de un `<mcu>`, `<nodo>`, `<componente>` o el `<build>` viajan con su elemento (también al renombrarlo); los demás se dicen al abrir y se pregunta al exportar. Un componente sin `<instancia>` va a la bandeja, unido como dice el XML; una `<instancia>` sin componente se descarta; **las uniones las manda el XML** (lo que une y el `<build>` no, se añade; al revés, se quita). Una fuente que ya no está: la pieza de su tipo o el glifo genérico. Y en `mcu-sim`, **`--netlist`** (§2 de `parts.md`) | `prueba_reabre` (36): abrir y exportar sin cambios da los mismos bytes; editada a mano, cada caso de los de la izquierda; y reabierta otra vez, ya sin avisos. `prueba_exporta`, con `--netlist`: las 49 placas, el mismo netlist que la original |
 | **G12** ✔ | gui | **Sistemas**: nuevos y existentes, hilos, acoples, rutas, `<mcu ref>` y rutas relativas | `sistema.cpp` escribe COMO TEXTO: solo cambia lo cambiado, y comentarios, `<memoria>`, `<jumper>` y placas escritas dentro se quedan. Las tarjetas, con su dibujo y sus pines (o uno genérico con sus conectores). En el lienzo: colocar, mover, girar, hilos en curva o tramos (con su `<ruta>`), **acoplar** (dos conectores o una pila), ocultar (el `<build>` del sistema), el firmware de cada MCU. Una placa sin `<build>` se abre como sistema de una tarjeta (D3-C) o se reconstruye; una en otra unidad se copia junto al sistema | `prueba_sistema` (100): **los 25 sistemas** (no 29: los otros cuatro solo lo nombran en sus comentarios), leídos y escritos sin cambios, dan los mismos bytes, y los 478 pines de conector de sus hilos están en los dibujos; uno editado solo cambia lo editado; **`nucleo_f446re_servo` rehecho desde cero, en otra carpeta, da el mismo netlist** (`--netlist`). `prueba_build`: un sistema de principio a fin en la ventana. «Guardar en el XML» de `mcu-sim-gui` ya dejaba el `<build>` (prueba de B7) |
 | **G13** ✔ | gui | Empaquetado (Linux, Windows y macOS), CI, `doc/guia de usuario.md` y notas de versión | `mcu-sim-build` en los paquetes: en Linux, su propio AppImage junto al de la ventana; en Windows, `mcu-sim-build.exe` en la misma carpeta; en macOS, su propia `.app`. El CI clona `mcu-sim` (su biblioteca está versionada) para las pruebas de `mcu-sim-build`, y comprueba que arranca. El §8 de la guía, el README y las notas de versión de los dos repositorios. En `mcu-sim`, `make datos` (y con él cada paquete) lleva `biblioteca/`, y `mcu-sim-build` la busca junto al ejecutable | `ci/empaqueta-linux.sh` probado aquí: los dos AppImage arrancan. Windows y macOS, en el CI |
-| **B14** | mcu-sim | *(Después, D4-B)* `perfil=` en `Conector` y `Jumper`, acoples compatibles y alias por uso | — | Suite de `mcu-sim` |
+| **B14** ✔ | mcu-sim | *(D4-B)* `perfil=` en `Conector` y `Jumper`, acoples compatibles y alias por uso | `parts/perfiles_conector.h` (generado); `perfil=` en las 18 placas que lo tienen; `--help perfiles`; en `mcu-sim-build`, `perfil=` al colocar un perfil y ningún acople entre perfiles que no casan (§4.4) | `test407`, T-netlist: doce más (2184 → 2196, el tiempo simulado igual): la forma del perfil, el alias por uso citado y el que no, un perfil que no existe, uno con otra forma, y los acoples -el mismo perfil, uno sin perfil, dos que no casan y dos `boosterpack.j1` en espejo-. Los 91 `--netlist` de `placas/`, idénticos antes y después. Las demás suites y los `gui-*`, en verde |
 
 **Lo que encontró la ida y vuelta de G10.** (1) `cripto_f417` unía un
 `osc_out` del `Crystal`, que no tiene ese terminal: `mcu-sim` pasa por alto
@@ -1047,5 +1070,5 @@ a `C:\ti`. **No falta nada que bloquee:**
 | **D1** | Pines de los MCU | **A**: externas por guion y contrastadas con el modelo |
 | **D2** | Dónde va lo de `mcu-sim-build` | **B**: un `<build>` dentro del XML, que `mcu-sim` comprueba y no manda (fase B7) |
 | **D3** | Placas existentes | **C**: en esta versión no se editan; sirven como tarjetas en sistemas |
-| **D4** | Conectores con nombre | **A** ahora, **B** después (B14) |
+| **D4** | Conectores con nombre | **A**, y luego **B** (B14, hecha) |
 | D5–D9 | Generadores en C++, biblioteca persistente, biblioteca `trazado`, giros de 90°, mismo repositorio | Las propuestas, mientras no se diga otra cosa |

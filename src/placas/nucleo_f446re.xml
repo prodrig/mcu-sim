@@ -114,7 +114,7 @@
        modelo no tiene esos rieles; D0 y D1, porque son del VCP (CN9, abajo).
        =================================================================== -->
   <!-- CN5: D8..D15. El 7 es GND y el 8 AREF -->
-  <componente tipo="Conector" id="CN5" filas="1" columnas="10">
+  <componente tipo="Conector" id="CN5" perfil="arduino_uno_r3.digital_alto" filas="1" columnas="10">
     <pin nombre="1" nodo="PA9"/>    <!-- D8 -->
     <pin nombre="2" nodo="PC7"/>    <!-- D9 -->
     <pin nombre="3" nodo="PB6"/>    <!-- D10 -->
@@ -127,7 +127,7 @@
   </componente>
   <!-- CN6: alimentacion. 1 NC, 2 IOREF, 3 RESET, 4 +3V3, 5 +5V, 6 y 7 GND,
        8 VIN -->
-  <componente tipo="Conector" id="CN6" filas="1" columnas="8">
+  <componente tipo="Conector" id="CN6" perfil="arduino_uno_r3.alimentacion" filas="1" columnas="8">
     <pin nombre="2" nodo="VDD"/>    <!-- IOREF -->
     <pin nombre="3" nodo="NRST"/>   <!-- RESET -->
     <pin nombre="4" nodo="VDD"/>    <!-- +3V3 -->
@@ -136,7 +136,7 @@
     <pin nombre="7" nodo="VSS"/>    <!-- GND -->
   </componente>
   <!-- CN8: A0..A5 -->
-  <componente tipo="Conector" id="CN8" filas="1" columnas="6">
+  <componente tipo="Conector" id="CN8" perfil="arduino_uno_r3.analogico" filas="1" columnas="6">
     <pin nombre="1" nodo="PA0"/>    <!-- A0 -->
     <pin nombre="2" nodo="PA1"/>    <!-- A1 -->
     <pin nombre="3" nodo="PA4"/>    <!-- A2 -->
@@ -148,7 +148,7 @@
        ST-LINK, y con los puentes de fabrica (SB62 y SB63 abiertos) no llegan
        al Arduino [UM1724, "USART communication"]. Por el morpho, CN10.37 y
        CN10.35, si: es el mismo hilo que el VCP. -->
-  <componente tipo="Conector" id="CN9" filas="1" columnas="8">
+  <componente tipo="Conector" id="CN9" perfil="arduino_uno_r3.digital_bajo" filas="1" columnas="8">
     <pin nombre="3" nodo="PA10"/>   <!-- D2 -->
     <pin nombre="4" nodo="PB3"/>    <!-- D3 -->
     <pin nombre="5" nodo="PB5"/>    <!-- D4 -->
@@ -178,7 +178,7 @@
        (SB56 y SB51 cerrados), los mismos que A4 y A5.
        =================================================================== -->
   <!-- CN7: el morpho de la IZQUIERDA -->
-  <componente tipo="Conector" id="CN7" filas="2" columnas="19">
+  <componente tipo="Conector" id="CN7" perfil="st_morpho.cn7" filas="2" columnas="19">
     <pin nombre="1" nodo="PC10"/>
     <pin nombre="2" nodo="PC11"/>
     <pin nombre="3" nodo="PC12"/>
@@ -213,7 +213,7 @@
     <pin nombre="38" nodo="PC0"/>
   </componente>
   <!-- CN10: el morpho de la DERECHA -->
-  <componente tipo="Conector" id="CN10" filas="2" columnas="19">
+  <componente tipo="Conector" id="CN10" perfil="st_morpho.cn10" filas="2" columnas="19">
     <pin nombre="1" nodo="PC9"/>
     <pin nombre="2" nodo="PC8"/>
     <pin nombre="3" nodo="PB8"/>

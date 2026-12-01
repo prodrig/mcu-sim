@@ -45,7 +45,7 @@
      ========================================================================= -->
 <placa nombre="x-nucleo-ihm07m1">
   <!-- Los morpho: los de la Nucleo, los mismos pines -->
-  <componente tipo="Conector" id="CN7" filas="2" columnas="19">
+  <componente tipo="Conector" id="CN7" perfil="st_morpho.cn7" filas="2" columnas="19">
     <pin nombre="1" nodo="EN1"/>      <!-- PC10 -->
     <pin nombre="2" nodo="EN2"/>      <!-- PC11 -->
     <pin nombre="3" nodo="EN3"/>      <!-- PC12 -->
@@ -59,7 +59,7 @@
     <pin nombre="36" nodo="CUR_B"/>   <!-- PC1, ADC123_IN11 -->
     <pin nombre="38" nodo="CUR_C"/>   <!-- PC0, ADC123_IN10 -->
   </componente>
-  <componente tipo="Conector" id="CN10" filas="2" columnas="19">
+  <componente tipo="Conector" id="CN10" perfil="st_morpho.cn10" filas="2" columnas="19">
     <pin nombre="9" nodo="GND"/>
     <pin nombre="13" nodo="DIAG"/>    <!-- PA6, TIM1_BKIN -->
     <pin nombre="20" nodo="GND"/>

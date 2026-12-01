@@ -64,7 +64,7 @@
   <!-- E13: las dos tiras de 15, J1 y J3, en el orden de la guia de usuario. El
        dibujo, esp32c3_devkitm1.svg (placas/dibuja_esp.py) -->
   <!-- J1, a la izquierda con el USB abajo -->
-  <componente tipo="Conector" id="J1" filas="1" columnas="15">
+  <componente tipo="Conector" id="J1" perfil="esp32c3_devkitm1.j1" filas="1" columnas="15">
     <pin nombre="1" nodo="GND"/>
     <pin nombre="2" nodo="VDD3P3"/>   <!-- 3V3 -->
     <pin nombre="3" nodo="VDD3P3"/>   <!-- 3V3 -->
@@ -82,7 +82,7 @@
     <pin nombre="15" nodo="GND"/>
   </componente>
   <!-- J3, a la derecha -->
-  <componente tipo="Conector" id="J3" filas="1" columnas="15">
+  <componente tipo="Conector" id="J3" perfil="esp32c3_devkitm1.j3" filas="1" columnas="15">
     <pin nombre="1" nodo="GND"/>
     <pin nombre="2" nodo="GPIO21"/>   <!-- TX, U0TXD -->
     <pin nombre="3" nodo="GPIO20"/>   <!-- RX, U0RXD -->

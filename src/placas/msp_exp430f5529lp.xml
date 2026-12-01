@@ -79,25 +79,25 @@
 
   <!-- Los conectores BoosterPack: J1 (1-10) y J3 (21-30) a la izquierda,
        J4 (40-31) y J2 (20-11) a la derecha -->
-  <componente tipo="Conector" id="J1" filas="1" columnas="10">
+  <componente tipo="Conector" id="J1" perfil="boosterpack.j1" filas="1" columnas="10">
     <pin nombre="1" nodo="DVCC"/>  <pin nombre="2" nodo="P6.5"/>  <pin nombre="3" nodo="P3.4"/>
     <pin nombre="4" nodo="P3.3"/>  <pin nombre="5" nodo="P1.6"/>  <pin nombre="6" nodo="P6.6"/>
     <pin nombre="7" nodo="P3.2"/>  <pin nombre="8" nodo="P2.7"/>  <pin nombre="9" nodo="P4.2"/>
     <pin nombre="10" nodo="P4.1"/>
   </componente>
-  <componente tipo="Conector" id="J3" filas="1" columnas="10">
+  <componente tipo="Conector" id="J3" perfil="boosterpack.j3" filas="1" columnas="10">
     <pin nombre="1" nodo="5V"/>    <pin nombre="2" nodo="DVSS"/>  <pin nombre="3" nodo="P6.0"/>
     <pin nombre="4" nodo="P6.1"/>  <pin nombre="5" nodo="P6.2"/>  <pin nombre="6" nodo="P6.3"/>
     <pin nombre="7" nodo="P6.4"/>  <pin nombre="8" nodo="P7.0"/>  <pin nombre="9" nodo="P3.6"/>
     <pin nombre="10" nodo="P3.5"/>
   </componente>
-  <componente tipo="Conector" id="J4" filas="1" columnas="10">
+  <componente tipo="Conector" id="J4" perfil="boosterpack.j4" filas="1" columnas="10">
     <pin nombre="1" nodo="P8.2"/>  <pin nombre="2" nodo="P3.7"/>  <pin nombre="3" nodo="P4.0"/>
     <pin nombre="4" nodo="P4.3"/>  <pin nombre="5" nodo="P1.2"/>  <pin nombre="6" nodo="P1.3"/>
     <pin nombre="7" nodo="P1.4"/>  <pin nombre="8" nodo="P1.5"/>  <pin nombre="9" nodo="P2.4"/>
     <pin nombre="10" nodo="P2.5"/>
   </componente>
-  <componente tipo="Conector" id="J2" filas="1" columnas="10">
+  <componente tipo="Conector" id="J2" perfil="boosterpack.j2" filas="1" columnas="10">
     <pin nombre="1" nodo="P8.1"/>  <pin nombre="2" nodo="P2.3"/>  <pin nombre="3" nodo="P2.6"/>
     <pin nombre="4" nodo="P3.1"/>  <pin nombre="5" nodo="P3.0"/>  <pin nombre="6" nodo="RST"/>
     <pin nombre="7" nodo="P7.4"/>  <pin nombre="8" nodo="P2.2"/>  <pin nombre="9" nodo="P2.0"/>

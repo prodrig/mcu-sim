@@ -89,7 +89,10 @@ imágenes.
 ## `conectores/`
 
 **No se edita a mano.** `herramientas/genera_conectores.py`
-(`make biblioteca-conectores`) escribe tres clases de ficheros:
+(`make biblioteca-conectores`) escribe tres clases de ficheros, y además
+`src/parts/perfiles_conector.h`, los mismos perfiles para el simulador
+(B14: `perfil=` en un `Conector` o un `Jumper`; tras regenerarlo, se
+recompila `mcu-sim`):
 
 * `PERFIL.conector.xml` y `PERFIL.svg`: una tira con nombre y el **uso** de
   cada pin. Las de norma salen de UM1724 (Arduino UNO R3 y ST morpho de las
@@ -106,8 +109,8 @@ imágenes.
 * `CONJUNTO.svg` y `CONJUNTO.PLACA.svg`: el conjunto despiezado, con el uso
   de cada pin (y su nodo en esa placa) al lado.
 
-Antes de escribir nada, **contrasta**. Cada tira de cada placa tiene la
-forma de su perfil. Un pin de masa del perfil va a una masa, uno de
+Antes de escribir nada, **contrasta**. Cada tira de cada placa lo dice con
+`perfil=` y tiene la forma de su perfil. Un pin de masa del perfil va a una masa, uno de
 alimentación a una alimentación y uno de reset a un reset. Uno NC no se
 usa. Y una E/S de una placa con MCU va a un pad de ese MCU (de `mcus/`). La
 geometría reconstruida cae en cada pin del SVG de referencia, a menos de
