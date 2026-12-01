@@ -37,6 +37,7 @@
 #define STM32_PARTS_NETLIST_H
 
 #include <cstdio>
+#include <algorithm>
 #include <cstdlib>
 #include <functional>
 #include <list>
@@ -1275,6 +1276,54 @@ public:
     }
 
     const std::list<Instancia>& instancias() const { return inst_; }
+
+    // --netlist: cada nodo ELÉCTRICO, con lo que toca, ya montada la placa
+    // (después de construye()). Una línea por nodo con dos miembros o más, por
+    // orden; cada línea, sus miembros por orden y separados por un espacio:
+    //   - el terminal de cada pieza que va a él: `LD2.anodo`, `S/SERVO.pwm`;
+    //   - el pin de cada conector que es él: `CN9.6`, `N/CN5.SCK` -por su
+    //     nombre si lo tiene, como en la placa-;
+    //   - cada nombre de pad de MCU que lo es, de los que salen al
+    //     encapsulado: `PA5` (y `u0.PA5` si también se llama así).
+    // Los nombres de los nodos externos (`n_x`) no salen: son de quien
+    // escribe la placa, y dos placas con el mismo circuito pueden llamarlos
+    // distinto. Es lo que compara mcu-sim-build en su prueba de ida y vuelta
+    // (doc/analisis_build.md, G10 y G12)
+    std::vector<std::string> volcado(const NodeMap& nodos) const {
+        std::map<const analog_net_if*, std::set<std::string>> redes;
+        std::set<const analog_net_if*> tocadas;
+        for (const Instancia& i : inst_) {
+            if (es_conector(i.tipo)) {
+                GeomConector g;
+                if (!geometria(i, g).empty()) continue;
+                for (unsigned k = 1; k <= g.n(); ++k) {
+                    const std::string n = g.nodo(i.id, k);
+                    if (const Nodo* nd = nodos.busca(canonico(n))) {
+                        redes[nd->net].insert(n);
+                        tocadas.insert(nd->net);
+                    }
+                }
+                continue;
+            }
+            for (const Conexion& c : i.pines)
+                if (const Nodo* nd = nodos.busca(c.nodo)) {
+                    redes[nd->net].insert(i.id + "." + c.pin);
+                    tocadas.insert(nd->net);
+                }
+        }
+        nodos.recorre([&](const Nodo& n) {
+            if (n.es_pin && n.bonded && tocadas.count(n.net)) redes[n.net].insert(n.nombre);
+        });
+        std::vector<std::string> out;
+        for (const auto& kv : redes) {
+            if (kv.second.size() < 2) continue;
+            std::string l;
+            for (const std::string& m : kv.second) l += (l.empty() ? "" : " ") + m;
+            out.push_back(l);
+        }
+        std::sort(out.begin(), out.end());
+        return out;
+    }
     Instancia* busca(const std::string& id) {
         for (Instancia& i : inst_) if (i.id == id) return &i;
         return nullptr;

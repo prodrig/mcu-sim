@@ -149,6 +149,17 @@ es lo que usa el diálogo de lanzamiento de `mcu-sim-gui` para poner una fila de
 firmware por chip, con su casilla «sin firmware» (su plan §42). Lo mismo
 hace `mcu-sim placa.xml --memorias` con las memorias no volátiles (§2.7).
 
+**El netlist, ya montado: `--netlist`.** Es `--valida`, y además escribe cada
+nodo eléctrico con dos miembros o más, uno por línea y por orden, después del
+resumen: `  [red] CN5.6 LD2.anodo PA5 T/P1.SCK`. Los miembros son los
+terminales de las piezas (`LD2.anodo`), los pines de los conectores, por su
+nombre si lo tienen (`P1.PWM`), y los nombres de los pads de MCU que salen
+al encapsulado (`PA5`, y `u0.PA5` si también se llama así). Los nombres de los
+nodos externos (`n_x`) no salen: dos placas con el mismo circuito pueden
+llamarlos distinto. Con él, `mcu-sim-build` comprueba que una placa o un
+sistema que ha rehecho son el mismo circuito que el original
+(`doc/analisis_build.md`, G10 y G12).
+
 **La ROM y el TLV de un MSP432P4** (T4 del MSP432). Su `<mcu>` admite
 `rom="..."` y `tlv="..."`, y la línea de órdenes `--rom [ID=]VALOR` y `--tlv
 [ID=]FICHERO`, que mandan sobre el XML. La ROM de DriverLib es `r1` por

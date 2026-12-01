@@ -192,6 +192,7 @@ static double      g_ms      = 100.0;
 static bool        g_ms_dado = false;
 static bool        g_sin_fin = false;
 static bool        g_solo_valida = false;
+static bool        g_netlist = false;      // --netlist: --valida, y el volcado
 // `--espera-terminal` (P-14, fase D7): no arrancar el MCU hasta que haya un
 // terminal en cada puente serie por red. Sin esto, lo primero que imprime un
 // firmware -el saludo- sale cuando todavia no hay nadie y se descarta (D-6).
@@ -696,6 +697,11 @@ SC_MODULE(Sim) {
             std::printf("%s: %u MCU(s), %u componentes, %u nodos, %u avisos\n",
                         cab.c_str(), unsigned(mcus.size()),
                         unsigned(placa.instancias().size()), nodos.n_nodos(), n_avisos);
+        if (g_netlist) {
+            const std::vector<std::string> v = placa.volcado(nodos);
+            std::printf("netlist: %u nodos con dos o mas miembros\n", unsigned(v.size()));
+            for (const std::string& l : v) std::printf("  [red] %s\n", l.c_str());
+        }
         // La revision de la PCB de las placas que la dicen: decide que
         // componentes se han montado (los sensores de la STM32F3DISCOVERY)
         for (const auto& r : placa.revisiones())
@@ -2369,6 +2375,9 @@ static const OpcionCli OPCIONES[] = {
     {"--mcu", "valor", "eleccion", "", "", "", false, true, "STM32F407VG",
      "el MCU de la placa: si el XML no declara ninguno, lo pone; si declara uno, "
      "manda sobre su tipo. Sin <mcu> ni --mcu, la placa va sin MCU"},
+    {"--netlist", "bandera", "", "", "", "", false, true, "",
+     "como --valida, y escribe cada nodo electrico con lo que toca: los terminales "
+     "de las piezas, los pines de los conectores y los pads del MCU"},
     {"--valida", "bandera", "", "", "", "", false, true, "",
      "solo comprueba la placa, sin simular"},
     {"--ondas", "bandera", "", "", "", "", false, true, "",
@@ -2632,6 +2641,7 @@ int sc_main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "--valida") g_solo_valida = true;
+        else if (a == "--netlist") g_solo_valida = g_netlist = true;
         else if (a == "--espera-terminal") g_espera_terminal = true;
         else if (a == "--ondas") g_ondas = true;
         else if (a == "--traza-gdb") g_traza_gdb = true;
