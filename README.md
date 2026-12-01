@@ -121,7 +121,7 @@ plataformas. Cada uno da sus comprobaciones y el tiempo simulado que tarda,
 que es su **invariante** (en `resto`, sin lo que hablan con un GDB de verdad):
 
 ```
-make test407     # 2179 comprobaciones    2281249034555 ps (resto)   STM32F407
+make test407     # 2184 comprobaciones    2281249034555 ps (resto)   STM32F407
 make test446     #  204                   1033367277932 ps           STM32F446
 make test417     #  165                       718988288 ps           STM32F417
 make testf3      #  428                 116875480154660 ps (resto)   STM32F303
@@ -255,6 +255,7 @@ con su plan en `doc/`:
 | El núcleo MSP430 y diez MSP430 con sus LaunchPad | `doc/analisis_msp430.md` | M0 a M12 hechas: los diez chips, sus BSL, la eZ-FET emulada con el firmware de TI y sus placas en la ventana |
 | Los puentes Wi-Fi y Bluetooth: módulos AT, procesadores de red, HCI y la radio del chip | `doc/analisis_wifi_bl.md` | Analizados; nada hecho |
 | El `contenido` de las memorias no volátiles: bytes de opción, OTP, TLV, BSL y registros del E4 | `doc/analisis_contenido.md` | Analizado, y hecho en cinco parches |
+| `mcu-sim-build`: placas y sistemas dibujados en vez de escritos | `doc/analisis_build.md` | Hecho: la biblioteca (`src/biblioteca`: las fichas de las piezas, el patillaje de los 65 MCU contrastado con sus datasheets, los conectores con nombre), el `<build>` en el XML, `--netlist`, y el programa en `mcu-sim-gui` (G8 a G13). Queda B14: los perfiles de conector en el simulador |
 
 **Verificado en las cuatro plataformas** —Linux (Ubuntu 22.04, 24.04 y 26.04),
 Windows, macOS Apple Silicon y macOS Intel— por la integración continua, que
@@ -268,7 +269,11 @@ noviembre de 2026 hubo que pasar a enteros los cálculos de tiempo que daban
 otra cifra con la 3.0.2 (I-55 e I-56 de `doc/todo.md`).
 
 La contraparte gráfica vive en un repositorio aparte, **`mcu-sim-gui`** (Qt 6),
-y se comunica con éste por un socket. `mcu-sim` tiene que seguir compilándose
+y se comunica con éste por un socket. Con ella va **`mcu-sim-build`**, que
+dibuja placas y sistemas con las piezas de `src/biblioteca` y los valida con
+`mcu-sim --valida`; `mcu-sim placa.xml --netlist` escribe además cada nodo
+eléctrico con lo que toca, que es como `mcu-sim-build` comprueba que lo que
+ha rehecho es el mismo circuito (`doc/parts.md` §2). `mcu-sim` tiene que seguir compilándose
 **sin Qt** en cualquier máquina, que es lo que hace que sus pruebas valgan en
 todas partes.
 

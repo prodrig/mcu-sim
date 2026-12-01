@@ -2926,6 +2926,8 @@ int sc_main(int argc, char** argv) {
             std::printf(
                 "uso: sim placa.xml [firmware.bin] [ms]\n"
                 "     sim placa.xml --valida     solo comprueba la placa\n"
+                "     sim placa.xml --netlist    lo mismo, y cada nodo electrico\n"
+                "                                con lo que toca\n"
                 "     sim placa.xml --ondas      con la onda cuadrada de los relojes\n"
                 "     sim placa.xml --gdb        stub de GDB por los pines SWD\n"
                 "     sim placa.xml --gdb-dap    stub de GDB contra el DAP\n"
