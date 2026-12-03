@@ -41,7 +41,7 @@
 
   Los nombres son los de la hoja de TI, salvo los que no valen como nombre
   de patilla o como id del dibujo: los de solo cifras (las salidas 0-9 del
-  42), los que llevan signos (A<B del 85, Sigma del 280 y del 283) o una
+  42), los que llevan signos (A<B del 85, Sigma del 280) o una
   barra (A/B del 157). Cada funcion dice cuales y por que.
 -->
 <funciones>
@@ -340,24 +340,24 @@
     <salida nombre="ODD" patilla="6" valor="P"/>
   </funcion>
   <funcion ref="283" titulo="Sumador binario de 4 bits con acarreo rapido" patillas="16" vcc="16" gnd="8" hoja="CD74HC283" nivel="B">
-    <!-- Las sumas, Sigma1-Sigma4 en la hoja: aqui S1-S4. PATILLAJE DEL 74LS283 SIN CONTRASTAR con un PDF: pendiente -->
-    <entrada nombre="A1" patilla="5"/>
-    <entrada nombre="B1" patilla="6"/>
-    <entrada nombre="A2" patilla="3"/>
-    <entrada nombre="B2" patilla="2"/>
-    <entrada nombre="A3" patilla="14"/>
-    <entrada nombre="B3" patilla="15"/>
-    <entrada nombre="A4" patilla="12"/>
-    <entrada nombre="B4" patilla="11"/>
-    <entrada nombre="C0" patilla="7"/>
-    <interna nombre="C1" valor="A1 * B1 + C0 * (A1 ^ B1)"/>
-    <interna nombre="C2" valor="A2 * B2 + C1 * (A2 ^ B2)"/>
-    <interna nombre="C3" valor="A3 * B3 + C2 * (A3 ^ B3)"/>
-    <salida nombre="S1" patilla="4" valor="A1 ^ B1 ^ C0"/>
-    <salida nombre="S2" patilla="1" valor="A2 ^ B2 ^ C1"/>
-    <salida nombre="S3" patilla="13" valor="A3 ^ B3 ^ C2"/>
-    <salida nombre="S4" patilla="10" valor="A4 ^ B4 ^ C3"/>
-    <salida nombre="C4" patilla="9" valor="A4 * B4 + C3 * (A4 ^ B4)"/>
+    <!-- Los nombres, los de la hoja (SCHS176E, figura de la seccion 4), contrastada el 03-12-2026: los bits de 0 a 3 (el SN74LS283 los numera de 1 a 4, con las sumas Sigma), y CIN y COUT -->
+    <entrada nombre="A0" patilla="5"/>
+    <entrada nombre="B0" patilla="6"/>
+    <entrada nombre="A1" patilla="3"/>
+    <entrada nombre="B1" patilla="2"/>
+    <entrada nombre="A2" patilla="14"/>
+    <entrada nombre="B2" patilla="15"/>
+    <entrada nombre="A3" patilla="12"/>
+    <entrada nombre="B3" patilla="11"/>
+    <entrada nombre="CIN" patilla="7"/>
+    <interna nombre="C1" valor="A0 * B0 + CIN * (A0 ^ B0)"/>
+    <interna nombre="C2" valor="A1 * B1 + C1 * (A1 ^ B1)"/>
+    <interna nombre="C3" valor="A2 * B2 + C2 * (A2 ^ B2)"/>
+    <salida nombre="S0" patilla="4" valor="A0 ^ B0 ^ CIN"/>
+    <salida nombre="S1" patilla="1" valor="A1 ^ B1 ^ C1"/>
+    <salida nombre="S2" patilla="13" valor="A2 ^ B2 ^ C2"/>
+    <salida nombre="S3" patilla="10" valor="A3 ^ B3 ^ C3"/>
+    <salida nombre="COUT" patilla="9" valor="A3 * B3 + C3 * (A3 ^ B3)"/>
   </funcion>
   <funcion ref="541" titulo="8 buffers de tres estados, dos OE activos a nivel bajo" patillas="20" vcc="20" gnd="10" hoja="SN74HC541" nivel="B">
     <entrada nombre="OE1" patilla="1" activa="baja"/>

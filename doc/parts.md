@@ -3702,8 +3702,9 @@ al aire, y una NC (la 3 y la 11 del 7420) no se puede conectar. Unos pocos
 nombres de la hoja no valen como nombre de patilla o como id del dibujo, y
 se cambian: las salidas 0-9 del 42 son `Y0`-`Y9`; las de cascada del 85
 (`A<B`...), `IAltB`, `IAeqB`, `IAgtB`, `QAgtB`, `QAeqB` y `QAltB`; la
-selección `A/B` del 157 y el 158, `S`; las Σ del 280 y el 283, `EVEN`,
-`ODD` y `S1`-`S4`.
+selección `A/B` del 157 y el 158, `S`; las Σ del 280, `EVEN` y `ODD`. El
+283 lleva los de su hoja, la del CD74HC283: `A0`-`A3`, `B0`-`B3`,
+`S0`-`S3`, `CIN` y `COUT`.
 
 **El nivel B se evalúa en tres valores**: 0, 1 y X. Una X en una entrada solo
 llega a una salida si importa: en un 138 con G1 indeterminado y C B A = 000,

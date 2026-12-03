@@ -314,7 +314,7 @@ su función (las entradas de datos I0-I7 de Nexperia son D0-D7 de TI, etc.).
 | 244 | SN74HC244, SCLS130I (2026) | la misma; Nexperia numera 0-3 | |
 | 245 | SN74HC245, SCLS131F (2022) | la misma, y Nexperia | |
 | 280 | CD74HC280, SCHS175D (2003) | Nexperia 74HC/HCT280 | Entradas A-I (las del SN74LS280), salidas EVEN y ODD (Σ) |
-| 283 | CD74HC283, SCHS176E (2022) | **sin contrastar** | Ni la de TI ni la de Nexperia se pudieron leer: el del 74LS283 de siempre (Σ2 en la 1, C0 en la 7, C4 en la 9). Pendiente con el PDF |
+| 283 | CD74HC283, SCHS176E (2022) | la misma, **contrastada con el PDF** (`doc/refs/logica/cd74hc283.pdf`, figura de la sección 4) el 03-12-2026 | Ni la lectura de la de TI ni la de Nexperia lo dieron, y se puso el del 74LS283; el PDF lo confirma patilla a patilla. Los nombres pasan a los de la hoja: los bits de 0 a 3 (`S0` en la 4, `S1` en la 1), `CIN` en la 7 y `COUT` en la 9; el LS283 los numera de 1 a 4, con Σ |
 | 541 | SN74HC541, SCLS305E (2022) | la misma, y Nexperia | |
 
 Las tablas de función de Nexperia (85, 151, 158, 245, 280, 541) son las que

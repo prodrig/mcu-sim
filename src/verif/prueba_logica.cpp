@@ -471,11 +471,11 @@ SC_MODULE(Estimulo) {
             y["EVEN"] = unos % 2 == 0;
             y["ODD"] = unos % 2;
         } else if (ref == "283") {
-            const int a = bit("A4") * 8 + bit("A3") * 4 + bit("A2") * 2 + bit("A1");
-            const int c = bit("B4") * 8 + bit("B3") * 4 + bit("B2") * 2 + bit("B1");
-            const int s = a + c + bit("C0");
-            for (int k = 0; k < 4; ++k) y["S" + std::to_string(k + 1)] = (s >> k) & 1;
-            y["C4"] = s >> 4;
+            const int a = bit("A3") * 8 + bit("A2") * 4 + bit("A1") * 2 + bit("A0");
+            const int c = bit("B3") * 8 + bit("B2") * 4 + bit("B1") * 2 + bit("B0");
+            const int s = a + c + bit("CIN");
+            for (int k = 0; k < 4; ++k) y["S" + std::to_string(k)] = (s >> k) & 1;
+            y["COUT"] = s >> 4;
         } else if (ref == "541") {
             for (int k = 1; k <= 8; ++k)
                 y["Y" + std::to_string(k)] = bit("OE1") || bit("OE2") ? 3 : bit("A" + std::to_string(k));
@@ -887,8 +887,8 @@ static void xml() {
         const FuncionLogica* f283 = busca_funcion_logica("283");
         comprueba(r.find("1OE no gobierna 2Y1") != std::string::npos && f283 &&
                       gobierna_logica(*f283, 5, 9) && !gobierna_logica(*f283, 12, 4),
-                  "<retardo> en el nivel B: 1OE de un 244 no gobierna 2Y1; A1 de un 283 si gobierna "
-                  "C4, a traves de sus acarreos, y A4 no gobierna S1");
+                  "<retardo> en el nivel B: 1OE de un 244 no gobierna 2Y1; A0 de un 283 si gobierna "
+                  "COUT, a traves de sus acarreos, y A3 no gobierna S0");
     }
     {
         XmlLector l;

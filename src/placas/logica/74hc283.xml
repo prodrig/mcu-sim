@@ -14,21 +14,21 @@
 <placa nombre="74hc283">
   <componente tipo="Conector" id="J1" filas="1" columnas="16"/>
   <componente tipo="Logica" id="U1" ref="74HC283">
-    <pin nombre="1" nodo="J1.1"/>   <!-- S2 -->
-    <pin nombre="2" nodo="J1.2"/>   <!-- B2 -->
-    <pin nombre="3" nodo="J1.3"/>   <!-- A2 -->
-    <pin nombre="4" nodo="J1.4"/>   <!-- S1 -->
-    <pin nombre="5" nodo="J1.5"/>   <!-- A1 -->
-    <pin nombre="6" nodo="J1.6"/>   <!-- B1 -->
-    <pin nombre="7" nodo="J1.7"/>   <!-- C0 -->
+    <pin nombre="1" nodo="J1.1"/>   <!-- S1 -->
+    <pin nombre="2" nodo="J1.2"/>   <!-- B1 -->
+    <pin nombre="3" nodo="J1.3"/>   <!-- A1 -->
+    <pin nombre="4" nodo="J1.4"/>   <!-- S0 -->
+    <pin nombre="5" nodo="J1.5"/>   <!-- A0 -->
+    <pin nombre="6" nodo="J1.6"/>   <!-- B0 -->
+    <pin nombre="7" nodo="J1.7"/>   <!-- CIN -->
     <pin nombre="8" nodo="J1.8"/>   <!-- GND -->
-    <pin nombre="9" nodo="J1.9"/>   <!-- C4 -->
-    <pin nombre="10" nodo="J1.10"/> <!-- S4 -->
-    <pin nombre="11" nodo="J1.11"/> <!-- B4 -->
-    <pin nombre="12" nodo="J1.12"/> <!-- A4 -->
-    <pin nombre="13" nodo="J1.13"/> <!-- S3 -->
-    <pin nombre="14" nodo="J1.14"/> <!-- A3 -->
-    <pin nombre="15" nodo="J1.15"/> <!-- B3 -->
+    <pin nombre="9" nodo="J1.9"/>   <!-- COUT -->
+    <pin nombre="10" nodo="J1.10"/> <!-- S3 -->
+    <pin nombre="11" nodo="J1.11"/> <!-- B3 -->
+    <pin nombre="12" nodo="J1.12"/> <!-- A3 -->
+    <pin nombre="13" nodo="J1.13"/> <!-- S2 -->
+    <pin nombre="14" nodo="J1.14"/> <!-- A2 -->
+    <pin nombre="15" nodo="J1.15"/> <!-- B2 -->
     <pin nombre="16" nodo="J1.16"/> <!-- VCC -->
   </componente>
 </placa>

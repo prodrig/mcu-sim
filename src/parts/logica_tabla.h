@@ -479,7 +479,7 @@ inline const EcuacionLogica kEcu280[] = {
     {6, kVal280_2, 1, nullptr, 0, false},
 };
 // 74xx283: Sumador binario de 4 bits con acarreo rapido (patillaje de la hoja CD74HC283)
-inline const char* const kNom283[] = {"", "S2", "B2", "A2", "S1", "A1", "B1", "C0", "GND", "C4", "S4", "B4", "A4", "S3", "A3", "B3", "VCC"};
+inline const char* const kNom283[] = {"", "S1", "B1", "A1", "S0", "A0", "B0", "CIN", "GND", "COUT", "S3", "B3", "A3", "S2", "A2", "B2", "VCC"};
 // internas: 17 C1, 18 C2, 19 C3
 inline const unsigned char kVal283_0[] = {5, 6, LogOpY, 7, 5, 6, LogOpXo, LogOpY, LogOpO};
 inline const unsigned char kVal283_1[] = {3, 2, LogOpY, 17, 3, 2, LogOpXo, LogOpY, LogOpO};

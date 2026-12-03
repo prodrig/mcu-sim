@@ -719,10 +719,11 @@ por salida en vez de puertas (§4.2).
   salida que no es `bidir`. `activa="baja"` y `lado` son del dibujo.
 * **El patillaje**: el de la hoja de TI de la versión HC donde su texto sale
   limpio y, si no, el de la «Pin description» de la de Nexperia, con los
-  nombres de TI (`doc/fuentes.md` §5). El del **283 está sin contrastar**:
-  ninguna de las dos se pudo leer, y es el del 74LS283 de siempre. Los
-  nombres que no valen se cambian, y lo dice cada función: `Y0`-`Y9` (42),
-  `IAltB`... (85), `S` (157, 158), `EVEN`/`ODD` (280), `S1`-`S4` (283).
+  nombres de TI (`doc/fuentes.md` §5). El del **283**, que ninguna lectura
+  dio, se puso del 74LS283 y se **contrastó** después con el PDF del
+  CD74HC283: es ese, y lleva los nombres de esa hoja (`A0`-`A3`, `S0`-`S3`,
+  `CIN`, `COUT`). Los nombres que no valen se cambian, y lo dice cada
+  función: `Y0`-`Y9` (42), `IAltB`... (85), `S` (157, 158), `EVEN`/`ODD` (280).
 * **En `logica.h`**: `evalua_ecuacion_logica` en tres valores —0, 1 y X; un
   0 en un `*` manda sobre una X, y un 1 en un `+`—; `pines_logica`,
   `deps_ecuacion_logica` (las patillas de las que depende una salida, a

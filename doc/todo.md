@@ -1294,7 +1294,6 @@ Lo que la pieza no hace todavía, del nivel A:
 
 Del nivel B (L4):
 
-* el **patillaje del 283**, sin contrastar con un PDF (`doc/fuentes.md` §5);
 * el **147** y el **148** (codificadores de prioridad: sus entradas se
   llaman con cifras) y el **181** (la ALU);
 * la **carga TTL** de una patilla de ida y vuelta (las del 245 en LS y ALS);
