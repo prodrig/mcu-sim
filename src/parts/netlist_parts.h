@@ -56,6 +56,7 @@
 #include "lcd_fh1138p.h"
 #include "fotodiodo.h"
 #include "tmp235.h"
+#include "logica.h"
 
 namespace stm32 {
 
@@ -2692,6 +2693,107 @@ REGISTRA_PARTE(Driver,
            "cualquiera con su resistencia, y hiz() para soltarlo."),
     [](const Instancia& d, NodeMap& n, Netlist&) -> ExtPartBase* {
         return new Driver(n[d.nodo_de("pin")], d.num("vdd", 3.3), d.num("r_out", 25.0));
+    });
+
+// La nota de la ficha que dice que hay: sale de la tabla, para no tener dos
+// listas que puedan discrepar
+inline const char* nota_logica() {
+    static const std::string s = "LO QUE HAY. Familias: " + familias_logica_texto() +
+        ". Funciones: " + funciones_logica_texto() + ".";
+    return s.c_str();
+}
+
+REGISTRA_PARTE(Logica,
+    Ayuda("Un chip logico de la serie 7400, TTL o CMOS: sus puertas, con la "
+          "parte electrica de su familia -los umbrales, la salida, la carga de "
+          "una entrada TTL, el retardo- (doc/analisis_logica_7400.md). Deja "
+          "ver el nivel de cada patilla: 0, 1, X, Z o conmutando.")
+      .ejemplo("<componente tipo=\"Logica\" id=\"U1\" ref=\"74HC00\">\n"
+               "  <pin nombre=\"VCC\" nodo=\"5V\"/> <pin nombre=\"GND\" nodo=\"GND\"/>\n"
+               "  <pin nombre=\"1A\" nodo=\"PA0\"/> <pin nombre=\"1B\" nodo=\"PA1\"/>\n"
+               "  <pin nombre=\"3\" nodo=\"n1\"/>   <!-- 1Y -->\n"
+               "</componente>")
+      .pin("1..N o su nombre", "VCC y GND, obligatorios",
+           "Las patillas del DIP, por su numero o por su nombre en la hoja de TI: "
+           "`1A`, `1Y`, `1OE`, `VCC`, `GND`. Una sin <pin> esta al aire: una "
+           "entrada CMOS al aire es X, y una TTL, 1.")
+      .atr("ref", "(o familia y funcion)",
+           "El chip: 74HC00, SN74LS04, 74hct125... La familia y la funcion, "
+           "juntas.")
+      .atr("familia", "(la de ref)", "La familia por separado: LS, HC, LVC...")
+      .atr("funcion", "(la de ref)", "La funcion por separado: 00, 04, 125...")
+      .atr("umbral", "garantizado",
+           "garantizado: los VIL y VIH de la hoja, y entre los dos X. tipico: "
+           "un solo punto, VCC/2 en CMOS y 1,4 V en TTL y en las familias T, "
+           "sin X: el comportamiento de un chip medio y no del peor.")
+      .atr("tpd", "(el de la familia)",
+           "El retardo de cada puerta, en ns. Es INERCIAL: un pulso mas corto "
+           "no pasa. Con 0, logica ideal; un lazo (dos NAND cruzadas) necesita "
+           "mas de 0.")
+      .nota("Deja ver un observable por patilla con senal, con el nombre de la "
+            "hoja y la unidad `nivel`: 0, 1, X = 2, Z = 3, y 4 si ha cambiado "
+            "mas de una vez en el ultimo 1/60 s simulado. Ademas `VCC`, en "
+            "voltios, y las alarmas `fuera_de_rango` (VCC fuera de la hoja) y "
+            "`sobretension` (una entrada por encima de lo que la familia admite).")
+      .nota("Una salida abierta (03, 05) solo tira a masa: necesita su pull-up, "
+            "y si varias comparten nodo, <nodo bus=\"si\">.")
+      .nota("Lo que no hace: el consumo, la histeresis propia de las Schmitt (usa "
+            "VIL y VIH de la familia) y la lista de que funcion existe en que "
+            "familia: deja pedir un 74LVC132 aunque no se fabrique.")
+      .nota(nota_logica())
+      .cpp("nivel(\"1Y\"), vcc(), encendido(), vih(), vil(), tpd(), sobretension() "
+           "y sobretensiones()."),
+    [](const Instancia& d, NodeMap& n, Netlist&) -> ExtPartBase* {
+        auto mal = [&](const std::string& t) -> ExtPartBase* {
+            SC_REPORT_ERROR("netlist", ("Logica '" + d.id + "': " + t).c_str());
+            return nullptr;
+        };
+        const FamiliaLogica* fam = nullptr;
+        const FuncionLogica* fun = nullptr;
+        const std::string ref = d.txt("ref");
+        if (!ref.empty() && !parte_ref_logica(ref, fam, fun)) {
+            if (fam && !fun) return mal("la funcion de " + ref + " no esta. Las que hay: " +
+                                        funciones_logica_texto());
+            if (!fam && fun) return mal("la familia de " + ref + " no esta. Las que hay: " +
+                                        familias_logica_texto());
+            return mal(ref + " no es un chip de la serie 7400 que se conozca. Familias: " +
+                       familias_logica_texto() + ". Funciones: " + funciones_logica_texto());
+        }
+        if (!d.txt("familia").empty()) fam = busca_familia_logica(d.txt("familia"));
+        if (!d.txt("funcion").empty()) fun = busca_funcion_logica(d.txt("funcion"));
+        if (!fam) return mal("falta la familia (ref= o familia=): " + familias_logica_texto());
+        if (!fun) return mal("falta la funcion (ref= o funcion=): " + funciones_logica_texto());
+        OpcionesLogica op;
+        const std::string um = d.txt("umbral", "garantizado");
+        if (um != "garantizado" && um != "tipico") return mal("umbral es garantizado o tipico");
+        op.tipico = um == "tipico";
+        if (!d.txt("tpd").empty()) {
+            const double t = d.num("tpd", -1.0);
+            if (t < 0.0 || t > 1e6) return mal("tpd va de 0 a 1000000 ns");
+            op.tpd = t * 1e-9;
+        }
+        // Cada <pin>, por numero o por nombre, a su patilla
+        std::vector<analog_net_if*> nets(fun->patillas + 1, nullptr);
+        for (const Conexion& c : d.pines) {
+            unsigned p = 0;
+            if (!c.pin.empty() && c.pin.find_first_not_of("0123456789") == std::string::npos)
+                p = unsigned(std::stoul(c.pin));
+            else
+                for (unsigned k = 1; k <= fun->patillas; ++k)
+                    if (c.pin == fun->nombre[k] && *fun->nombre[k]) p = k;
+            if (p < 1 || p > fun->patillas)
+                return mal("un 74xx" + std::string(fun->ref) + " no tiene la patilla '" + c.pin + "'");
+            if (!*fun->nombre[p])
+                return mal("la patilla " + std::to_string(p) + " de un 74xx" + fun->ref +
+                           " no esta conectada por dentro (NC)");
+            if (nets[p]) return mal("la patilla " + std::to_string(p) + " (" + fun->nombre[p] +
+                                    ") sale dos veces");
+            nets[p] = &n[c.nodo];
+        }
+        if (!nets[fun->vcc] || !nets[fun->gnd])
+            return mal("le faltan VCC y GND (patillas " + std::to_string(fun->vcc) + " y " +
+                       std::to_string(fun->gnd) + ")");
+        return new Logica(d.id.c_str(), *fam, *fun, nets, op);
     });
 
 REGISTRA_PARTE(SignalLink,

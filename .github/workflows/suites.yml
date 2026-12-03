@@ -213,6 +213,12 @@ jobs:
         working-directory: src
         run: make -f Makefile.mcu-sim biblioteca-comprueba exporta-mcu-comprueba
 
+      # La pieza Logica (doc/analisis_logica_7400.md, L1): un programa
+      # aparte, con SystemC y sin MCU, que no toca ningun invariante.
+      - name: Los chips logicos de la serie 7400
+        working-directory: src
+        run: make -f Makefile.mcu-sim logica
+
       # -----------------------------------------------------------------
       # testserie OTRA VEZ, CON UN LOOPBACK LENTO. En la D5 del puente UART
       # los dos macOS la tumbaron -un fallo y el tiempo simulado desviado 1 y

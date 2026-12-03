@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- La ficha de Logica, la misma que imprime la ayuda de mcu-sim.
+     La genera mcu-sim con su opcion exporta-piezas: no se edita a mano,
+     se regenera con `make biblioteca` (doc/analisis_build.md, B1). -->
+<pieza tipo="Logica" version="1">
+  <resumen>Un chip logico de la serie 7400, TTL o CMOS: sus puertas, con la parte electrica de su familia -los umbrales, la salida, la carga de una entrada TTL, el retardo- (doc/analisis_logica_7400.md). Deja ver el nivel de cada patilla: 0, 1, X, Z o conmutando.</resumen>
+  <terminales>
+    <grupo fila="1..N o su nombre" cuando="VCC y GND, obligatorios">
+      <serie prefijo="" desde="1" abierta="si" nombres="si"/>
+      <texto>Las patillas del DIP, por su numero o por su nombre en la hoja de TI: `1A`, `1Y`, `1OE`, `VCC`, `GND`. Una sin &lt;pin&gt; esta al aire: una entrada CMOS al aire es X, y una TTL, 1.</texto>
+    </grupo>
+  </terminales>
+  <atributo nombre="ref" omision="(o familia y funcion)">El chip: 74HC00, SN74LS04, 74hct125... La familia y la funcion, juntas.</atributo>
+  <atributo nombre="familia" omision="(la de ref)">La familia por separado: LS, HC, LVC...</atributo>
+  <atributo nombre="funcion" omision="(la de ref)">La funcion por separado: 00, 04, 125...</atributo>
+  <atributo nombre="umbral" omision="garantizado">garantizado: los VIL y VIH de la hoja, y entre los dos X. tipico: un solo punto, VCC/2 en CMOS y 1,4 V en TTL y en las familias T, sin X: el comportamiento de un chip medio y no del peor.</atributo>
+  <atributo nombre="tpd" omision="(el de la familia)">El retardo de cada puerta, en ns. Es INERCIAL: un pulso mas corto no pasa. Con 0, logica ideal; un lazo (dos NAND cruzadas) necesita mas de 0.</atributo>
+  <nota>Deja ver un observable por patilla con senal, con el nombre de la hoja y la unidad `nivel`: 0, 1, X = 2, Z = 3, y 4 si ha cambiado mas de una vez en el ultimo 1/60 s simulado. Ademas `VCC`, en voltios, y las alarmas `fuera_de_rango` (VCC fuera de la hoja) y `sobretension` (una entrada por encima de lo que la familia admite).</nota>
+  <nota>Una salida abierta (03, 05) solo tira a masa: necesita su pull-up, y si varias comparten nodo, &lt;nodo bus=&quot;si&quot;&gt;.</nota>
+  <nota>Lo que no hace: el consumo, la histeresis propia de las Schmitt (usa VIL y VIH de la familia) y la lista de que funcion existe en que familia: deja pedir un 74LVC132 aunque no se fabrique.</nota>
+  <nota>LO QUE HAY. Familias: AC, ACT, AHC, ALS, HC, HCT, LS, LVC. Funciones: 00 (4 x NAND de 2 entradas), 02 (4 x NOR de 2 entradas), 03 (4 x NAND de 2 entradas, salida abierta), 04 (6 x inversor), 05 (6 x inversor, salida abierta), 08 (4 x AND de 2 entradas), 10 (3 x NAND de 3 entradas), 11 (3 x AND de 3 entradas), 14 (6 x inversor Schmitt), 20 (2 x NAND de 4 entradas), 27 (3 x NOR de 3 entradas), 32 (4 x OR de 2 entradas), 86 (4 x XOR de 2 entradas), 125 (4 x buffer de tres estados, OE activo a nivel bajo), 126 (4 x buffer de tres estados, OE activo a nivel alto), 132 (4 x NAND Schmitt de 2 entradas).</nota>
+  <ejemplo>&lt;componente tipo=&quot;Logica&quot; id=&quot;U1&quot; ref=&quot;74HC00&quot;&gt;
+  &lt;pin nombre=&quot;VCC&quot; nodo=&quot;5V&quot;/&gt; &lt;pin nombre=&quot;GND&quot; nodo=&quot;GND&quot;/&gt;
+  &lt;pin nombre=&quot;1A&quot; nodo=&quot;PA0&quot;/&gt; &lt;pin nombre=&quot;1B&quot; nodo=&quot;PA1&quot;/&gt;
+  &lt;pin nombre=&quot;3&quot; nodo=&quot;n1&quot;/&gt;   &lt;!-- 1Y --&gt;
+&lt;/componente&gt;</ejemplo>
+</pieza>

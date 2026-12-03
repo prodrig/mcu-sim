@@ -56,6 +56,8 @@ make biblioteca-comprueba  # ¿estan al dia las versionadas?
 make exporta-mcu-comprueba # lo que el modelo simula en los pines de los 65 MCU (B2)
 make hash               # los vectores de MD5 y SHA-1, que no necesitan SystemC
 make cryp               # los de AES, DES y TDES, en las dos direcciones
+make logica             # la pieza Logica: los chips de la serie 7400 (doc/analisis_logica_7400.md)
+make biblioteca-logica  # su tabla, parts/logica_tabla.h, desde biblioteca/fuentes/ti/logica
 ```
 
 Hace falta **SystemC ≥ 2.3.3** de Accellera y un compilador con **C++17**. Nada

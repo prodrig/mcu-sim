@@ -68,6 +68,10 @@ Y `ci/comprueba_invariante.sh` contrasta las ocho.
 * OpenOCD, construido de git y en caché: programa el P4, el F407 y el F303, y
   habla con la sonda CMSIS-DAP y la XDS110 (`make openocd cmsis-dap xds110`).
 
+`linux` pasa además la pieza `Logica` de los chips de la serie 7400 (`make
+logica`, `verif/prueba_logica.cpp`, fase L1 de `doc/analisis_logica_7400.md`):
+un programa aparte, con SystemC y sin MCU, que no toca ningún invariante.
+
 `linux`, `macos` y `windows` pasan también `verif/gui/saludo.py`,
 `verif/gui/marcha.py`, `verif/gui/ordenes.py`, `verif/gui/control.py` y
 `verif/gui/argumentos.py`, `verif/gui/sin_mcu.py`, `verif/gui/sistema.py` y

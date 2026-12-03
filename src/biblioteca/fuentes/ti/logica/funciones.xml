@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  funciones.xml: las FUNCIONES del nivel A de la serie 7400 (puertas), para la
+  pieza `Logica` (fase L1 de doc/analisis_logica_7400.md).
+
+  Se edita a mano. La transcripcion es la del patillaje de la hoja de TI de la
+  version HC de cada funcion («Pin Configuration and Functions», encapsulado
+  D/N de 14 patillas), que es el mismo en todas las familias de la serie. Lo
+  lee biblioteca/herramientas/genera_logica.py, que escribe
+  parts/logica_tabla.h; con la opcion de comprobar, dice si esta al dia.
+
+  <funcion ref titulo patillas vcc gnd hoja [salida="oc"] [schmitt="si"] [nc]>
+  (hoja: la hoja de TI de la que sale el patillaje)
+    <puerta tipo entradas salida [oe] [oe_activo="bajo|alto"]/>
+
+  tipo: and, nand, or, nor, xor, buf, not. entradas y salida: NOMBRE:PATILLA,
+  con el nombre de la hoja. oe: la habilitacion de una salida de tres estados.
+  salida="oc": colector o drenador abierto (solo tira a masa). schmitt="si":
+  las entradas son Schmitt. nc: las patillas sin conectar.
+-->
+<funciones>
+  <funcion ref="00" titulo="4 x NAND de 2 entradas" patillas="14" vcc="14" gnd="7" hoja="SN74HC00">
+    <puerta tipo="nand" entradas="1A:1 1B:2" salida="1Y:3"/>
+    <puerta tipo="nand" entradas="2A:4 2B:5" salida="2Y:6"/>
+    <puerta tipo="nand" entradas="3A:9 3B:10" salida="3Y:8"/>
+    <puerta tipo="nand" entradas="4A:12 4B:13" salida="4Y:11"/>
+  </funcion>
+  <funcion ref="02" titulo="4 x NOR de 2 entradas" patillas="14" vcc="14" gnd="7" hoja="SN74HC02">
+    <puerta tipo="nor" entradas="1A:2 1B:3" salida="1Y:1"/>
+    <puerta tipo="nor" entradas="2A:5 2B:6" salida="2Y:4"/>
+    <puerta tipo="nor" entradas="3A:8 3B:9" salida="3Y:10"/>
+    <puerta tipo="nor" entradas="4A:11 4B:12" salida="4Y:13"/>
+  </funcion>
+  <funcion ref="03" titulo="4 x NAND de 2 entradas, salida abierta" patillas="14" vcc="14" gnd="7" hoja="SN74HC03" salida="oc">
+    <puerta tipo="nand" entradas="1A:1 1B:2" salida="1Y:3"/>
+    <puerta tipo="nand" entradas="2A:4 2B:5" salida="2Y:6"/>
+    <puerta tipo="nand" entradas="3A:9 3B:10" salida="3Y:8"/>
+    <puerta tipo="nand" entradas="4A:12 4B:13" salida="4Y:11"/>
+  </funcion>
+  <funcion ref="04" titulo="6 x inversor" patillas="14" vcc="14" gnd="7" hoja="SN74HC04">
+    <puerta tipo="not" entradas="1A:1" salida="1Y:2"/>
+    <puerta tipo="not" entradas="2A:3" salida="2Y:4"/>
+    <puerta tipo="not" entradas="3A:5" salida="3Y:6"/>
+    <puerta tipo="not" entradas="4A:9" salida="4Y:8"/>
+    <puerta tipo="not" entradas="5A:11" salida="5Y:10"/>
+    <puerta tipo="not" entradas="6A:13" salida="6Y:12"/>
+  </funcion>
+  <funcion ref="05" titulo="6 x inversor, salida abierta" patillas="14" vcc="14" gnd="7" hoja="SN74HC05" salida="oc">
+    <puerta tipo="not" entradas="1A:1" salida="1Y:2"/>
+    <puerta tipo="not" entradas="2A:3" salida="2Y:4"/>
+    <puerta tipo="not" entradas="3A:5" salida="3Y:6"/>
+    <puerta tipo="not" entradas="4A:9" salida="4Y:8"/>
+    <puerta tipo="not" entradas="5A:11" salida="5Y:10"/>
+    <puerta tipo="not" entradas="6A:13" salida="6Y:12"/>
+  </funcion>
+  <funcion ref="08" titulo="4 x AND de 2 entradas" patillas="14" vcc="14" gnd="7" hoja="SN74HC08">
+    <puerta tipo="and" entradas="1A:1 1B:2" salida="1Y:3"/>
+    <puerta tipo="and" entradas="2A:4 2B:5" salida="2Y:6"/>
+    <puerta tipo="and" entradas="3A:9 3B:10" salida="3Y:8"/>
+    <puerta tipo="and" entradas="4A:12 4B:13" salida="4Y:11"/>
+  </funcion>
+  <funcion ref="10" titulo="3 x NAND de 3 entradas" patillas="14" vcc="14" gnd="7" hoja="SN74HC10">
+    <puerta tipo="nand" entradas="1A:1 1B:2 1C:13" salida="1Y:12"/>
+    <puerta tipo="nand" entradas="2A:3 2B:4 2C:5" salida="2Y:6"/>
+    <puerta tipo="nand" entradas="3A:9 3B:10 3C:11" salida="3Y:8"/>
+  </funcion>
+  <funcion ref="11" titulo="3 x AND de 3 entradas" patillas="14" vcc="14" gnd="7" hoja="SN74HC11">
+    <puerta tipo="and" entradas="1A:1 1B:2 1C:13" salida="1Y:12"/>
+    <puerta tipo="and" entradas="2A:3 2B:4 2C:5" salida="2Y:6"/>
+    <puerta tipo="and" entradas="3A:9 3B:10 3C:11" salida="3Y:8"/>
+  </funcion>
+  <funcion ref="14" titulo="6 x inversor Schmitt" patillas="14" vcc="14" gnd="7" hoja="SN74HC14" schmitt="si">
+    <puerta tipo="not" entradas="1A:1" salida="1Y:2"/>
+    <puerta tipo="not" entradas="2A:3" salida="2Y:4"/>
+    <puerta tipo="not" entradas="3A:5" salida="3Y:6"/>
+    <puerta tipo="not" entradas="4A:9" salida="4Y:8"/>
+    <puerta tipo="not" entradas="5A:11" salida="5Y:10"/>
+    <puerta tipo="not" entradas="6A:13" salida="6Y:12"/>
+  </funcion>
+  <funcion ref="20" titulo="2 x NAND de 4 entradas" patillas="14" vcc="14" gnd="7" hoja="SN74HC20" nc="3 11">
+    <puerta tipo="nand" entradas="1A:1 1B:2 1C:4 1D:5" salida="1Y:6"/>
+    <puerta tipo="nand" entradas="2A:9 2B:10 2C:12 2D:13" salida="2Y:8"/>
+  </funcion>
+  <funcion ref="27" titulo="3 x NOR de 3 entradas" patillas="14" vcc="14" gnd="7" hoja="SN74HC27">
+    <puerta tipo="nor" entradas="1A:1 1B:2 1C:13" salida="1Y:12"/>
+    <puerta tipo="nor" entradas="2A:3 2B:4 2C:5" salida="2Y:6"/>
+    <puerta tipo="nor" entradas="3A:9 3B:10 3C:11" salida="3Y:8"/>
+  </funcion>
+  <funcion ref="32" titulo="4 x OR de 2 entradas" patillas="14" vcc="14" gnd="7" hoja="SN74HC32">
+    <puerta tipo="or" entradas="1A:1 1B:2" salida="1Y:3"/>
+    <puerta tipo="or" entradas="2A:4 2B:5" salida="2Y:6"/>
+    <puerta tipo="or" entradas="3A:9 3B:10" salida="3Y:8"/>
+    <puerta tipo="or" entradas="4A:12 4B:13" salida="4Y:11"/>
+  </funcion>
+  <funcion ref="86" titulo="4 x XOR de 2 entradas" patillas="14" vcc="14" gnd="7" hoja="SN74HC86">
+    <puerta tipo="xor" entradas="1A:1 1B:2" salida="1Y:3"/>
+    <puerta tipo="xor" entradas="2A:4 2B:5" salida="2Y:6"/>
+    <puerta tipo="xor" entradas="3A:9 3B:10" salida="3Y:8"/>
+    <puerta tipo="xor" entradas="4A:12 4B:13" salida="4Y:11"/>
+  </funcion>
+  <funcion ref="125" titulo="4 x buffer de tres estados, OE activo a nivel bajo" patillas="14" vcc="14" gnd="7" hoja="SN74HC125">
+    <puerta tipo="buf" entradas="1A:2" salida="1Y:3" oe="1OE:1" oe_activo="bajo"/>
+    <puerta tipo="buf" entradas="2A:5" salida="2Y:6" oe="2OE:4" oe_activo="bajo"/>
+    <puerta tipo="buf" entradas="3A:9" salida="3Y:8" oe="3OE:10" oe_activo="bajo"/>
+    <puerta tipo="buf" entradas="4A:12" salida="4Y:11" oe="4OE:13" oe_activo="bajo"/>
+  </funcion>
+  <funcion ref="126" titulo="4 x buffer de tres estados, OE activo a nivel alto" patillas="14" vcc="14" gnd="7" hoja="SN74HC126">
+    <puerta tipo="buf" entradas="1A:2" salida="1Y:3" oe="1OE:1" oe_activo="alto"/>
+    <puerta tipo="buf" entradas="2A:5" salida="2Y:6" oe="2OE:4" oe_activo="alto"/>
+    <puerta tipo="buf" entradas="3A:9" salida="3Y:8" oe="3OE:10" oe_activo="alto"/>
+    <puerta tipo="buf" entradas="4A:12" salida="4Y:11" oe="4OE:13" oe_activo="alto"/>
+  </funcion>
+  <funcion ref="132" titulo="4 x NAND Schmitt de 2 entradas" patillas="14" vcc="14" gnd="7" hoja="SN74HC132" schmitt="si">
+    <puerta tipo="nand" entradas="1A:1 1B:2" salida="1Y:3"/>
+    <puerta tipo="nand" entradas="2A:4 2B:5" salida="2Y:6"/>
+    <puerta tipo="nand" entradas="3A:9 3B:10" salida="3Y:8"/>
+    <puerta tipo="nand" entradas="4A:12 4B:13" salida="4Y:11"/>
+  </funcion>
+</funciones>

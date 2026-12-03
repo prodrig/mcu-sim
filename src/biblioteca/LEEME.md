@@ -48,13 +48,18 @@ La fase L0 de `doc/analisis_logica_7400.md` (§3.1). A diferencia de lo demás,
   00 de cada familia (LS, ALS, HC, HCT, AC, ACT, AHC, LVC), **transcritas a
   mano** y contrastadas con el PDF (`doc/fuentes.md` §5). Se editan a mano,
   citando la tabla.
+* `funciones.xml`: las funciones del nivel A (L1) —sus puertas y su
+  patillaje, de la hoja HC de TI de cada una—. Se edita a mano;
 * `familias.modelo`: lo que la pieza necesita —umbrales, el Thevenin de la
   salida, la carga de la entrada, si tolera más que VCC, el retardo—. **No se
-  edita a mano**:
+  edita a mano**; ni `src/parts/logica_tabla.h`, la tabla de C++ que sale de
+  los `.datos` y de `funciones.xml`:
 
 ```
 python3 herramientas/deriva_familias.py              # lo regenera
 python3 herramientas/deriva_familias.py --comprueba  # ¿está al día?
+python3 herramientas/genera_logica.py                # parts/logica_tabla.h (make biblioteca-logica)
+python3 herramientas/genera_logica.py --comprueba    # ¿está al día? (en make biblioteca-comprueba)
 python3 herramientas/descarga_logica.py              # los PDF, a doc/refs/logica
 ```
 

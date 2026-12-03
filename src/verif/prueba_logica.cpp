@@ -1,0 +1,503 @@
+// =============================================================================
+// prueba_logica.cpp — La pieza `Logica` (fase L1 de doc/analisis_logica_7400.md)
+//
+// Un programa aparte, como `make serie` o `make gui-proto`: monta chips sueltos
+// sobre nodos analógicos, sin MCU, y los mira. Las tres cifras de
+// verif/invariantes.txt no se enteran de que existe.
+//
+//   make -f Makefile.mcu-sim logica
+//
+// Lo que comprueba (§8, L1 del análisis):
+//
+//   1. LAS TABLAS DE VERDAD, exhaustivas: cada función de la tabla en cada
+//      familia, todas las combinaciones de entradas de cada puerta (y de su
+//      OE, si la tiene).
+//   2. LOS CASOS DE §3.1, con los números de la ficha: LS -> HC a 5 V es X y
+//      LS -> HCT es 1; el fan-out de 20 entradas LS; LVC a 3,3 V -> HC a 5 V
+//      es X; 5 V en un LVC a 3,3 V vale y en un HC a 3,3 V es una alarma; una
+//      entrada al aire, X en CMOS y 1 en TTL; y el umbral típico.
+//   3. EL RETARDO: la salida cambia tpd después, y un pulso más corto no pasa.
+//   4. UN LAZO: el biestable SR de dos NAND.
+//   5. LA ALIMENTACIÓN: sin VCC todo es Z; fuera de rango, la alarma.
+//   6. LO QUE SE OBSERVA: «conmutando» con un reloj de 1 MHz, Schmitt, colector
+//      abierto en un bus.
+//   7. EL XML: la pieza desde una placa, por nombre y por número de patilla, y
+//      los errores de la ficha.
+//
+// Código de salida 0 si todo va bien.
+// =============================================================================
+#include <systemc>
+#include <cmath>
+#include <cstdio>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "../parts/netlist_parts.h"
+#include "../parts/netlist_xml.h"
+
+using namespace stm32;
+using sc_core::sc_time;
+using sc_core::SC_NS;
+using sc_core::SC_US;
+using sc_core::SC_MS;
+
+static unsigned g_ok = 0, g_mal = 0;
+static bool comprueba(bool c, const std::string& que) {
+    (c ? g_ok : g_mal)++;
+    std::printf("  [%s] %s\n", c ? "OK  " : "FALLO", que.c_str());
+    return c;
+}
+static void grupo(const char* t) { std::printf("%s\n", t); }
+
+// --- El banco: nodos y fuentes ---------------------------------------------
+static std::vector<std::unique_ptr<AnalogNet>> g_nodos;
+static unsigned g_n = 0;
+static AnalogNet* nodo() {
+    g_nodos.emplace_back(new AnalogNet(("n" + std::to_string(++g_n)).c_str()));
+    return g_nodos.back().get();
+}
+// Una fuente ideal sobre un nodo: lo que pone un generador o una alimentación
+struct Fuente_ {
+    analog_net_if* n; int id;
+    explicit Fuente_(analog_net_if* nn, double v = -1.0, double r = 1.0) : n(nn), id(nn->register_driver("banco")) {
+        if (v < 0) n->set_hiz(id); else n->set_drive(id, float(v), float(r));
+    }
+    void v(double x, double r = 1.0) { n->set_drive(id, float(x), float(r)); }
+    void suelta() { n->set_hiz(id); }
+};
+
+// Un chip con un nodo por patilla, su alimentación, y fuentes en sus entradas
+struct Chip {
+    std::unique_ptr<Logica> u;
+    std::vector<analog_net_if*> nets;
+    std::vector<std::unique_ptr<Fuente_>> f;   // por patilla
+    std::unique_ptr<Fuente_> vcc, gnd;
+    const FamiliaLogica* fam; const FuncionLogica* fun;
+    // `fuera`: patillas que van a un nodo de fuera (sin fuente propia);
+    // `al_aire`: patillas sin nodo
+    Chip(const char* nombre, const char* ref, double v, bool pullups, OpcionesLogica op = {},
+         std::vector<unsigned> al_aire = {},
+         std::vector<std::pair<unsigned, analog_net_if*>> fuera = {}) {
+        parte_ref_logica(ref, fam, fun);
+        const unsigned n = fun->patillas;
+        nets.assign(n + 1, nullptr);
+        f.resize(n + 1);
+        for (unsigned p = 1; p <= n; ++p) {
+            if (!*fun->nombre[p]) continue;
+            bool aire = false;
+            for (unsigned a : al_aire) aire = aire || a == p;
+            if (aire) continue;
+            nets[p] = nodo();
+        }
+        std::vector<bool> de_fuera(n + 1, false);
+        for (auto& x : fuera) { nets[x.first] = x.second; de_fuera[x.first] = true; }
+        vcc.reset(new Fuente_(nets[fun->vcc], v, 0.1));
+        gnd.reset(new Fuente_(nets[fun->gnd], 0.0, 0.1));
+        // Una fuente en cada entrada, suelta; con `pullups`, 10 kohm a VCC en
+        // cada salida (las abiertas lo necesitan)
+        for (unsigned g = 0; g < fun->n_puertas; ++g) {
+            const PuertaLogica& pu = fun->puertas[g];
+            for (unsigned k = 0; k < pu.n_ent; ++k)
+                if (nets[pu.ent[k]] && !de_fuera[pu.ent[k]]) f[pu.ent[k]].reset(new Fuente_(nets[pu.ent[k]]));
+            if (pu.oe && nets[pu.oe] && !de_fuera[pu.oe]) f[pu.oe].reset(new Fuente_(nets[pu.oe]));
+            if (pullups && nets[pu.sal] && !de_fuera[pu.sal]) f[pu.sal].reset(new Fuente_(nets[pu.sal], v, 10000.0));
+        }
+        u.reset(new Logica(nombre, *fam, *fun, nets, op));
+        vcc_v = v;
+    }
+    double vcc_v;
+    void pon(unsigned p, int nivel) {        // 0, 1 o -1 (suelta)
+        if (nivel < 0) f[p]->suelta(); else f[p]->v(nivel ? vcc_v : 0.0);
+    }
+    unsigned char nivel(unsigned p) const { return u->nivel(fun->nombre[p]); }
+    double v(unsigned p) const { return nets[p]->voltage(); }
+};
+
+static const char* txt(unsigned char n) {
+    static const char* t[] = {"0", "1", "X", "Z", "~"};
+    return n < 5 ? t[n] : "?";
+}
+
+// --- Lo que se monta antes de simular ---------------------------------------
+struct Montaje {
+    std::vector<std::unique_ptr<Chip>> tabla;   // familia x funcion
+    std::unique_ptr<Chip> ls_a, hc_b, hct_b, hc_tip, lvc_a, hc_c, lvc_d, hc33_d,
+        hc_aire, ls_aire, hc_t, sr, hc_pot, hc_osc, hc14, ls03;
+    std::vector<std::unique_ptr<Chip>> carga;   // las 20 entradas LS
+    std::unique_ptr<Chip> ls_fan;
+    analog_net_if *n_ls, *n_fan, *n_lvc, *n_bus;
+    std::unique_ptr<Fuente_> pull_bus;
+};
+static Montaje* M;
+
+static void monta() {
+    M = new Montaje;
+    char nm[32];
+    unsigned k = 0;
+    for (unsigned a = 0; a < kNFamiliasLogica; ++a)
+        for (unsigned b = 0; b < kNFuncionesLogica; ++b) {
+            const std::string ref = std::string("74") + kFamiliasLogica[a].nombre + kFuncionesLogica[b].ref;
+            std::snprintf(nm, sizeof nm, "T%u", ++k);
+            M->tabla.emplace_back(new Chip(nm, ref.c_str(), kFamiliasLogica[a].vcc_nom,
+                                           kFuncionesLogica[b].abierta));
+        }
+    // §3.1: una salida LS a 5 V en una entrada HC, una HCT y una HC típica
+    // (las cuatro, 04: la entrada 1A es la patilla 1 y la salida 1Y la 2)
+    typedef std::vector<std::pair<unsigned, analog_net_if*>> Fuera;
+    OpcionesLogica tip; tip.tipico = true;
+    M->n_ls = nodo();
+    M->ls_a.reset(new Chip("LSA", "74LS04", 5.0, false, {}, {}, Fuera{{2, M->n_ls}}));
+    M->hc_b.reset(new Chip("HCB", "74HC04", 5.0, false, {}, {}, Fuera{{1, M->n_ls}}));
+    M->hct_b.reset(new Chip("HCTB", "74HCT04", 5.0, false, {}, {}, Fuera{{1, M->n_ls}}));
+    M->hc_tip.reset(new Chip("HCTIP", "74HC04", 5.0, false, tip, {}, Fuera{{1, M->n_ls}}));
+    // El fan-out: una LS a nivel bajo con 20 entradas LS
+    M->n_fan = nodo();
+    M->ls_fan.reset(new Chip("LSF", "74LS04", 5.0, false, {}, {}, Fuera{{2, M->n_fan}}));
+    for (unsigned c = 0; c < 4; ++c) {
+        std::snprintf(nm, sizeof nm, "CARGA%u", c);
+        const unsigned ent[] = {1, 3, 5, 9, 11, 13};
+        const unsigned cuantas = c < 3 ? 6 : 2;
+        Fuera fu;
+        for (unsigned i = 0; i < cuantas; ++i) fu.push_back({ent[i], M->n_fan});
+        M->carga.emplace_back(new Chip(nm, "74LS04", 5.0, false, {}, {}, fu));
+    }
+    // LVC a 3,3 V -> HC a 5 V
+    M->n_lvc = nodo();
+    M->lvc_a.reset(new Chip("LVCA", "74LVC04", 3.3, false, {}, {}, Fuera{{2, M->n_lvc}}));
+    M->hc_c.reset(new Chip("HCC", "74HC04", 5.0, false, {}, {}, Fuera{{1, M->n_lvc}}));
+    // 5 V en la entrada de un LVC y de un HC, los dos a 3,3 V
+    M->lvc_d.reset(new Chip("LVCD", "74LVC04", 3.3, false));
+    M->hc33_d.reset(new Chip("HC33D", "74HC04", 3.3, false));
+    // Entradas al aire
+    M->hc_aire.reset(new Chip("HCAIRE", "74HC04", 5.0, false, {}, {1}));
+    M->ls_aire.reset(new Chip("LSAIRE", "74LS04", 5.0, false, {}, {1}));
+    // El retardo
+    M->hc_t.reset(new Chip("HCT_RET", "74HC00", 5.0, false));
+    // El biestable SR: 1A = /S, 1B = 2Y, 2A = /R, 2B = 1Y
+    {
+        analog_net_if* q = nodo();
+        analog_net_if* nq = nodo();
+        M->sr.reset(new Chip("SR", "74HC00", 5.0, false, {}, {},
+                             Fuera{{3, q}, {5, q}, {6, nq}, {2, nq}}));
+    }
+    // La alimentación
+    M->hc_pot.reset(new Chip("HCPOT", "74HC04", 5.0, false));
+    // Conmutando, y Schmitt, y colector abierto en un bus
+    M->hc_osc.reset(new Chip("HCOSC", "74HC04", 5.0, false));
+    M->hc14.reset(new Chip("HC14", "74HC14", 5.0, false));
+    M->n_bus = nodo();
+    M->ls03.reset(new Chip("LS03", "74LS03", 5.0, false, {}, {}, Fuera{{3, M->n_bus}, {6, M->n_bus}}));
+    M->pull_bus.reset(new Fuente_(M->n_bus, 5.0, 4700.0));
+}
+
+// Lo que tiene que dar una puerta
+static int espera(TipoPuerta t, const std::vector<int>& e) {
+    int a = 1, o = 0, x = 0;
+    for (int v : e) { a &= v; o |= v; x ^= v; }
+    switch (t) {
+        case LogAnd: return a;   case LogNand: return !a;
+        case LogOr:  return o;   case LogNor:  return !o;
+        case LogXor: return x;   case LogBuf:  return e[0];
+        case LogNot: return !e[0];
+    }
+    return -1;
+}
+
+SC_MODULE(Estimulo) {
+    SC_CTOR(Estimulo) { SC_THREAD(run); }
+    void run() {
+        wait(1, SC_US);
+        tablas();
+        casos();
+        retardo();
+        lazo();
+        alimentacion();
+        observables();
+        sc_core::sc_stop();
+    }
+
+    void tablas() {
+        grupo("1. Las tablas de verdad: cada funcion, en cada familia");
+        unsigned combos = 0;
+        for (auto& cp : M->tabla) {
+            Chip& c = *cp;
+            bool bien = true;
+            std::string fallo;
+            for (unsigned g = 0; g < c.fun->n_puertas; ++g) {
+                const PuertaLogica& pu = c.fun->puertas[g];
+                const unsigned ne = pu.n_ent;
+                const unsigned noe = pu.oe ? 2 : 1;
+                for (unsigned oe = 0; oe < noe; ++oe)
+                    for (unsigned m = 0; m < (1u << ne); ++m) {
+                        std::vector<int> e(ne);
+                        for (unsigned k = 0; k < ne; ++k) { e[k] = (m >> k) & 1; c.pon(pu.ent[k], e[k]); }
+                        bool activa = true;
+                        if (pu.oe) { c.pon(pu.oe, int(oe)); activa = pu.oe_bajo ? oe == 0 : oe == 1; }
+                        wait(200, SC_NS);
+                        ++combos;
+                        const unsigned char q = c.nivel(pu.sal);
+                        const unsigned char esp = activa ? (unsigned char)espera(pu.tipo, e) : NZ;
+                        if (q != esp && bien) {
+                            bien = false;
+                            fallo = std::string(" (") + c.fun->nombre[pu.sal] + " = " + txt(q) +
+                                    ", tenia que ser " + txt(esp) + ")";
+                        }
+                    }
+            }
+            if (!bien)
+                comprueba(false, std::string("74") + c.fam->nombre + c.fun->ref + fallo);
+        }
+        char m[160];
+        std::snprintf(m, sizeof m, "%u chips (%u familias x %u funciones), %u combinaciones: todas como la tabla",
+                      unsigned(M->tabla.size()), kNFamiliasLogica, kNFuncionesLogica, combos);
+        comprueba(g_mal == 0, m);
+    }
+
+    void casos() {
+        grupo("2. Los casos de la ficha (analisis, 3.1)");
+        Chip& ls = *M->ls_a;
+        ls.pon(1, 0);                      // LS04: entrada 0, salida alta
+        wait(1, SC_US);
+        char m[200];
+        std::snprintf(m, sizeof m, "el 1 de una LS con tres entradas CMOS es %.2f V (VCC - 1,6)",
+                      M->n_ls->voltage());
+        comprueba(std::fabs(M->n_ls->voltage() - 3.4) < 0.01, m);
+        std::snprintf(m, sizeof m, "LS -> HC a 5 V: VIH del HC = %.2f V; la entrada es X",
+                      M->hc_b->u->vih());
+        comprueba(M->hc_b->u->nivel("1A") == NX && std::fabs(M->hc_b->u->vih() - 3.5) < 0.01, m);
+        comprueba(M->hc_b->u->nivel("1Y") == NX, "y la X se propaga: su salida es X");
+        comprueba(M->hct_b->u->nivel("1A") == N1 && M->hct_b->u->nivel("1Y") == N0,
+                  "LS -> HCT: la entrada es 1 (por eso existe HCT)");
+        comprueba(M->hc_tip->u->nivel("1A") == N1,
+                  "LS -> HC con umbral=\"tipico\": 1, como suele salir en la mesa");
+
+        Chip& f = *M->ls_fan;
+        f.pon(1, 1);                       // salida baja con 20 entradas LS
+        wait(1, SC_US);
+        std::snprintf(m, sizeof m, "una LS a nivel bajo con 20 entradas LS: %.3f V, un 0 en todas",
+                      M->n_fan->voltage());
+        bool ceros = true;
+        for (auto& c : M->carga) ceros = ceros && c->u->nivel("1A") == N0;
+        comprueba(std::fabs(M->n_fan->voltage() - 0.489) < 0.01 && ceros, m);
+        f.pon(1, 0);
+        wait(1, SC_US);
+        std::snprintf(m, sizeof m, "y a nivel alto: %.2f V, un 1", M->n_fan->voltage());
+        comprueba(M->n_fan->voltage() > 2.0 && M->carga[0]->u->nivel("1A") == N1, m);
+
+        M->lvc_a->pon(1, 0);
+        wait(1, SC_US);
+        std::snprintf(m, sizeof m, "LVC a 3,3 V -> HC a 5 V: %.2f V < %.2f V, X", M->n_lvc->voltage(),
+                      M->hc_c->u->vih());
+        comprueba(M->hc_c->u->nivel("1A") == NX, m);
+
+        M->lvc_d->f[1]->v(5.0);
+        M->hc33_d->f[1]->v(5.0);
+        wait(1, SC_US);
+        comprueba(!M->lvc_d->u->sobretension() && M->lvc_d->u->nivel("1A") == N1,
+                  "5 V en la entrada de un LVC a 3,3 V: vale, y es un 1");
+        const Logica& h = *M->hc33_d->u;
+        comprueba(h.sobretension() && h.sobretensiones() == 1 &&
+                  h.valor_observable(h.n_observables() - 1) == 1.f,
+                  "5 V en la de un HC a 3,3 V: la alarma sobretension, una vez");
+        M->hc33_d->f[1]->v(3.3);
+        wait(1, SC_US);
+        comprueba(!h.sobretension() && h.valor_observable(h.n_observables() - 1) == 0.f,
+                  "y se apaga cuando la entrada vuelve a su sitio");
+
+        comprueba(M->hc_aire->u->nivel("1A") == NX && M->hc_aire->u->nivel("1Y") == NX,
+                  "una entrada HC al aire es X, y su salida tambien");
+        std::snprintf(m, sizeof m, "y la salida X se queda a VCC/2 (%.2f V), para que lo vea quien este detras",
+                      M->hc_aire->v(2));
+        comprueba(std::fabs(M->hc_aire->v(2) - 2.5) < 0.01, m);
+        comprueba(M->ls_aire->u->nivel("1A") == N1 && M->ls_aire->u->nivel("1Y") == N0,
+                  "una entrada LS al aire es 1");
+    }
+
+    void retardo() {
+        grupo("3. El retardo, inercial");
+        Chip& c = *M->hc_t;                 // 1Y = /(1A 1B)
+        c.pon(1, 0); c.pon(2, 1);
+        wait(1, SC_US);
+        const sc_time tpd = c.u->tpd();
+        comprueba(tpd == sc_time(9, SC_NS), "el tpd del HC es 9 ns (el tipico de la hoja)");
+        c.pon(1, 1);
+        wait(tpd - sc_time(1, SC_NS));
+        const bool antes = c.nivel(3) == N1;
+        wait(2, SC_NS);
+        comprueba(antes && c.nivel(3) == N0, "la salida cambia tpd despues de la entrada, no antes");
+        wait(1, SC_US);
+        c.pon(1, 0);
+        wait(5, SC_NS);
+        c.pon(1, 1);                        // un pulso de 5 ns, mas corto que tpd
+        bool quieta = true;
+        for (unsigned k = 0; k < 40; ++k) {
+            wait(1, SC_NS);
+            quieta = quieta && c.nivel(3) == N0 && c.v(3) < 0.1;
+        }
+        comprueba(quieta, "un pulso de 5 ns en la entrada no llega a la salida: 40 ns a 0");
+        c.pon(1, 0);
+        wait(12, SC_NS);
+        c.pon(1, 1);                        // y uno de 12 ns, que si
+        bool paso = false;
+        for (unsigned k = 0; k < 40; ++k) {
+            wait(1, SC_NS);
+            paso = paso || c.nivel(3) == N1;
+        }
+        comprueba(paso && c.nivel(3) == N0, "y uno de 12 ns, mas largo que tpd, si: sale un pulso");
+    }
+
+    void lazo() {
+        grupo("4. Un lazo: el biestable SR de dos NAND (1A = /S, 2A = /R)");
+        Chip& c = *M->sr;
+        c.pon(1, 1); c.pon(4, 0);           // reset
+        wait(1, SC_US);
+        c.pon(4, 1);
+        wait(1, SC_US);
+        comprueba(c.nivel(3) == N0 && c.nivel(6) == N1, "con /R a 0 y suelto: Q = 0, /Q = 1, y se queda");
+        c.pon(1, 0);
+        wait(1, SC_US);
+        c.pon(1, 1);
+        wait(1, SC_US);
+        comprueba(c.nivel(3) == N1 && c.nivel(6) == N0, "con /S a 0 y suelto: Q = 1, y se queda");
+    }
+
+    void alimentacion() {
+        grupo("5. La alimentacion");
+        Chip& c = *M->hc_pot;
+        c.pon(1, 1);
+        wait(1, SC_US);
+        comprueba(c.nivel(2) == N0, "a 5 V, el inversor invierte");
+        c.vcc->v(0.0, 0.1);
+        wait(1, SC_US);
+        comprueba(!c.u->encendido() && c.nivel(2) == NZ, "sin VCC, la salida es Z");
+        c.vcc->v(6.5, 0.1);
+        wait(1, SC_US);
+        const Logica& u = *c.u;
+        const unsigned i_fuera = u.n_observables() - 2;
+        comprueba(u.encendido() && u.valor_observable(i_fuera) == 1.f,
+                  "a 6,5 V funciona, y fuera_de_rango lo dice");
+        c.vcc->v(5.0, 0.1);
+        wait(1, SC_US);
+        comprueba(u.valor_observable(i_fuera) == 0.f && u.valor_observable(u.n_observables() - 3) == 5.f,
+                  "y a 5 V se calla; el observable VCC dice 5 V");
+    }
+
+    void observables() {
+        grupo("6. Lo que se observa");
+        Chip& c = *M->hc_osc;
+        const Logica& u = *c.u;
+        unsigned i1a = 0, i1y = 0;
+        for (unsigned i = 0; i < u.n_observables(); ++i) {
+            if (std::string(u.observable(i).nombre) == "1A") i1a = i;
+            if (std::string(u.observable(i).nombre) == "1Y") i1y = i;
+        }
+        comprueba(u.n_observables() == 12 + 3 && std::string(u.observable(i1a).unidad) == "nivel",
+                  "un 74HC04: 12 observables de unidad nivel, mas VCC y las dos alarmas");
+        for (unsigned k = 0; k < 50; ++k) { c.pon(1, int(k & 1)); wait(500, SC_NS); }
+        comprueba(u.valor_observable(i1a) == 4.f && u.valor_observable(i1y) == 4.f,
+                  "con un reloj de 1 MHz en 1A, 1A y 1Y dicen 4: conmutando");
+        wait(20, SC_MS);
+        comprueba(u.valor_observable(i1a) == 1.f && u.valor_observable(i1y) == 0.f,
+                  "y 17 ms despues de parar, otra vez su nivel");
+
+        Chip& s = *M->hc14;                 // VIH 3,5 V, VIL 1,5 V a 5 V
+        s.f[1]->v(4.0); wait(1, SC_US);
+        s.f[1]->v(2.5); wait(1, SC_US);
+        const bool arriba = s.nivel(1) == N1 && s.nivel(2) == N0;
+        s.f[1]->v(1.0); wait(1, SC_US);
+        s.f[1]->v(2.5); wait(1, SC_US);
+        comprueba(arriba && s.nivel(1) == N0 && s.nivel(2) == N1,
+                  "Schmitt (74HC14): con 2,5 V se queda donde estaba, sin X");
+
+        Chip& o = *M->ls03;                 // 1Y y 2Y en un bus con 4,7 kohm
+        o.pon(1, 1); o.pon(2, 1); o.pon(4, 0); o.pon(5, 0);
+        wait(1, SC_US);
+        comprueba(o.nivel(3) == N0 && M->n_bus->voltage() < 0.5,
+                  "colector abierto: una salida a 0 tira del bus aunque la otra este a 1");
+        o.pon(1, 0);
+        wait(1, SC_US);
+        comprueba(o.nivel(3) == N1 && M->n_bus->voltage() > 4.9,
+                  "y con las dos a 1, el bus es del pull-up: 5 V");
+    }
+};
+
+// --- El XML, antes de simular -----------------------------------------------
+static std::unique_ptr<Netlist> g_xml;
+static NodeMap g_nodos_xml;
+static void xml() {
+    grupo("7. Desde el XML de una placa");
+    const std::string texto =
+        "<placa nombre=\"l1\">\n"
+        "  <nodo id=\"v5\" externo=\"si\"/> <nodo id=\"masa\" externo=\"si\"/> <nodo id=\"y\" externo=\"si\"/>\n"
+        "  <componente tipo=\"Fuente\" id=\"F1\" v=\"5\"><pin nombre=\"pin\" nodo=\"v5\"/></componente>\n"
+        "  <componente tipo=\"Gnd\" id=\"G1\"><pin nombre=\"pin\" nodo=\"masa\"/></componente>\n"
+        "  <componente tipo=\"Logica\" id=\"U1\" ref=\"74HC04\" tpd=\"0\">\n"
+        "    <pin nombre=\"VCC\" nodo=\"v5\"/> <pin nombre=\"7\" nodo=\"masa\"/>\n"
+        "    <pin nombre=\"1A\" nodo=\"masa\"/> <pin nombre=\"2\" nodo=\"y\"/>\n"
+        "  </componente>\n"
+        "</placa>\n";
+    XmlLector lx;
+    comprueba(lx.parse(texto), "la placa se lee");
+    g_xml.reset(new Netlist);
+    const std::string e = netlist_desde_xml(*g_xml, lx.raiz());
+    comprueba(e.empty(), "y es un netlist" + (e.empty() ? std::string() : ": " + e));
+    const std::vector<std::string> v = g_xml->valida(g_nodos_xml);
+    std::string todo;
+    for (const std::string& s : v) todo += " | " + s;
+    comprueba(v.empty(), "que valida sin errores: VCC y 1A por nombre, 7 y 2 por numero" + todo);
+    g_xml->construye(g_nodos_xml);
+    Logica* u = g_xml->como<Logica>("U1");
+    comprueba(u && std::string(u->familia().nombre) == "HC" && std::string(u->funcion().ref) == "04" &&
+              u->tpd() == sc_core::SC_ZERO_TIME,
+              "y construye un 74HC04 con tpd = 0");
+    // Los errores, por el creador de la ficha
+    auto falla = [](const char* comp, const char* que) {
+        const std::string t = std::string("<placa nombre=\"m\"><nodo id=\"a\" externo=\"si\"/><nodo id=\"b\" externo=\"si\"/>") + comp + "</placa>";
+        XmlLector l;
+        l.parse(t);
+        Netlist nl;
+        NodeMap nm;
+        if (!netlist_desde_xml(nl, l.raiz()).empty()) return std::string("(no se lee)");
+        try { nl.construye(nm); } catch (const sc_core::sc_report& r) { return std::string(r.what()); }
+        (void)que;
+        return std::string();
+    };
+    sc_core::sc_report_handler::set_actions("netlist", sc_core::SC_ERROR, sc_core::SC_THROW);
+    const std::string e1 = falla("<componente tipo=\"Logica\" id=\"U2\" ref=\"74HC999\">"
+                                 "<pin nombre=\"VCC\" nodo=\"a\"/><pin nombre=\"GND\" nodo=\"b\"/></componente>", "");
+    comprueba(e1.find("la funcion de 74HC999 no esta") != std::string::npos, "74HC999: la funcion no esta, y dice las que hay");
+    const std::string e2 = falla("<componente tipo=\"Logica\" id=\"U3\" ref=\"74HC00\">"
+                                 "<pin nombre=\"VCC\" nodo=\"a\"/><pin nombre=\"9Z\" nodo=\"b\"/></componente>", "");
+    comprueba(e2.find("no tiene la patilla '9Z'") != std::string::npos, "una patilla que no tiene");
+    const std::string e3 = falla("<componente tipo=\"Logica\" id=\"U4\" ref=\"74HC20\">"
+                                 "<pin nombre=\"VCC\" nodo=\"a\"/><pin nombre=\"GND\" nodo=\"b\"/>"
+                                 "<pin nombre=\"3\" nodo=\"b\"/></componente>", "");
+    comprueba(e3.find("NC") != std::string::npos, "una patilla NC del 7420");
+    const std::string e4 = falla("<componente tipo=\"Logica\" id=\"U5\" ref=\"74HC00\">"
+                                 "<pin nombre=\"VCC\" nodo=\"a\"/></componente>", "");
+    comprueba(e4.find("le faltan VCC y GND") != std::string::npos, "sin GND");
+}
+static void xml_despues() {
+    Logica* u = g_xml->como<Logica>("U1");
+    comprueba(u && u->nivel("1A") == N0 && u->nivel("1Y") == N1 &&
+              g_nodos_xml["y"].voltage() > 4.9,
+              "simulando: 1A a masa, 1Y (la patilla 2) a 5 V");
+}
+
+int sc_main(int, char*[]) {
+    sc_core::sc_report_handler::set_actions("logica", sc_core::SC_WARNING, sc_core::SC_DISPLAY);
+    std::printf("prueba_logica: la pieza Logica (doc/analisis_logica_7400.md, L1)\n");
+    monta();
+    xml();
+    Estimulo est("estimulo");
+    sc_core::sc_start();
+    grupo("7b. Y el de la placa, simulando");
+    xml_despues();
+    std::printf("\n%u comprobaciones, %u fallos\n", g_ok + g_mal, g_mal);
+    std::fflush(stdout);
+    // Las piezas no se destruyen: el kernel de SystemC ya no esta, y lo que
+    // queda de la simulacion se va con el proceso
+    g_xml.release();
+    return g_mal ? 1 : 0;
+}

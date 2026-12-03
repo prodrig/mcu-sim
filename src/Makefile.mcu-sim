@@ -288,6 +288,7 @@ RED    := $(B)/prueba_red$(EXE)
 SERIEP := $(B)/prueba_serie$(EXE)
 RFC2217P := $(B)/prueba_rfc2217$(EXE)
 GUIPROTO := $(B)/prueba_gui_proto$(EXE)
+LOGICAP  := $(B)/prueba_logica$(EXE)
 ASAN407 := $(B)/asan407$(EXE)
 ASAN446 := $(B)/asan446$(EXE)
 ASAN417 := $(B)/asan417$(EXE)
@@ -295,7 +296,7 @@ ASANP4  := $(B)/asanp4$(EXE)
 ASANE4  := $(B)/asane4$(EXE)
 ASANSERIE := $(B)/asanserie$(EXE)
 
-.PHONY: all biblioteca biblioteca-piezas biblioteca-conectores biblioteca-mcus biblioteca-comprueba biblioteca-fuentes exporta-mcu-comprueba testrv testrv-build asanrv test430 test430-build asan430 m430fw testg2 testg2-build gdb-g2 g2-slaa754 fr2311-slaa754 testf5 testf5-build testfr2 testfr2-build testfr4 testfr4-build testfr2311 testfr2311-build testfr2355 testfr2355-build testfr2476 testfr2476-build testfr5 testfr5-build testezfet testezfet-build ezfet-tilib rvt openocd-rv esptool-c3 openocd-c3 usb-c3 congela herramienta-gdb testc3 testc3-build asanc3 c3fw testc6 testc6-build asanc6 c6fw testp4 testp4-build asanp4 fwp4 testp4fw teste4 teste4-build asane4 fwe4 teste4fw testf3 testf3-build fwf3 testf3fw f3-discovery f3-vcp f3-demo f3-stm32flash fr5-bsl-python g2-bsl-python fr2-bsl-python test407 test446 test417 test407fw test446fw test417fw fw fw407 fw446 fw417 cleanfw test446-build test417-build testserie testserie-build testgui testgui-build asan407 asan446 asan417 asanserie smoke bench mcu-sim p4-edumkii p4-rom-ti openocd cmsis-dap xds110 red serie rfc2217 gui-proto gui-saludo gui-marcha gui-cnc grblhal gui-ordenes gui-control gui-congela gui-argumentos gui-sin-mcu gui-contenido gui-sistema gui-serie interop sflash-e4 bsl-p4 eth-e4 usb-e4 usb-f3 e4-edumkii e4-retardo run clean plataforma vectores hash cryp datos
+.PHONY: all biblioteca biblioteca-piezas biblioteca-conectores biblioteca-mcus biblioteca-comprueba biblioteca-fuentes exporta-mcu-comprueba testrv testrv-build asanrv test430 test430-build asan430 m430fw testg2 testg2-build gdb-g2 g2-slaa754 fr2311-slaa754 testf5 testf5-build testfr2 testfr2-build testfr4 testfr4-build testfr2311 testfr2311-build testfr2355 testfr2355-build testfr2476 testfr2476-build testfr5 testfr5-build testezfet testezfet-build ezfet-tilib rvt openocd-rv esptool-c3 openocd-c3 usb-c3 congela herramienta-gdb testc3 testc3-build asanc3 c3fw testc6 testc6-build asanc6 c6fw testp4 testp4-build asanp4 fwp4 testp4fw teste4 teste4-build asane4 fwe4 teste4fw testf3 testf3-build fwf3 testf3fw f3-discovery f3-vcp f3-demo f3-stm32flash fr5-bsl-python g2-bsl-python fr2-bsl-python test407 test446 test417 test407fw test446fw test417fw fw fw407 fw446 fw417 cleanfw test446-build test417-build testserie testserie-build testgui testgui-build asan407 asan446 asan417 asanserie smoke bench mcu-sim p4-edumkii p4-rom-ti openocd cmsis-dap xds110 red serie rfc2217 gui-proto gui-saludo gui-marcha gui-cnc grblhal gui-ordenes gui-control gui-congela gui-argumentos gui-sin-mcu gui-contenido gui-sistema gui-serie interop sflash-e4 bsl-p4 eth-e4 usb-e4 usb-f3 e4-edumkii e4-retardo run clean plataforma vectores hash cryp datos logica biblioteca-logica
 
 all: $(MCUSIM)
 
@@ -410,6 +411,8 @@ biblioteca-comprueba: $(MCUSIM) exporta-mcu-comprueba
 	@diff -r $(BIBLIOTECA)/mcus $(B)/biblioteca-nueva/mcus && \
 	 echo "biblioteca/mcus al dia" || \
 	 { echo "biblioteca/mcus NO esta al dia: make biblioteca-mcus"; exit 1; }
+	$(PYTHON) biblioteca/herramientas/deriva_familias.py --comprueba
+	$(PYTHON) biblioteca/herramientas/genera_logica.py --comprueba
 
 # LO QUE EL MODELO SABE DE LOS PINES DE CADA MCU (fase B2 del mismo analisis):
 # `mcu-sim --exporta-mcu TIPO` de los 65, cada uno en
@@ -919,6 +922,28 @@ $(GUIPROTO): verif/prueba_gui_proto.cpp common/proto_io.h common/protocolo.h com
 
 gui-proto: $(GUIPROTO)
 	$(GUIPROTO) $(if $(GUI_REPO),--gui-repo $(GUI_REPO))
+
+# LA PIEZA `Logica` (fase L1 de doc/analisis_logica_7400.md): chips de la
+# serie 7400 sueltos sobre nodos analogicos, sin MCU. Las tablas de verdad de
+# todas las funciones en todas las familias, los casos de la ficha electrica
+# (LS -> HC, fan-out, LVC -> HC, entradas al aire), el retardo inercial, un
+# biestable de dos NAND y la placa en XML. Es un programa aparte: no toca
+# ninguna cifra de verif/invariantes.txt.
+#   make logica
+$(LOGICAP): verif/prueba_logica.cpp $(HDRS)
+	@mkdir -p $(B)
+	$(CXX) $(CXXFLAGS) -o $@ verif/prueba_logica.cpp $(LDFLAGS) $(LDLIBS)
+
+logica: $(LOGICAP)
+	$(LOGICAP)
+
+# La tabla de la pieza (parts/logica_tabla.h), desde biblioteca/fuentes/ti/
+# logica: los .datos de las familias y funciones.xml. Se versiona, como
+# parts/perfiles_conector.h; `biblioteca-comprueba` mira que este al dia.
+#   make biblioteca-logica
+biblioteca-logica:
+	$(PYTHON) biblioteca/herramientas/deriva_familias.py
+	$(PYTHON) biblioteca/herramientas/genera_logica.py
 
 # LA INTEROPERABILIDAD DEL PUENTE UART (fase D6 de doc/analisis_puente_serie.md
 # §10): el `mcu-sim` de verdad, con `placas/vcp_rfc2217.xml` y `vcp_demo`,

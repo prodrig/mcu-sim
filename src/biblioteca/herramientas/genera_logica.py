@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+# =============================================================================
+# genera_logica.py — La tabla C++ de la pieza `Logica`: parts/logica_tabla.h
+#
+# Fase L1 de doc/analisis_logica_7400.md. Junta las dos fichas que viven en
+# fuentes/ti/logica/ y las escribe como datos de C++, igual que
+# genera_conectores.py escribe parts/perfiles_conector.h:
+#
+#   *.datos        la parte ELECTRICA de cada familia (L0). Las reglas con las
+#                  que se pasa de las filas del datasheet al modelo son las de
+#                  deriva_familias.py, que es quien escribe familias.modelo: se
+#                  importan de alli, para que no haya dos copias que discrepen;
+#   funciones.xml  la parte LOGICA: las puertas de cada funcion y su patillaje.
+#
+# Ninguna de las dos se lee en tiempo de ejecucion: el simulador se compila con
+# la tabla, y la tabla se versiona, como perfiles_conector.h.
+#
+#   python3 genera_logica.py [--comprueba]      (desde biblioteca/herramientas/)
+#
+# --comprueba no escribe: falla si parts/logica_tabla.h no esta al dia.
+# =============================================================================
+import os
+import sys
+import glob
+import xml.dom.minidom as minidom
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, AQUI)
+import deriva_familias as df  # noqa: E402
+
+DIR = df.DIR
+SALIDA = os.path.normpath(os.path.join(AQUI, "..", "..", "parts", "logica_tabla.h"))
+
+TIPOS = {"and": "LogAnd", "nand": "LogNand", "or": "LogOr", "nor": "LogNor",
+         "xor": "LogXor", "buf": "LogBuf", "not": "LogNot"}
+UNA = {"buf", "not"}
+
+
+def c(x):
+    """Un float de C++."""
+    s = ("%.6g" % x)
+    if "e" not in s and "." not in s:
+        s += ".0"
+    return s + "f"
+
+
+def umbral_cpp(texto):
+    """`2`, `0.65*VCC` -> (abs, rel)."""
+    t = texto.replace(" ", "")
+    if "*VCC" in t:
+        return 0.0, float(t.replace("*VCC", ""))
+    return float(t), 0.0
+
+
+def familia(d):
+    fam = d["familia"][0]
+    ttl = d["tecnologia"][0] == "TTL"
+    vmin, vnom, vmax = (float(x) for x in d["vcc"])
+    umb = df.umbrales(d)
+    fijo = len(umb) == 1 and umb[0][0] == "*"
+    filas_u = []
+    for vc, vih, vil in umb:
+        ha, hr = umbral_cpp(vih)
+        la, lr = umbral_cpp(vil)
+        filas_u.append((0.0 if vc == "*" else float(vc), ha, hr, la, lr))
+    if ttl:
+        baja = [(f[1], f[2]) for f in df.salida_ttl(d)[0]]
+        _, caida, r_alta, _ = df.salida_ttl(d)
+        alta = [(vnom, r_alta)]
+    else:
+        filas = df.salida_cmos(d)
+        baja = [(f[1], f[2]) for f in filas if f[0] == "baja"]
+        alta = [(f[1], f[2]) for f in filas if f[0] == "alta"]
+        caida = 0.0
+    r_ent, _ = df.entrada(d)
+    tpd, nota_tpd = df.retardo(d)
+    vi = d["vi"][1]
+    vi_max = -1.0 if vi == "VCC" else float(vi)
+    return dict(nombre=fam, doc=d["documento"][0], ttl=ttl, vmin=vmin, vnom=vnom, vmax=vmax,
+                vi_max=vi_max, fijo=fijo, umb=filas_u, baja=baja, alta=alta, caida=caida,
+                r_ent=r_ent or 0.0, tpd=tpd, nota_tpd=nota_tpd)
+
+
+def pin(texto):
+    n, p = texto.split(":")
+    return n, int(p)
+
+
+def funciones():
+    d = minidom.parse(os.path.join(DIR, "funciones.xml"))
+    out, err = [], []
+    for f in d.getElementsByTagName("funcion"):
+        ref = f.getAttribute("ref")
+        n = int(f.getAttribute("patillas"))
+        nombres = [""] * (n + 1)
+        usado = {}
+
+        def pon(nombre, p, que):
+            if not 1 <= p <= n:
+                err.append("%s: la patilla %d de %s no existe" % (ref, p, nombre))
+                return
+            if p in usado:
+                err.append("%s: la patilla %d es %s y %s" % (ref, p, usado[p], nombre))
+                return
+            usado[p] = nombre
+            nombres[p] = nombre
+
+        vcc, gnd = int(f.getAttribute("vcc")), int(f.getAttribute("gnd"))
+        pon("VCC", vcc, "alimentacion")
+        pon("GND", gnd, "masa")
+        for p in f.getAttribute("nc").split():
+            usado[int(p)] = "NC"
+        puertas = []
+        for g in f.getElementsByTagName("puerta"):
+            tipo = g.getAttribute("tipo")
+            if tipo not in TIPOS:
+                err.append("%s: tipo de puerta desconocido: %s" % (ref, tipo))
+                continue
+            ent = [pin(x) for x in g.getAttribute("entradas").split()]
+            if tipo in UNA and len(ent) != 1:
+                err.append("%s: un %s tiene una entrada" % (ref, tipo))
+            if tipo not in UNA and not 2 <= len(ent) <= 8:
+                err.append("%s: una %s tiene de 2 a 8 entradas" % (ref, tipo))
+            sal = pin(g.getAttribute("salida"))
+            for nm, p in ent + [sal]:
+                pon(nm, p, "")
+            oe, oe_bajo = 0, False
+            if g.getAttribute("oe"):
+                nm, oe = pin(g.getAttribute("oe"))
+                pon(nm, oe, "")
+                oe_bajo = g.getAttribute("oe_activo") == "bajo"
+                if g.getAttribute("oe_activo") not in ("bajo", "alto"):
+                    err.append("%s: oe_activo es bajo o alto" % ref)
+            puertas.append((TIPOS[tipo], [p for _, p in ent], sal[1], oe, oe_bajo))
+        for p in range(1, n + 1):
+            if p not in usado:
+                err.append("%s: la patilla %d no es de nada (si no se conecta, nc=)" % (ref, p))
+        out.append(dict(ref=ref, titulo=f.getAttribute("titulo"), hoja=f.getAttribute("hoja"),
+                        n=n, vcc=vcc, gnd=gnd, nombres=nombres,
+                        oc=f.getAttribute("salida") == "oc", schmitt=f.getAttribute("schmitt") == "si",
+                        puertas=puertas))
+    return out, err
+
+
+def genera():
+    fams = [familia(df.lee(fn)) for fn in sorted(glob.glob(os.path.join(DIR, "*.datos")))]
+    funcs, err = funciones()
+    if err:
+        sys.exit("\n".join("ERROR " + e for e in err))
+    s = []
+    w = s.append
+    w("// =============================================================================")
+    w("// logica_tabla.h — Las familias y las funciones de la pieza `Logica`")
+    w("//")
+    w("// GENERADO por biblioteca/herramientas/genera_logica.py: no se edita a mano.")
+    w("// Sale de biblioteca/fuentes/ti/logica/ (los .datos de cada familia y")
+    w("// funciones.xml); las reglas, en doc/analisis_logica_7400.md §3.1 y §5.")
+    w("// `make biblioteca-logica` lo regenera y `make biblioteca-comprueba` mira que")
+    w("// este al dia.")
+    w("// =============================================================================")
+    w("#ifndef STM32_PARTS_LOGICA_TABLA_H")
+    w("#define STM32_PARTS_LOGICA_TABLA_H")
+    w("")
+    w("namespace stm32 {")
+    w("")
+    w("// Un umbral a una VCC: VIH = vih_abs + vih_rel * VCC, y lo mismo VIL.")
+    w("struct UmbralLogica { float vcc, vih_abs, vih_rel, vil_abs, vil_rel; };")
+    w("// Una resistencia de salida a una VCC.")
+    w("struct RoutLogica { float vcc, r; };")
+    w("")
+    w("struct FamiliaLogica {")
+    w("    const char* nombre;        // \"HC\"")
+    w("    const char* doc;           // el datasheet de TI del 00: \"SCLS181H\"")
+    w("    bool  ttl;                 // entradas que cargan y salida alta que no llega a VCC")
+    w("    float vcc_min, vcc_nom, vcc_max;")
+    w("    float vi_max;              // < 0: VCC (no tolera); si no, el maximo con cualquier VCC")
+    w("    bool  umbral_fijo;         // una sola fila, la misma con cualquier VCC")
+    w("    const UmbralLogica* umbrales; unsigned n_umbrales;")
+    w("    const RoutLogica* baja;    unsigned n_baja;")
+    w("    const RoutLogica* alta;    unsigned n_alta;")
+    w("    float caida;               // TTL: el nivel alto es VCC - caida")
+    w("    float r_entrada;           // TTL: Thevenin de la entrada, a VCC - 0,7 V")
+    w("    float tpd;                 // s")
+    w("};")
+    w("")
+    w("enum TipoPuerta { LogAnd, LogNand, LogOr, LogNor, LogXor, LogBuf, LogNot };")
+    w("")
+    w("struct PuertaLogica {")
+    w("    TipoPuerta    tipo;")
+    w("    unsigned char ent[8];      // patillas de las entradas")
+    w("    unsigned char n_ent;")
+    w("    unsigned char sal;         // patilla de la salida")
+    w("    unsigned char oe;          // patilla de la habilitacion; 0: no tiene")
+    w("    bool          oe_bajo;     // activa a nivel bajo")
+    w("};")
+    w("")
+    w("struct FuncionLogica {")
+    w("    const char* ref;           // \"00\"")
+    w("    const char* titulo;")
+    w("    const char* hoja;          // de donde sale el patillaje")
+    w("    unsigned    patillas;")
+    w("    const char* const* nombre; // nombre[1..patillas]; \"\" = sin conectar (NC)")
+    w("    unsigned    vcc, gnd;      // patillas")
+    w("    bool        abierta;       // salida de colector o drenador abierto")
+    w("    bool        schmitt;       // entradas Schmitt")
+    w("    const PuertaLogica* puertas; unsigned n_puertas;")
+    w("};")
+    w("")
+    for F in fams:
+        k = F["nombre"]
+        w("// %s (%s), tpd: %s" % (k, F["doc"], F["nota_tpd"]))
+        w("inline const UmbralLogica kUmb%s[] = {%s};" % (k, ", ".join(
+            "{%s, %s, %s, %s, %s}" % tuple(c(x) for x in u) for u in F["umb"])))
+        w("inline const RoutLogica kBaja%s[] = {%s};" % (k, ", ".join(
+            "{%s, %s}" % (c(a), c(b)) for a, b in F["baja"])))
+        w("inline const RoutLogica kAlta%s[] = {%s};" % (k, ", ".join(
+            "{%s, %s}" % (c(a), c(b)) for a, b in F["alta"])))
+    w("")
+    w("inline const FamiliaLogica kFamiliasLogica[] = {")
+    for F in fams:
+        k = F["nombre"]
+        w("    {\"%s\", \"%s\", %s, %s, %s, %s, %s, %s, kUmb%s, %d, kBaja%s, %d, kAlta%s, %d, %s, %s, %s}," % (
+            k, F["doc"], "true" if F["ttl"] else "false", c(F["vmin"]), c(F["vnom"]), c(F["vmax"]),
+            c(F["vi_max"]), "true" if F["fijo"] else "false", k, len(F["umb"]), k, len(F["baja"]),
+            k, len(F["alta"]), c(F["caida"]), c(F["r_ent"]), c(F["tpd"])))
+    w("};")
+    w("inline constexpr unsigned kNFamiliasLogica = %d;" % len(fams))
+    w("")
+    for F in funcs:
+        r = F["ref"]
+        w("// 74xx%s: %s (patillaje de la hoja %s)" % (r, F["titulo"], F["hoja"]))
+        w("inline const char* const kNom%s[] = {\"\", %s};" % (r, ", ".join(
+            "\"%s\"" % x for x in F["nombres"][1:])))
+        ps = []
+        for tipo, ent, sal, oe, oe_bajo in F["puertas"]:
+            ps.append("{%s, {%s}, %d, %d, %d, %s}" % (tipo, ", ".join(str(e) for e in ent), len(ent),
+                                                       sal, oe, "true" if oe_bajo else "false"))
+        w("inline const PuertaLogica kPue%s[] = {" % r)
+        for p in ps:
+            w("    %s," % p)
+        w("};")
+    w("")
+    w("inline const FuncionLogica kFuncionesLogica[] = {")
+    for F in funcs:
+        r = F["ref"]
+        w("    {\"%s\", \"%s\", \"%s\", %d, kNom%s, %d, %d, %s, %s, kPue%s, %d}," % (
+            r, F["titulo"], F["hoja"], F["n"], r, F["vcc"], F["gnd"], "true" if F["oc"] else "false",
+            "true" if F["schmitt"] else "false", r, len(F["puertas"])))
+    w("};")
+    w("inline constexpr unsigned kNFuncionesLogica = %d;" % len(funcs))
+    w("")
+    w("} // namespace stm32")
+    w("#endif // STM32_PARTS_LOGICA_TABLA_H")
+    return "\n".join(s) + "\n"
+
+
+if __name__ == "__main__":
+    texto = genera()
+    if "--comprueba" in sys.argv:
+        viejo = open(SALIDA, encoding="utf-8").read() if os.path.exists(SALIDA) else ""
+        if viejo != texto:
+            sys.exit("parts/logica_tabla.h no esta al dia: python3 genera_logica.py")
+        print("parts/logica_tabla.h al dia")
+    else:
+        with open(SALIDA, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(texto)
+        print("parts/logica_tabla.h: %d familias, %d funciones" % (
+            texto.count("kUmb") // 2, texto.count("kPue") // 2))

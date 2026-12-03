@@ -1,6 +1,6 @@
 # Catálogo de componentes externos
 
-Referencia de las **69 piezas** que la factoría de `src/parts/` sabe construir:
+Referencia de las **77 piezas** que la factoría de `src/parts/` sabe construir:
 qué terminales tiene cada una, qué parámetros admite, qué hace cada parámetro y
 qué queda fuera del fichero.
 
@@ -3648,6 +3648,94 @@ en el valle: con uno, PA0 ve toda la corriente y PC1 y PC0 se quedan en el
 offset; con tres, la de V en PC1. La del bus, la suma de lo que baja por los
 shunts, 0,85 A con los dos. Y con uno, el firmware no arranca la FOC: lo
 cuenta con un pulso —en el pico, con uno, no ve nada— y lo dice.
+
+---
+
+### 4.27 Los chips lógicos de la serie 7400: `Logica`
+
+`parts/logica.h`, la fase L1 de `doc/analisis_logica_7400.md`. Una pieza es
+**un chip** —`U1`, un 74HC00—, como en un esquema: sus puertas se cablean por
+sus patillas, y no son piezas aparte. Dos ejes que no se mezclan:
+
+* **la familia** (LS, ALS, HC, HCT, AC, ACT, AHC, LVC) es la parte
+  eléctrica: los umbrales, la salida, la carga de una entrada TTL, si la
+  entrada acepta más que VCC y el retardo. Sale de la hoja de TI del 00 de
+  cada una (L0, `src/biblioteca/fuentes/ti/logica/*.datos`);
+* **la función** (00, 02, 03, 04, 05, 08, 10, 11, 14, 20, 27, 32, 86, 125,
+  126, 132) es la parte lógica: qué puertas tiene y en qué patillas
+  (`funciones.xml`, con el patillaje de la hoja HC de cada una).
+
+Las dos llegan a la pieza en `parts/logica_tabla.h`, que escribe
+`biblioteca/herramientas/genera_logica.py` (`make biblioteca-logica`;
+`make biblioteca-comprueba` mira que esté al día). Se puede pedir cualquier
+combinación: la lista de qué función existe en qué familia todavía no está.
+
+```xml
+<componente tipo="Logica" id="U1" ref="74HC00">
+  <pin nombre="VCC" nodo="5V"/> <pin nombre="GND" nodo="GND"/>
+  <pin nombre="1A" nodo="PA0"/> <pin nombre="1B" nodo="PA1"/>
+  <pin nombre="3" nodo="n1"/>   <!-- 1Y, por su número -->
+</componente>
+```
+
+**Las patillas, por número o por nombre**, el de la hoja de TI: `1A`, `1Y`,
+`1OE`, `VCC`, `GND`. VCC y GND son obligatorias; una patilla sin `<pin>` está
+al aire, y una NC (la 3 y la 11 del 7420) no se puede conectar.
+
+| Atributo | Omisión | Qué hace |
+| :--- | :--- | :--- |
+| `ref` | — | El chip: `74HC00`, `SN74LS04`, `74hct125`. O, por separado, `familia` y `funcion` |
+| `umbral` | `garantizado` | `garantizado`: el VIL y el VIH de la hoja, y entre los dos X. `tipico`: un punto, VCC/2 en CMOS y 1,4 V en TTL y en las «T», sin X |
+| `tpd` | el de la familia | El retardo de cada puerta, en ns. Inercial: un pulso más corto no pasa. Con 0, lógica ideal (un lazo necesita más de 0) |
+
+**Lo que hace cada patilla.** Una salida es un driver {VCC, R_alta} o {GND,
+R_baja}, con la R de la familia a la VCC que haya; en TTL el nivel alto es
+VCC − 1,6 V (LS) o VCC − 2 V (ALS). Una salida abierta (03, 05) solo tira a
+masa; una de tres estados deshabilitada se suelta. Una salida que vale X se
+pone a VCC/2: lo indeterminado lo ve quien esté detrás. Una entrada CMOS lee
+el nodo y no lo carga, y al aire es X; una TTL lo carga con un Thevenin que
+da su IIL a 0,4 V —el fan-out— y al aire es 1. Las Schmitt (14, 132) suben en
+VIH y bajan en VIL, sin X.
+
+**La alimentación** es VCC − GND. Por debajo de la mitad de la mínima, el chip
+está apagado: todas las salidas en Z. Fuera del rango de la hoja funciona, y
+lo dice la alarma `fuera_de_rango`. Una entrada por encima de VCC + 0,5 V —o
+de 5,5 V en AHC y LVC, y 7 V en LS y ALS, que toleran— es la alarma
+`sobretension`, con un aviso la primera vez.
+
+**Lo que deja ver:** un observable por patilla con señal, con el nombre de la
+hoja y la unidad `nivel`: 0, 1, X = 2, Z = 3, y 4 si ha cambiado más de una
+vez en el último 1/60 s simulado (la ventana muestrea a 60 Hz). Además `VCC`,
+en voltios, y las dos alarmas. Un 74HC04 deja ver 15.
+
+**La ficha eléctrica, a la VCC nominal** (todo del peor caso garantizado; el
+retardo, el típico con 50 pF salvo donde se dice):
+
+| Familia | VCC | VIH / VIL | R baja | Nivel alto | Entrada | Tolera | tpd |
+| :--- | :--- | :--- | ---: | :--- | :--- | :---: | ---: |
+| LS | 4,75–5,25 | 2,0 / 0,8 | 62,5 Ω | VCC − 1,6 V, 182 Ω | 9,75 kΩ | sí | 10 ns (15 pF) |
+| ALS | 4,5–5,5 | 2,0 / 0,8 | 62,5 Ω | VCC − 2 V, 41,7 Ω | 39 kΩ | sí | 11 ns (máx.) |
+| HC | 2–6 | 3,50 / 1,50 | 76 Ω | VCC, 152 Ω | — | no | 9 ns |
+| HCT | 4,5–5,5 | 2,0 / 0,8 | 82,5 Ω | VCC, 165 Ω | — | no | 11 ns |
+| AC | 2–6 | 3,50 / 1,50 | 18,3 Ω | VCC, 30,8 Ω | — | no | 6 ns |
+| ACT | 4,5–5,5 | 2,0 / 0,8 | 18,3 Ω | VCC, 30,8 Ω | — | no | 5,5 ns |
+| AHC | 2–5,5 | 3,50 / 1,50 | 55 Ω | VCC, 87,5 Ω | — | sí | 5,2 ns |
+| LVC | 1,65–3,6 | 2,0 / 0,8 (3,3 V) | 22,9 Ω | VCC, 33,3 Ω | — | sí | 3,5 ns |
+
+Con eso salen solos los casos de un laboratorio: una LS no llega al VIH de un
+HC a 5 V (3,4 V contra 3,5 V: X) y sí al de un HCT; un LVC a 3,3 V tampoco
+llega a un HC a 5 V; 5 V en un LVC a 3,3 V vale, y en un HC a 3,3 V es la
+alarma.
+
+**Lo que no hace:** el consumo (el chip no carga su VCC), la histéresis
+propia de las Schmitt, la corriente de cortocircuito de una salida, la lista
+de qué función existe en qué familia, y todo lo que no es una puerta: los
+decodificadores, multiplexores, registros y contadores son las fases L4 y L5.
+
+**La prueba:** `make logica` (`verif/prueba_logica.cpp`), un programa aparte
+que no toca `verif/invariantes.txt`: las tablas de verdad de las 16 funciones
+en las 8 familias, los casos de arriba, el retardo inercial, el biestable de
+dos NAND, la alimentación, lo que se observa y la placa en XML.
 
 ---
 

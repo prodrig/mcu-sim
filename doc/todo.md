@@ -1262,6 +1262,27 @@ CPU47, CS12, PMM31, PMM32, USCI42, USCI45, USCI47 y USCI50 se documentan
 como arriba; ADC65 (el reloj del ADC no se apaga entre conversiones de una
 secuencia) se documenta (consumo); ADC67 no aplica.
 
+### P-21 — Los chips lógicos de la serie 7400: la pieza `Logica`
+
+**Analizado en `doc/analisis_logica_7400.md`**, con siete fases (L0-L6), en
+la rama `logica`. **Estado (2026-12-03): L0 y L1 hechas**: la ficha eléctrica
+de ocho familias (LS, ALS, HC, HCT, AC, ACT, AHC, LVC), contrastada con los
+datasheets de TI, y la pieza con las 16 funciones de puertas (`doc/parts.md`
+§4.27, `make logica`).
+
+Lo que la pieza no hace todavía, del nivel A:
+
+* el **consumo**: el chip no carga su VCC;
+* la **histéresis propia de las Schmitt** (14, 132): usa VIL y VIH de la
+  familia, más estrecha por abajo que la del HC14;
+* el **retardo según VCC**: es el de la ficha, a la VCC nominal;
+* la **matriz de qué función existe en qué familia**: deja pedir un 74LVC132;
+* las funciones de las que no se transcribió la hoja: 01, 07, 09, 12, 21, 30
+  y 266.
+
+Y lo que es de otras fases: los dibujos y la placa por chip (L2), el efecto
+`nivel` en `mcu-sim-gui` (L3), los niveles B y C (L4, L5) y los raros (L6).
+
 ---
 
 ## 3. Funciones no modeladas — "bits sin máquina" (F)

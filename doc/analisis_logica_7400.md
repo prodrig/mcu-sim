@@ -3,8 +3,10 @@
 **Estado:** las decisiones de §9, tomadas con las recomendaciones
 (03-12-2026); se trabaja en la rama `logica`. **L0 hecha** (§3.1): la
 ficha eléctrica de ocho familias, transcrita de los datasheets de TI y
-contrastada con sus PDF (`doc/fuentes.md` §5). Lo siguiente es L1. Hay una
-muestra de los dibujos, y el guion que los genera, en `doc/logica_7400/` (§6).
+contrastada con sus PDF (`doc/fuentes.md` §5). **L1 hecha** (§10): la pieza
+`Logica` con las 16 funciones del nivel A en las 8 familias, y su prueba,
+`make logica`. Hay una muestra de los dibujos, y el guion que los genera, en
+`doc/logica_7400/` (§6).
 
 ## 1. La pregunta
 
@@ -320,12 +322,12 @@ que filtra un pico más corto que tpd en una puerta de verdad.
 
 | Qué | Dónde |
 | :--- | :--- |
-| La ficha de las familias | `biblioteca/fuentes/ti/logica/` (L0, hecha: §3.1), y la tabla C++ que sale de ella |
-| Las fichas de las funciones y la matriz de qué existe | `biblioteca/fuentes/ti/logica/`, junto a las familias |
-| La parte eléctrica de un pin de familia; la pieza `Logica` (A y B); el evaluador de expresiones | `parts/logica.h` |
+| La ficha de las familias | `biblioteca/fuentes/ti/logica/` (L0, hecha: §3.1), y la tabla C++ que sale de ella, `parts/logica_tabla.h` (L1) |
+| Las fichas de las funciones y la matriz de qué existe | `biblioteca/fuentes/ti/logica/funciones.xml` (L1: las del nivel A; la matriz, pendiente) |
+| La parte eléctrica de un pin de familia; la pieza `Logica` (A y B); el evaluador de expresiones | `parts/logica.h` (L1: A; el evaluador es L4) |
 | Las primitivas secuenciales y un chip por clase (C) | `parts/logica_sec.h` |
 | `REGISTRA_PARTE(Logica, …)`, con la ayuda generada de la ficha | `parts/netlist_parts.h` |
-| Pruebas: tablas de verdad exhaustivas de cada función del nivel A y B, en dos familias; los casos de §3 (LS → HC, HCT, LVC con 5 V, entrada al aire); colector abierto con pull-up; el SR de dos NAND; el 595 contra su cronograma | `verif/` |
+| Pruebas: tablas de verdad exhaustivas de cada función del nivel A y B, en dos familias; los casos de §3 (LS → HC, HCT, LVC con 5 V, entrada al aire); colector abierto con pull-up; el SR de dos NAND; el 595 contra su cronograma | `verif/prueba_logica.cpp`, `make logica` (L1: las del nivel A, en las ocho familias) |
 | La documentación | `doc/parts.md` (la pieza), `doc/todo.md` (lo que no hace) |
 
 ## 6. Los dibujos
@@ -417,7 +419,7 @@ En `mcu-sim-gui` habría que documentarlo en su `doc/analisis-uso-ilustraciones.
 | | Qué | Se comprueba con |
 | :--- | :--- | :--- |
 | L0 | La ficha de las familias contra las hojas de datos (umbrales, VOL/VOH, IIL, tolerancia a 5 V, tpd), empezando por las ocho de un laboratorio: LS, ALS, HC, HCT, AC, ACT, AHC y LVC. Las fuentes, en `doc/fuentes.md` | Una tabla revisada. **Hecha** (§3.1), transcrita a mano y contrastada con los PDF |
-| L1 | La pieza `Logica` con el nivel A: puertas, colector abierto, Schmitt y tri-estado (125, 126); la parte eléctrica de la familia; el retardo inercial; el observable `nivel` | Las tablas de verdad, exhaustivas; LS → HC falla y LS → HCT no; LVC con 5 V; entrada al aire; el SR de dos NAND |
+| L1 | La pieza `Logica` con el nivel A: puertas, colector abierto, Schmitt y tri-estado (125, 126); la parte eléctrica de la familia; el retardo inercial; el observable `nivel` | Las tablas de verdad, exhaustivas; LS → HC falla y LS → HCT no; LVC con 5 V; entrada al aire; el SR de dos NAND. **Hecha** (§10) |
 | L2 | `dibuja_logica.py` en la biblioteca, desde las fichas; una placa por chip; el grupo de `make gui-sistema` que comprueba que cada terminal y cada bit interno tienen su elemento | Los dibujos del nivel A, completos |
 | L3 | En `mcu-sim-gui`: el efecto `nivel` y el «≈» | Píxeles, con muestras falsas; la prueba cruzada con un 7400 en un `<sistema>` |
 | L4 | El nivel B: el evaluador de expresiones y sus fichas | Tablas de verdad, exhaustivas |
@@ -444,6 +446,51 @@ un sistema con un MCU, con los bits sobre los hilos.
   familia, y un `tpd="0"` para quien quiera la lógica ideal (con aviso si hay
   lazos).
 * **Los nombres de los pines**: los de TI, con los de Nexperia como alias.
+
+## 10. Lo hecho en L1
+
+**03-12-2026.** La pieza `Logica` del nivel A, tal como la describen §5.1 a
+§5.4, con las decisiones de §9. La referencia de uso está en `doc/parts.md`
+§4.27; aquí, lo que se decidió al hacerla y no estaba escrito.
+
+**Dónde está cada cosa.**
+
+| Qué | Dónde |
+| :--- | :--- |
+| Las funciones del nivel A, con su patillaje | `src/biblioteca/fuentes/ti/logica/funciones.xml`: 00, 02, 03, 04, 05, 08, 10, 11, 14, 20, 27, 32, 86, 125, 126 y 132. El patillaje, de la hoja HC de TI de cada una, leída el 03-12-2026 (`doc/fuentes.md` §5) |
+| La tabla de C++ | `src/parts/logica_tabla.h`, **generada** por `biblioteca/herramientas/genera_logica.py` desde los `.datos` y `funciones.xml`, con las reglas de `deriva_familias.py` (se importan, no se copian). `make biblioteca-logica` la regenera; `make biblioteca-comprueba` mira que esté al día |
+| La pieza | `src/parts/logica.h`, y su ficha y su creador en `parts/netlist_parts.h` |
+| La prueba | `src/verif/prueba_logica.cpp`, `make logica`: 40 comprobaciones, entre ellas 2272 combinaciones de entradas (las 16 funciones en las 8 familias). En el CI, en el trabajo `linux` |
+| La biblioteca de `mcu-sim-build` | `Logica.pieza.xml` y `Logica.forma.xml`, con el generador `logica`: su dibujo depende de `ref`, como el de un `Conector` de sus filas |
+
+**Las patillas, por número o por nombre.** La ficha las declara como las de
+un conector, `1..N o su nombre`: `<pin nombre="3">` y `<pin nombre="1Y">` son
+la misma, con el nombre de la hoja de TI, en mayúsculas. Es lo que deja que
+el XML de una placa por chip (L2) suelde las patillas del DIP por número.
+
+**Las decisiones pequeñas**, que el análisis no fijaba:
+
+* **Una salida X se pone a VCC/2** con la R de nivel bajo. Una salida real
+  con la entrada en la banda prohibida está en algún sitio de en medio; así
+  la X llega a quien esté detrás y se ve.
+* **Apagado** es VCC por debajo de la mitad de la mínima de la hoja: las
+  salidas en Z y las entradas TTL sin carga. Por encima, funciona aunque
+  esté fuera de rango, y lo dice.
+* **Las Schmitt** suben en VIH y bajan en VIL de la familia, y entre los dos
+  conservan el nivel: sin X. La histéresis propia del 14 y del 132 (en el
+  HC14 a 4,5 V, VT+ hasta 3,13 V y VT− desde 0,9 V) es más ancha por abajo;
+  queda para cuando se transcriban sus hojas.
+* **`umbral="tipico"`**: un punto, VCC/2 en CMOS y 1,4 V en TTL y en las
+  «T»; las Schmitt, a 0,56 y 0,36 VCC (los típicos del HC14 a 4,5 V a 25 °C).
+* **El retardo, a la VCC que haya, es el de la ficha**: no se escala con
+  VCC. Un HC a 2 V tarda 45 ns, no 9; está en el `.datos` y no se usa.
+* **La sobretensión** avisa una vez por chip (SC_REPORT_WARNING), y el
+  observable sigue el estado.
+
+**Lo que queda del nivel A**, para cuando haga falta: la matriz de qué
+función existe en qué familia (hoy se puede pedir un 74LVC132), el 01, 07,
+09, 12, 21, 30 y 266 (no se transcribieron sus hojas) y el consumo del chip
+en su VCC.
 
 ## Fuentes
 

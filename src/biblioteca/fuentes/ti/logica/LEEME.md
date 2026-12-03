@@ -13,6 +13,11 @@ Fase L0 de `doc/analisis_logica_7400.md` (§3.1).
 | `SN74AHC00.datos` | AHC | SCLS227M |
 | `SN74LVC00A.datos` | LVC | SCAS279U |
 | `familias.modelo` | todas | lo escribe `herramientas/deriva_familias.py`: **no se edita a mano** |
+| `funciones.xml` | — | las funciones del nivel A (L1): sus puertas y su patillaje, de la hoja HC de cada una. Se edita a mano |
+
+De los `.datos` y `funciones.xml` sale `src/parts/logica_tabla.h`, la tabla
+de la pieza `Logica`: la escribe `herramientas/genera_logica.py` (`make
+biblioteca-logica`) y **no se edita a mano**.
 
 Los `.datos` son una **transcripción a mano**, fila a fila, de las tablas
 eléctricas, con su condición de prueba. Una línea por dato:

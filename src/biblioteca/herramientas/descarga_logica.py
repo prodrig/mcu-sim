@@ -2,8 +2,9 @@
 # =============================================================================
 # descarga_logica.py — Baja a doc/refs/logica/ los documentos de la fase L0
 # de doc/analisis_logica_7400.md: los datasheets de TI de los que salen los
-# .datos de fuentes/ti/logica/ y la pagina de Electronics Notes de la que salio
-# la primera tabla. doc/refs/ no se versiona (.gitignore); el indice esta en
+# .datos de fuentes/ti/logica/, las hojas HC de las funciones del nivel A (el
+# patillaje de funciones.xml, en funciones/) y la pagina de Electronics Notes
+# de la que salio la primera tabla. doc/refs/ no se versiona (.gitignore); el indice esta en
 # doc/fuentes.md §5.
 #
 #   python3 descarga_logica.py [CARPETA]     (por omision, ../../../doc/refs/logica)
@@ -29,6 +30,9 @@ DOCUMENTOS = [
     ("sn74act00.pdf", TI % "sn74act00"),    # SCAS523F
     ("sn74ahc00.pdf", TI % "sn74ahc00"),    # SCLS227M
     ("sn74lvc00a.pdf", TI % "sn74lvc00a"),  # SCAS279U
+    # Las hojas de las funciones del nivel A (L1): el patillaje de funciones.xml
+] + [("funciones/sn74hc%s.pdf" % f, TI % ("sn74hc%s" % f)) for f in (
+    "02", "03", "04", "05", "08", "10", "11", "14", "20", "27", "32", "86", "125", "126", "132")] + [
     ("electronics-notes_7400-families.html",
      "https://www.electronics-notes.com/articles/electronic_components/"
      "logic-ic-families-technologies/7400-series-families-technologies-summary.php"),
@@ -40,6 +44,7 @@ def main():
     mal = 0
     for nombre, url in DOCUMENTOS:
         ruta = os.path.join(DESTINO, nombre)
+        os.makedirs(os.path.dirname(ruta), exist_ok=True)
         if os.path.exists(ruta) and os.path.getsize(ruta) > 0:
             print("ya esta   ", nombre)
             continue

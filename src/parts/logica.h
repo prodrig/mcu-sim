@@ -1,0 +1,460 @@
+// =============================================================================
+// logica.h — La pieza `Logica`: un chip de la serie 7400, TTL o CMOS
+//
+// Fase L1 de doc/analisis_logica_7400.md. Una pieza es UN CHIP (`U1`, un
+// 74HC00), como en un esquema: sus puertas no son piezas aparte, se cablean
+// por sus pines. Dos ejes, que no se mezclan:
+//
+//   LA FAMILIA (LS, HC, AC, LVC...) es la parte ELÉCTRICA: los umbrales de
+//   entrada, el Thevenin de la salida a nivel alto y a nivel bajo, la carga
+//   de una entrada TTL, si la entrada acepta más que VCC y el retardo. Sale
+//   de la hoja del 00 de la familia (L0, `biblioteca/fuentes/ti/logica/`).
+//   LA FUNCIÓN (00, 04, 125...) es la parte LÓGICA: qué puertas hay y en qué
+//   patillas. Sale de funciones.xml. Las dos llegan aquí ya compiladas, en
+//   logica_tabla.h, que escribe biblioteca/herramientas/genera_logica.py.
+//
+// LO QUE HACE, pin a pin (análisis §5.2):
+//
+//   * Una SALIDA es un driver: {VCC, R_alta} o {GND, R_baja}, con la R de la
+//     familia a la VCC que haya (interpolada entre las filas de la hoja). En
+//     TTL el nivel alto no llega a VCC: es VCC - caida. Una salida abierta
+//     (03, 05) solo tira a masa; una de tres estados deshabilitada (125, 126)
+//     se suelta. Una salida que vale X (porque lo vale su entrada) se pone a
+//     VCC/2 con la R de nivel bajo: lo indeterminado se propaga como lo que
+//     es, y lo ve quien esté detrás.
+//   * Una ENTRADA lee su nodo con los umbrales de la familia: por debajo de
+//     VIL es 0, por encima de VIH es 1, y en medio X. Una entrada CMOS al aire
+//     es X. Una entrada TTL además CARGA el nodo: un Thevenin a VCC - 0,7 V
+//     que da IIL a 0,4 V; eso es el fan-out, y eso es lo que pone a 1 una
+//     entrada TTL al aire. Las entradas Schmitt (14, 132) suben en VIH y bajan
+//     en VIL, sin X: la histéresis es la de la familia, no la del 14 (§3.1).
+//   * Con `umbral="tipico"` conmuta en un punto, sin banda X: VCC/2 en CMOS y
+//     1,4 V en TTL y en las familias «T»; las Schmitt, en 0,56 y 0,36 VCC (los
+//     típicos del HC14 a 4,5 V).
+//   * La ALIMENTACIÓN es la diferencia entre los nodos de VCC y GND. Por
+//     debajo de la mitad de la VCC mínima el chip está apagado: todas sus
+//     salidas en alta impedancia y las entradas TTL sueltas. Fuera del rango
+//     de la hoja, sigue funcionando y lo dice (`fuera_de_rango`).
+//   * Una entrada por encima de lo que admite —VCC + 0,5 V, o la tensión fija
+//     de las familias que toleran— es la alarma `sobretension`.
+//   * EL RETARDO es INERCIAL (§5.4): un cambio de salida se aplica tpd después
+//     de que cambie lo que lo causa, y si la causa vuelve antes, no se aplica.
+//     Con tpd = 0 se aplica en el ciclo delta siguiente; un lazo combinacional
+//     (dos NAND cruzadas) necesita tpd > 0.
+//
+// LO QUE DEJA VER (§5.3): un observable por patilla con señal —las de VCC y
+// GND no— con el nombre de la hoja (`1A`, `1Y`, `1OE`) y la unidad `nivel`:
+// 0, 1, X = 2, Z = 3, y 4 si ha cambiado más de una vez en el último 1/60 s
+// simulado (la ventana muestrea a 60 Hz y no lo vería). Además `VCC`, en
+// voltios, y las alarmas `fuera_de_rango` y `sobretension`.
+//
+// LO QUE NO HACE: el consumo (el chip no carga su VCC), la histéresis propia
+// de las Schmitt, la corriente de corto de una salida, la matriz de qué
+// función existe en qué familia (se puede pedir un 74LVC132 aunque no exista)
+// y todo lo que no son puertas (niveles B, C y D del análisis).
+// =============================================================================
+#ifndef STM32_PARTS_LOGICA_H
+#define STM32_PARTS_LOGICA_H
+
+#include <systemc>
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+#include "../common/analog_net.h"
+#include "part_base.h"
+#include "logica_tabla.h"
+
+namespace stm32 {
+
+// Los cuatro niveles, y el quinto, que solo es de los observables
+typedef unsigned char NivelLogico;
+constexpr NivelLogico N0 = 0, N1 = 1, NX = 2, NZ = 3, NConmuta = 4;
+
+inline const FamiliaLogica* busca_familia_logica(const std::string& n) {
+    for (unsigned i = 0; i < kNFamiliasLogica; ++i)
+        if (n == kFamiliasLogica[i].nombre) return &kFamiliasLogica[i];
+    return nullptr;
+}
+inline const FuncionLogica* busca_funcion_logica(const std::string& r) {
+    for (unsigned i = 0; i < kNFuncionesLogica; ++i)
+        if (r == kFuncionesLogica[i].ref) return &kFuncionesLogica[i];
+    return nullptr;
+}
+// `74HC00` (o `SN74HC00`, `74hc00`) -> familia HC y función 00. false si no
+// es de la serie, o la familia o la función no están en la tabla.
+inline bool parte_ref_logica(const std::string& ref, const FamiliaLogica*& fam,
+                             const FuncionLogica*& fun) {
+    std::string r;
+    for (char ch : ref) r.push_back(char(std::toupper(static_cast<unsigned char>(ch))));
+    if (r.rfind("SN", 0) == 0) r = r.substr(2);
+    if (r.rfind("74", 0) != 0) return false;
+    r = r.substr(2);
+    size_t i = 0;
+    while (i < r.size() && std::isalpha(static_cast<unsigned char>(r[i]))) ++i;
+    fam = busca_familia_logica(r.substr(0, i));
+    fun = busca_funcion_logica(r.substr(i));
+    return fam && fun;
+}
+
+// La lista de lo que hay, para la ficha: «LS, ALS, HC...» y «00, 02, 03...»
+inline std::string familias_logica_texto() {
+    std::string s;
+    for (unsigned i = 0; i < kNFamiliasLogica; ++i)
+        s += std::string(i ? ", " : "") + kFamiliasLogica[i].nombre;
+    return s;
+}
+inline std::string funciones_logica_texto() {
+    std::string s;
+    for (unsigned i = 0; i < kNFuncionesLogica; ++i)
+        s += std::string(i ? ", " : "") + kFuncionesLogica[i].ref + " (" +
+             kFuncionesLogica[i].titulo + ")";
+    return s;
+}
+
+struct OpcionesLogica {
+    bool   tipico = false;     // umbral="tipico"
+    double tpd    = -1.0;      // s; < 0: el de la familia
+};
+
+SC_MODULE(Logica), public ExtPartBase {
+public:
+    // `nets[p]`: el nodo de la patilla p (1..patillas), o nullptr si está al
+    // aire. Las de VCC y GND tienen que estar.
+    Logica(sc_core::sc_module_name nm, const FamiliaLogica& fam, const FuncionLogica& fun,
+           const std::vector<analog_net_if*>& nets, const OpcionesLogica& op = {})
+        : sc_core::sc_module(nm), ExtPartBase("Logica", nm), fam_(fam), fun_(fun), op_(op) {
+        tpd_ = sc_core::sc_time(op.tpd >= 0.0 ? op.tpd : double(fam.tpd), sc_core::SC_SEC);
+        const unsigned n = fun.patillas;
+        net_.assign(n + 1, nullptr);
+        for (unsigned p = 1; p <= n && p < nets.size(); ++p) net_[p] = nets[p];
+        es_salida_.assign(n + 1, false);
+        es_entrada_.assign(n + 1, false);
+        for (unsigned g = 0; g < fun.n_puertas; ++g) {
+            const PuertaLogica& pu = fun.puertas[g];
+            es_salida_[pu.sal] = true;
+            for (unsigned k = 0; k < pu.n_ent; ++k) es_entrada_[pu.ent[k]] = true;
+            if (pu.oe) es_entrada_[pu.oe] = true;
+        }
+        drv_.assign(n + 1, -1);
+        schmitt_.assign(n + 1, NX);
+        // Las patillas, con el nombre de la hoja. VCC y GND solo se leen; una
+        // salida conduce; una entrada TTL conduce también (su carga); una
+        // CMOS, solo se lee.
+        for (unsigned p = 1; p <= n; ++p) {
+            if (!net_[p]) continue;
+            const std::string nom = fun.nombre[p];
+            if (p == fun.vcc || p == fun.gnd || (es_entrada_[p] && !fam.ttl)) {
+                add_ref(nom, *net_[p]);
+            } else {
+                drv_[p] = add_pin(nom, *net_[p], es_salida_[p] ? "logica" : "logica_in");
+                net_[p]->set_hiz(drv_[p]);
+            }
+        }
+        // Los observables: las patillas con señal, en orden
+        for (unsigned p = 1; p <= n; ++p)
+            if (es_salida_[p] || es_entrada_[p]) obs_.push_back(p);
+        nivel_.assign(n + 1, NX);
+        t1_.assign(n + 1, -1.0);
+        t2_.assign(n + 1, -1.0);
+        aplicado_.assign(n + 1, NZ);
+        quiere_.assign(n + 1, NZ);
+        vence_.assign(n + 1, sc_core::SC_ZERO_TIME);
+        pendiente_.assign(n + 1, false);
+
+        SC_HAS_PROCESS(Logica);
+        SC_METHOD(evalua);
+        for (unsigned p = 1; p <= n; ++p)
+            if (net_[p]) sensitive << net_[p]->value_changed_event();
+        sensitive << ev_conex_propio_;
+        SC_METHOD(aplica);
+        sensitive << ev_aplica_;
+        dont_initialize();
+    }
+
+    // --- Lo que se consulta desde C++ -----------------------------------
+    const FamiliaLogica& familia() const { return fam_; }
+    const FuncionLogica& funcion() const { return fun_; }
+    // El nivel que ve el chip en una patilla, por su nombre («1A», «1Y»)
+    NivelLogico nivel(const std::string& pin) const {
+        for (unsigned p = 1; p <= fun_.patillas; ++p)
+            if (pin == fun_.nombre[p]) return NivelLogico(nivel_[p]);
+        return NZ;
+    }
+    double vcc() const { return vcc_; }
+    bool   encendido() const { return encendido_; }
+    bool   sobretension() const { return sobretension_; }
+    unsigned sobretensiones() const { return n_sobretension_; }
+    sc_core::sc_time tpd() const { return tpd_; }
+    // Los umbrales de entrada a la VCC de ahora (los garantizados o el típico)
+    double vih() const { return vih_; }
+    double vil() const { return vil_; }
+
+    void set_enabled(bool on) override {
+        ExtPartBase::set_enabled(on);
+        ev_conex_propio_.notify(sc_core::SC_ZERO_TIME);
+    }
+
+    // --- Observables ----------------------------------------------------
+    unsigned n_observables() const override { return unsigned(obs_.size()) + 3; }
+    Observable observable(unsigned i) const override {
+        if (i < obs_.size()) return {fun_.nombre[obs_[i]], "nivel", 0.f, 4.f, true};
+        switch (i - obs_.size()) {
+            case 0:  return {"VCC", "V", 0.f, fam_.vcc_max, false};
+            case 1:  return {"fuera_de_rango", "", 0.f, 1.f, false, true};
+            default: return {"sobretension", "", 0.f, 1.f, false, true};
+        }
+    }
+    float valor_observable(unsigned i) const override {
+        if (i < obs_.size()) {
+            const unsigned p = obs_[i];
+            const double ahora = sc_core::sc_time_stamp().to_seconds();
+            if (t2_[p] >= 0.0 && ahora - t2_[p] < 1.0 / 60.0) return float(NConmuta);
+            return float(nivel_[p]);
+        }
+        switch (i - obs_.size()) {
+            case 0:  return float(vcc_);
+            case 1:  return fuera_ ? 1.f : 0.f;
+            default: return sobretension_ ? 1.f : 0.f;
+        }
+    }
+
+private:
+    static double interpola(const RoutLogica* t, unsigned n, double v) {
+        if (n == 1 || v <= t[0].vcc) return t[0].r;
+        for (unsigned k = 1; k < n; ++k)
+            if (v <= t[k].vcc) {
+                const double a = (v - t[k - 1].vcc) / (t[k].vcc - t[k - 1].vcc);
+                return t[k - 1].r + a * (t[k].r - t[k - 1].r);
+            }
+        return t[n - 1].r;
+    }
+    // VIH y VIL de la hoja a la VCC v. Entre dos filas, en línea recta; fuera
+    // de la tabla, la fila más cercana escalada con VCC.
+    void umbrales_hoja(double v, double& vih, double& vil) const {
+        const UmbralLogica* u = fam_.umbrales;
+        const unsigned n = fam_.n_umbrales;
+        auto h = [&](const UmbralLogica& x) { return x.vih_abs + x.vih_rel * v; };
+        auto l = [&](const UmbralLogica& x) { return x.vil_abs + x.vil_rel * v; };
+        if (fam_.umbral_fijo) { vih = h(u[0]); vil = l(u[0]); return; }
+        if (v <= u[0].vcc) {
+            const double s = u[0].vih_rel != 0.f ? 1.0 : v / u[0].vcc;
+            vih = h(u[0]) * s; vil = l(u[0]) * (u[0].vil_rel != 0.f ? 1.0 : v / u[0].vcc);
+            return;
+        }
+        for (unsigned k = 1; k < n; ++k)
+            if (v <= u[k].vcc) {
+                const double a = (v - u[k - 1].vcc) / (u[k].vcc - u[k - 1].vcc);
+                vih = h(u[k - 1]) + a * (h(u[k]) - h(u[k - 1]));
+                vil = l(u[k - 1]) + a * (l(u[k]) - l(u[k - 1]));
+                return;
+            }
+        const UmbralLogica& z = u[n - 1];
+        vih = h(z) * (z.vih_rel != 0.f ? 1.0 : v / z.vcc);
+        vil = l(z) * (z.vil_rel != 0.f ? 1.0 : v / z.vcc);
+    }
+    void calcula_umbrales(double v) {
+        umbrales_hoja(v, vih_, vil_);
+        if (!op_.tipico) { st_sube_ = vih_; st_baja_ = vil_; return; }
+        // Un punto: VCC/2 en CMOS; 1,4 V en TTL y en las «T» (umbral fijo)
+        const double c = (fam_.ttl || fam_.umbral_fijo) ? 1.4 : v / 2.0;
+        vih_ = vil_ = c;
+        st_sube_ = fam_.ttl || fam_.umbral_fijo ? 1.6 : 0.56 * v;
+        st_baja_ = fam_.ttl || fam_.umbral_fijo ? 0.8 : 0.36 * v;
+    }
+
+    // El nivel de una entrada
+    unsigned char lee_entrada(unsigned p, double vgnd) {
+        if (!net_[p]) return fam_.ttl ? N1 : NX;
+        if (!fam_.ttl && net_[p]->floating()) return NX;
+        const double v = net_[p]->voltage() - vgnd;
+        const double vmax = fam_.vi_max < 0.f ? vcc_ + 0.5 : double(fam_.vi_max);
+        if (v > vmax && !hay_sobretension_) {
+            hay_sobretension_ = true;
+            sobre_pin_ = p;
+            sobre_v_ = v;
+        }
+        if (fun_.schmitt) {
+            if (v >= st_sube_) schmitt_[p] = N1;
+            else if (v <= st_baja_) schmitt_[p] = N0;
+            return schmitt_[p];
+        }
+        if (v >= vih_) return N1;
+        if (v <= vil_) return N0;
+        return NX;
+    }
+    // Lo que se ve en el nodo de una salida
+    unsigned char lee_salida(unsigned p, double vgnd) const {
+        if (!net_[p]) return aplicado_[p];
+        const bool suelta = aplicado_[p] == NZ || (fun_.abierta && aplicado_[p] == N1);
+        if (suelta && net_[p]->floating()) return NZ;
+        const double v = net_[p]->voltage() - vgnd;
+        if (v >= vih_) return N1;
+        if (v <= vil_) return N0;
+        return NX;
+    }
+
+    static unsigned char puerta(TipoPuerta t, const unsigned char* e, unsigned n) {
+        bool hay0 = false, hay1 = false, hayx = false;
+        unsigned unos = 0;
+        for (unsigned k = 0; k < n; ++k) {
+            if (e[k] == N0) hay0 = true;
+            else if (e[k] == N1) { hay1 = true; ++unos; }
+            else hayx = true;
+        }
+        auto no = [](unsigned char v) -> unsigned char { return v == N0 ? N1 : v == N1 ? N0 : NX; };
+        switch (t) {
+            case LogBuf:  return e[0] == N0 || e[0] == N1 ? e[0] : NX;
+            case LogNot:  return no(e[0] == N0 || e[0] == N1 ? e[0] : NX);
+            case LogAnd:  return hay0 ? N0 : hayx ? NX : N1;
+            case LogNand: return no(hay0 ? N0 : hayx ? NX : N1);
+            case LogOr:   return hay1 ? N1 : hayx ? NX : N0;
+            case LogNor:  return no(hay1 ? N1 : hayx ? NX : N0);
+            case LogXor:  return hayx ? NX : (unos & 1u) ? N1 : N0;
+        }
+        return NX;
+    }
+
+    void evalua() {
+        const unsigned n = fun_.patillas;
+        analog_net_if* nv = net_[fun_.vcc];
+        analog_net_if* ng = net_[fun_.gnd];
+        const double vgnd = ng ? ng->voltage() : 0.0;
+        vcc_ = (nv && ng && !nv->floating() && !ng->floating()) ? nv->voltage() - vgnd : 0.0;
+        encendido_ = conectada_ && vcc_ >= 0.5 * fam_.vcc_min;
+        fuera_ = encendido_ && (vcc_ < fam_.vcc_min || vcc_ > fam_.vcc_max);
+        calcula_umbrales(vcc_ > 0.0 ? vcc_ : fam_.vcc_nom);
+
+        // La carga de las entradas TTL, que va con la alimentación
+        if (fam_.ttl)
+            for (unsigned p = 1; p <= n; ++p) {
+                if (!es_entrada_[p] || drv_[p] < 0) continue;
+                const float v = encendido_ ? float(vgnd + vcc_ - 0.7) : 0.f;
+                if (encendido_ != carga_ttl_ || v != v_carga_) {
+                    if (encendido_) net_[p]->set_drive(drv_[p], v, fam_.r_entrada);
+                    else            net_[p]->set_hiz(drv_[p]);
+                }
+            }
+        carga_ttl_ = encendido_;
+        v_carga_ = float(vgnd + vcc_ - 0.7);
+
+        // Las entradas
+        hay_sobretension_ = false;
+        std::vector<unsigned char> niv(n + 1, NZ);
+        for (unsigned p = 1; p <= n; ++p)
+            if (es_entrada_[p]) niv[p] = encendido_ ? lee_entrada(p, vgnd) : NZ;
+        if (hay_sobretension_ && !sobretension_ && ++n_sobretension_ == 1) {
+            char m[220];
+            std::snprintf(m, sizeof m,
+                "%s (74%s%s): %.2f V en la entrada %s con VCC = %.2f V; la familia %s "
+                "no lo admite (avisa una vez; luego, el observable sobretension)",
+                pieza().c_str(), fam_.nombre, fun_.ref, sobre_v_, fun_.nombre[sobre_pin_],
+                vcc_, fam_.nombre);
+            SC_REPORT_WARNING("logica", m);
+        }
+        sobretension_ = hay_sobretension_;
+
+        // Las puertas: lo que quiere cada salida, con su retardo inercial
+        const sc_core::sc_time ahora = sc_core::sc_time_stamp();
+        for (unsigned g = 0; g < fun_.n_puertas; ++g) {
+            const PuertaLogica& pu = fun_.puertas[g];
+            unsigned char e[8];
+            for (unsigned k = 0; k < pu.n_ent; ++k) e[k] = niv[pu.ent[k]];
+            unsigned char q = encendido_ ? puerta(pu.tipo, e, pu.n_ent) : NZ;
+            if (encendido_ && pu.oe) {
+                const unsigned char o = niv[pu.oe];
+                const bool activa = pu.oe_bajo ? o == N0 : o == N1;
+                const bool suelta = pu.oe_bajo ? o == N1 : o == N0;
+                q = activa ? q : suelta ? NZ : NX;
+            }
+            const unsigned s = pu.sal;
+            if (q == aplicado_[s]) { pendiente_[s] = false; continue; }
+            if (pendiente_[s] && quiere_[s] == q) continue;
+            quiere_[s] = q;
+            pendiente_[s] = true;
+            vence_[s] = ahora + (encendido_ ? tpd_ : sc_core::SC_ZERO_TIME);
+        }
+        programa();
+
+        // Lo que se observa, y cuándo cambió
+        const double t = ahora.to_seconds();
+        for (unsigned p = 1; p <= n; ++p) {
+            unsigned char v;
+            if (es_entrada_[p]) v = niv[p];
+            else if (es_salida_[p]) v = encendido_ || net_[p] ? lee_salida(p, vgnd) : NZ;
+            else continue;
+            if (v != nivel_[p]) { nivel_[p] = v; t2_[p] = t1_[p]; t1_[p] = t; }
+        }
+    }
+
+    // El siguiente vencimiento, en un solo suceso
+    void programa() {
+        bool hay = false;
+        sc_core::sc_time prox;
+        for (unsigned p = 1; p <= fun_.patillas; ++p)
+            if (pendiente_[p] && (!hay || vence_[p] < prox)) { prox = vence_[p]; hay = true; }
+        ev_aplica_.cancel();
+        if (!hay) return;
+        const sc_core::sc_time ahora = sc_core::sc_time_stamp();
+        ev_aplica_.notify(prox > ahora ? prox - ahora : sc_core::SC_ZERO_TIME);
+    }
+
+    void aplica() {
+        const sc_core::sc_time ahora = sc_core::sc_time_stamp();
+        for (unsigned p = 1; p <= fun_.patillas; ++p) {
+            if (!pendiente_[p] || vence_[p] > ahora) continue;
+            pendiente_[p] = false;
+            aplicado_[p] = quiere_[p];
+            conduce(p);
+        }
+        programa();
+        ev_conex_propio_.notify(sc_core::SC_ZERO_TIME);   // vuelve a mirar lo que se ve
+    }
+
+    void conduce(unsigned p) {
+        if (drv_[p] < 0) return;
+        analog_net_if* ng = net_[fun_.gnd];
+        const double vgnd = ng ? ng->voltage() : 0.0;
+        const double rb = interpola(fam_.baja, fam_.n_baja, vcc_);
+        switch (aplicado_[p]) {
+            case N0:
+                net_[p]->set_drive(drv_[p], float(vgnd), float(rb));
+                break;
+            case N1:
+                if (fun_.abierta) { net_[p]->set_hiz(drv_[p]); break; }
+                net_[p]->set_drive(drv_[p], float(vgnd + vcc_ - fam_.caida),
+                                   float(interpola(fam_.alta, fam_.n_alta, vcc_)));
+                break;
+            case NX:
+                net_[p]->set_drive(drv_[p], float(vgnd + vcc_ / 2.0), float(rb));
+                break;
+            default:
+                net_[p]->set_hiz(drv_[p]);
+        }
+    }
+
+    const FamiliaLogica& fam_;
+    const FuncionLogica& fun_;
+    OpcionesLogica op_;
+    sc_core::sc_time tpd_;
+    std::vector<analog_net_if*> net_;
+    std::vector<bool> es_salida_, es_entrada_, pendiente_;
+    std::vector<int>  drv_;
+    std::vector<unsigned> obs_;
+    std::vector<unsigned char> nivel_, aplicado_, quiere_, schmitt_;
+    std::vector<double> t1_, t2_;
+    std::vector<sc_core::sc_time> vence_;
+    double vcc_ = 0.0, vih_ = 0.0, vil_ = 0.0, st_sube_ = 0.0, st_baja_ = 0.0;
+    bool encendido_ = false, fuera_ = false, sobretension_ = false, hay_sobretension_ = false;
+    bool carga_ttl_ = false;
+    float v_carga_ = 0.f;
+    unsigned n_sobretension_ = 0, sobre_pin_ = 0;
+    double sobre_v_ = 0.0;
+    sc_core::sc_event ev_aplica_, ev_conex_propio_;
+};
+
+} // namespace stm32
+#endif // STM32_PARTS_LOGICA_H

@@ -208,7 +208,7 @@ Esto es la portada; lo que hay debajo es bastante más largo.
 | `doc/todo.md` | Lo que no está modelado, lo que se sabe que diverge del silicio y lo que falta por verificar. **El documento más útil del proyecto** |
 | `doc/resumen_todo_*.md` | Lo mismo, por familia (STM32, MSP432, ESP32, MSP430) y ordenado por cuánto puede esconder que un programa falle en el chip, con lo que cuesta cada punto |
 | `doc/integracion_continua.md` | Qué comprueba el CI y por qué el criterio es el tiempo simulado |
-| `doc/parts.md` | **Para montar una placa.** El formato del XML —chips, nodos, piezas, sistemas de varias placas, el dibujo y la vista 3D— y el catálogo de las 69 piezas |
+| `doc/parts.md` | **Para montar una placa.** El formato del XML —chips, nodos, piezas, sistemas de varias placas, el dibujo y la vista 3D— y el catálogo de las 77 piezas |
 | `doc/puente_serie.md` | El puerto serie del MCU en tu ordenador: terminales, puertos COM y herramientas de carga |
 | `doc/multi_mcu.md` | Placas con varios chips, y depurar dos a la vez |
 | `doc/fuentes.md` | Qué manual, qué revisión y de dónde se baja. Los PDF de ST y de TI **no** están en el repositorio: son suyos, y **los informes técnicos internos tampoco**, por la razón que explica su §0 |
@@ -254,7 +254,7 @@ con su plan en `doc/`:
 | El núcleo RISC-V y los ESP32-C3 y C6 | `doc/analisis_esp32_riscv.md` | E0 a E11 y E13 hechas; E12, la radio paravirtual, pendiente (depende del análisis de la radio) |
 | El núcleo MSP430 y diez MSP430 con sus LaunchPad | `doc/analisis_msp430.md` | M0 a M12 hechas: los diez chips, sus BSL, la eZ-FET emulada con el firmware de TI y sus placas en la ventana |
 | Los puentes Wi-Fi y Bluetooth: módulos AT, procesadores de red, HCI y la radio del chip | `doc/analisis_wifi_bl.md` | Analizados; nada hecho |
-| Los chips lógicos discretos de la serie 7400, TTL y CMOS, con su dibujo de función y los bits sobre los hilos | `doc/analisis_logica_7400.md` | En la rama `logica`. L0 hecha: la ficha eléctrica de ocho familias, en `src/biblioteca/fuentes/ti/logica/`, transcrita a mano y contrastada con los PDF. Una muestra de los dibujos y su guion en `doc/logica_7400/` |
+| Los chips lógicos discretos de la serie 7400, TTL y CMOS, con su dibujo de función y los bits sobre los hilos | `doc/analisis_logica_7400.md` | En la rama `logica`. L0 y L1 hechas: la ficha eléctrica de ocho familias (`src/biblioteca/fuentes/ti/logica/`) y la pieza `Logica` con las 16 funciones de puertas (`doc/parts.md` §4.27, `make logica`). Una muestra de los dibujos y su guion en `doc/logica_7400/` |
 | El `contenido` de las memorias no volátiles: bytes de opción, OTP, TLV, BSL y registros del E4 | `doc/analisis_contenido.md` | Analizado, y hecho en cinco parches |
 | `mcu-sim-build`: placas y sistemas dibujados en vez de escritos | `doc/analisis_build.md` | Hecho: la biblioteca (`src/biblioteca`: las fichas de las piezas, el patillaje de los 65 MCU contrastado con sus datasheets, los conectores con nombre), el `<build>` en el XML, `--netlist`, el programa en `mcu-sim-gui` (G8 a G13) y los perfiles de conector en el simulador (B14: `perfil=`, `CN5.D13`, acoples compatibles) |
 

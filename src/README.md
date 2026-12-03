@@ -191,6 +191,7 @@ make -f Makefile.mcu-sim cryp         # los de AES/DES/TDES, tampoco
 make -f Makefile.mcu-sim serie        # el destino y el formato de un puente UART (P-14), tampoco
 make -f Makefile.mcu-sim rfc2217      # el codec de Telnet y RFC 2217 del puente, tampoco
 make -f Makefile.mcu-sim gui-proto    # el transporte con mcu-sim-gui, tampoco
+make -f Makefile.mcu-sim logica       # los chips logicos de la serie 7400, sin MCU (L1 de doc/analisis_logica_7400.md)
 make -f Makefile.mcu-sim gui-saludo   # el saludo con mcu-sim-gui, con el sim de verdad (Python)
 make -f Makefile.mcu-sim gui-marcha   # y con la simulacion en marcha (Python)
 make -f Makefile.mcu-sim gui-cnc      # la fresadora CNC por fases: cadena, motores, drivers y controladores (Python)

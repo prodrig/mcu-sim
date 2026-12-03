@@ -281,3 +281,14 @@ resolvieron así:
 | Electronics Notes | Las cifras de la ALS | Las mismas que las de la AS, y no las de su datasheet: la ALS de TI tiene IOL de 8 mA, IOH de −0,4 mA y tpd máximo de 11 ns | Las del datasheet. La página también da a la HCT una IOL de 8 mA (TI: 4 mA) y llama «TTL» a los niveles de la AHC, que son CMOS (los de la AHCT sí son TTL) |
 
 `doc/refs/logica/lecturas.md` guarda lo que se leyó antes de tener las copias.
+
+**Las funciones (L1).** El patillaje de `src/biblioteca/fuentes/ti/logica/
+funciones.xml` sale de la tabla «Pin Configuration and Functions» (encapsulado
+D/N de 14 patillas) de la hoja HC de TI de cada función, leída con la
+herramienta de lectura web el 03-12-2026: SN74HC02, HC03, HC04, HC05, HC08,
+HC10, HC11, HC14, HC20, HC27, HC32, HC86, HC125, HC126 y HC132; el del 00, de
+la del HC00 de arriba. Las del 03 y el 05 dicen además que la salida es de
+drenador abierto; las del 125 y el 126, que OE es activo a nivel bajo y alto,
+y que deshabilitada la salida es Z. La del SN74HC30 no se pudo leer (el sitio
+falló) y la del SN74LS30 que da TI no trae el patillaje: el 30 se dejó fuera.
+`descarga_logica.py` baja también estas hojas, a `doc/refs/logica/funciones/`.
