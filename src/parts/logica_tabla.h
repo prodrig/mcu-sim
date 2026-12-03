@@ -16,6 +16,8 @@ namespace stm32 {
 struct UmbralLogica { float vcc, vih_abs, vih_rel, vil_abs, vil_rel; };
 // Una resistencia de salida a una VCC.
 struct RoutLogica { float vcc, r; };
+// Los retardos a una VCC, en s: de 0 a 1 (tPLH) y de 1 a 0 (tPHL).
+struct RetardoLogica { float vcc, tplh, tphl; };
 
 struct FamiliaLogica {
     const char* nombre;        // "HC"
@@ -29,7 +31,7 @@ struct FamiliaLogica {
     const RoutLogica* alta;    unsigned n_alta;
     float caida;               // TTL: el nivel alto es VCC - caida
     float r_entrada;           // TTL: Thevenin de la entrada, a VCC - 0,7 V
-    float tpd;                 // s
+    const RetardoLogica* retardos; unsigned n_retardos;   // por VCC, se interpola
 };
 
 enum TipoPuerta { LogAnd, LogNand, LogOr, LogNor, LogXor, LogBuf, LogNot };
@@ -55,48 +57,56 @@ struct FuncionLogica {
     const PuertaLogica* puertas; unsigned n_puertas;
 };
 
-// AC (SCAS524G), tpd: tip a 5 V, CL 50 pF
+// AC (SCAS524G), tpd: 3.3 V: tip, CL 50 pF; 5 V: tip, CL 50 pF
 inline const UmbralLogica kUmbAC[] = {{3.0f, 2.1f, 0.0f, 0.9f, 0.0f}, {4.5f, 3.15f, 0.0f, 1.35f, 0.0f}, {5.5f, 3.85f, 0.0f, 1.65f, 0.0f}};
 inline const RoutLogica kBajaAC[] = {{3.0f, 36.6667f}, {4.5f, 18.3333f}, {5.5f, 18.3333f}};
 inline const RoutLogica kAltaAC[] = {{3.0f, 45.0f}, {4.5f, 30.8333f}, {5.5f, 30.8333f}};
-// ACT (SCAS523F), tpd: tip a 5 V, CL 50 pF
+inline const RetardoLogica kRetAC[] = {{3.3f, 7e-09f, 5.5e-09f}, {5.0f, 6e-09f, 4.5e-09f}};
+// ACT (SCAS523F), tpd: 5 V: tip, CL 50 pF
 inline const UmbralLogica kUmbACT[] = {{0.0f, 2.0f, 0.0f, 0.8f, 0.0f}};
 inline const RoutLogica kBajaACT[] = {{4.5f, 18.3333f}, {5.5f, 18.3333f}};
 inline const RoutLogica kAltaACT[] = {{4.5f, 30.8333f}, {5.5f, 30.8333f}};
-// AHC (SCLS227M), tpd: tip a 5 V, CL 50 pF
+inline const RetardoLogica kRetACT[] = {{5.0f, 5.5e-09f, 4e-09f}};
+// AHC (SCLS227M), tpd: 3.3 V: tip, CL 50 pF; 5 V: tip, CL 50 pF
 inline const UmbralLogica kUmbAHC[] = {{2.0f, 1.5f, 0.0f, 0.5f, 0.0f}, {3.0f, 2.1f, 0.0f, 0.9f, 0.0f}, {5.5f, 3.85f, 0.0f, 1.65f, 0.0f}};
 inline const RoutLogica kBajaAHC[] = {{3.0f, 110.0f}, {4.5f, 55.0f}};
 inline const RoutLogica kAltaAHC[] = {{3.0f, 130.0f}, {4.5f, 87.5f}};
-// ALS (SDAS187A), tpd: SIN TIPICO: max a 5 V, CL 50 pF
+inline const RetardoLogica kRetAHC[] = {{3.3f, 8e-09f, 8e-09f}, {5.0f, 5.2e-09f, 5.2e-09f}};
+// ALS (SDAS187A), tpd: 5 V: SIN TIPICO: max, CL 50 pF
 inline const UmbralLogica kUmbALS[] = {{0.0f, 2.0f, 0.0f, 0.8f, 0.0f}};
 inline const RoutLogica kBajaALS[] = {{4.5f, 62.5f}};
 inline const RoutLogica kAltaALS[] = {{5.0f, 41.6667f}};
-// HC (SCLS181H), tpd: tip a 4.5 V, CL 50 pF
+inline const RetardoLogica kRetALS[] = {{5.0f, 1.1e-08f, 8e-09f}};
+// HC (SCLS181H), tpd: 2 V: tip, CL 50 pF; 4.5 V: tip, CL 50 pF; 6 V: tip, CL 50 pF
 inline const UmbralLogica kUmbHC[] = {{2.0f, 1.5f, 0.0f, 0.5f, 0.0f}, {4.5f, 3.15f, 0.0f, 1.35f, 0.0f}, {6.0f, 4.2f, 0.0f, 1.8f, 0.0f}};
 inline const RoutLogica kBajaHC[] = {{4.5f, 82.5f}, {6.0f, 63.4615f}};
 inline const RoutLogica kAltaHC[] = {{4.5f, 165.0f}, {6.0f, 126.923f}};
-// HCT (SCLS062F), tpd: tip a 4.5 V, CL 50 pF
+inline const RetardoLogica kRetHC[] = {{2.0f, 4.5e-08f, 4.5e-08f}, {4.5f, 9e-09f, 9e-09f}, {6.0f, 8e-09f, 8e-09f}};
+// HCT (SCLS062F), tpd: 4.5 V: tip, CL 50 pF; 5.5 V: tip, CL 50 pF
 inline const UmbralLogica kUmbHCT[] = {{0.0f, 2.0f, 0.0f, 0.8f, 0.0f}};
 inline const RoutLogica kBajaHCT[] = {{5.5f, 82.5f}};
 inline const RoutLogica kAltaHCT[] = {{4.5f, 165.0f}};
-// LS (SDLS025D), tpd: tip a 5 V, CL 15 pF
+inline const RetardoLogica kRetHCT[] = {{4.5f, 1.1e-08f, 1.1e-08f}, {5.5f, 1e-08f, 1e-08f}};
+// LS (SDLS025D), tpd: 5 V: tip, CL 15 pF
 inline const UmbralLogica kUmbLS[] = {{0.0f, 2.0f, 0.0f, 0.8f, 0.0f}};
 inline const RoutLogica kBajaLS[] = {{4.75f, 62.5f}};
 inline const RoutLogica kAltaLS[] = {{5.0f, 182.5f}};
-// LVC (SCAS279U), tpd: tip a 3.3 V, CL 50 pF
+inline const RetardoLogica kRetLS[] = {{5.0f, 9e-09f, 1e-08f}};
+// LVC (SCAS279U), tpd: 1.8 V: tip, CL 30 pF; 2.5 V: tip, CL 30 pF; 2.7 V: tip, CL 50 pF; 3.3 V: tip, CL 50 pF
 inline const UmbralLogica kUmbLVC[] = {{1.65f, 0.0f, 0.65f, 0.0f, 0.35f}, {1.95f, 0.0f, 0.65f, 0.0f, 0.35f}, {2.3f, 1.7f, 0.0f, 0.7f, 0.0f}, {2.7f, 2.0f, 0.0f, 0.8f, 0.0f}, {3.6f, 2.0f, 0.0f, 0.8f, 0.0f}};
 inline const RoutLogica kBajaLVC[] = {{1.65f, 112.5f}, {2.3f, 87.5f}, {2.7f, 33.3333f}, {3.0f, 22.9167f}};
 inline const RoutLogica kAltaLVC[] = {{1.65f, 112.5f}, {2.3f, 75.0f}, {2.7f, 41.6667f}, {3.0f, 33.3333f}};
+inline const RetardoLogica kRetLVC[] = {{1.8f, 6e-09f, 6e-09f}, {2.5f, 4.6e-09f, 4.6e-09f}, {2.7f, 4.3e-09f, 4.3e-09f}, {3.3f, 3.5e-09f, 3.5e-09f}};
 
 inline const FamiliaLogica kFamiliasLogica[] = {
-    {"AC", "SCAS524G", false, 2.0f, 5.0f, 6.0f, -1.0f, false, kUmbAC, 3, kBajaAC, 3, kAltaAC, 3, 0.0f, 0.0f, 6e-09f},
-    {"ACT", "SCAS523F", false, 4.5f, 5.0f, 5.5f, -1.0f, true, kUmbACT, 1, kBajaACT, 2, kAltaACT, 2, 0.0f, 0.0f, 5.5e-09f},
-    {"AHC", "SCLS227M", false, 2.0f, 5.0f, 5.5f, 5.5f, false, kUmbAHC, 3, kBajaAHC, 2, kAltaAHC, 2, 0.0f, 0.0f, 5.2e-09f},
-    {"ALS", "SDAS187A", true, 4.5f, 5.0f, 5.5f, 7.0f, true, kUmbALS, 1, kBajaALS, 1, kAltaALS, 1, 2.0f, 39000.0f, 1.1e-08f},
-    {"HC", "SCLS181H", false, 2.0f, 5.0f, 6.0f, -1.0f, false, kUmbHC, 3, kBajaHC, 2, kAltaHC, 2, 0.0f, 0.0f, 9e-09f},
-    {"HCT", "SCLS062F", false, 4.5f, 5.0f, 5.5f, -1.0f, true, kUmbHCT, 1, kBajaHCT, 1, kAltaHCT, 1, 0.0f, 0.0f, 1.1e-08f},
-    {"LS", "SDLS025D", true, 4.75f, 5.0f, 5.25f, 7.0f, true, kUmbLS, 1, kBajaLS, 1, kAltaLS, 1, 1.6f, 9750.0f, 1e-08f},
-    {"LVC", "SCAS279U", false, 1.65f, 3.3f, 3.6f, 5.5f, false, kUmbLVC, 5, kBajaLVC, 4, kAltaLVC, 4, 0.0f, 0.0f, 3.5e-09f},
+    {"AC", "SCAS524G", false, 2.0f, 5.0f, 6.0f, -1.0f, false, kUmbAC, 3, kBajaAC, 3, kAltaAC, 3, 0.0f, 0.0f, kRetAC, 2},
+    {"ACT", "SCAS523F", false, 4.5f, 5.0f, 5.5f, -1.0f, true, kUmbACT, 1, kBajaACT, 2, kAltaACT, 2, 0.0f, 0.0f, kRetACT, 1},
+    {"AHC", "SCLS227M", false, 2.0f, 5.0f, 5.5f, 5.5f, false, kUmbAHC, 3, kBajaAHC, 2, kAltaAHC, 2, 0.0f, 0.0f, kRetAHC, 2},
+    {"ALS", "SDAS187A", true, 4.5f, 5.0f, 5.5f, 7.0f, true, kUmbALS, 1, kBajaALS, 1, kAltaALS, 1, 2.0f, 39000.0f, kRetALS, 1},
+    {"HC", "SCLS181H", false, 2.0f, 5.0f, 6.0f, -1.0f, false, kUmbHC, 3, kBajaHC, 2, kAltaHC, 2, 0.0f, 0.0f, kRetHC, 3},
+    {"HCT", "SCLS062F", false, 4.5f, 5.0f, 5.5f, -1.0f, true, kUmbHCT, 1, kBajaHCT, 1, kAltaHCT, 1, 0.0f, 0.0f, kRetHCT, 2},
+    {"LS", "SDLS025D", true, 4.75f, 5.0f, 5.25f, 7.0f, true, kUmbLS, 1, kBajaLS, 1, kAltaLS, 1, 1.6f, 9750.0f, kRetLS, 1},
+    {"LVC", "SCAS279U", false, 1.65f, 3.3f, 3.6f, 5.5f, false, kUmbLVC, 5, kBajaLVC, 4, kAltaLVC, 4, 0.0f, 0.0f, kRetLVC, 4},
 };
 inline constexpr unsigned kNFamiliasLogica = 8;
 

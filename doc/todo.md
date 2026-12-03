@@ -1278,7 +1278,9 @@ Lo que la pieza no hace todavía, del nivel A:
 * el **consumo**: el chip no carga su VCC;
 * la **histéresis propia de las Schmitt** (14, 132): usa VIL y VIH de la
   familia, más estrecha por abajo que la del HC14;
-* el **retardo según VCC**: es el de la ficha, a la VCC nominal;
+* los **tiempos de habilitación** del 125 y el 126 (tPZH, tPZL, tPHZ, tPLZ):
+  usa tPLH, tPHL y el mayor de los dos; y el **retardo propio de cada
+  función**: todas usan el del 00 de su familia;
 * la **matriz de qué función existe en qué familia**: deja pedir un 74LVC132;
 * las funciones de las que no se transcribió la hoja: 01, 07, 09, 12, 21, 30
   y 266.

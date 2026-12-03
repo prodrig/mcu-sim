@@ -2,6 +2,8 @@
 # Columnas del SN74 (-40 a 85 C). Transcrita a mano y CONTRASTADA con el PDF
 # (doc/refs/logica/sn74hct00.pdf) el 03-12-2026.
 # La tabla 5.4 da VOH a VCC = 4,5 V y VOL a VCC = 5,5 V: se transcribe asi.
+# tpd: la hoja da uno solo, «el mayor de tPLH y tPHL» (figura 6-2): se toma
+# para los dos sentidos.
 documento SCLS062F
 revision F 2022-10
 familia HCT
@@ -13,5 +15,5 @@ ii 5.5 1u                       # ±1000 nA
 dicc 2.9m                       # por entrada a nivel TTL (0,5 o 2,4 V)
 baja 5.5 4m 0.33
 alta 4.5 -4m 3.84
-tpd 4.5 50p 11n 25n
-tpd 5.5 50p 10n 22n
+tpd 4.5 50p 11n 25n 11n 25n
+tpd 5.5 50p 10n 22n 10n 22n

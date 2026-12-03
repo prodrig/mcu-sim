@@ -16,7 +16,8 @@
 //      LS -> HCT es 1; el fan-out de 20 entradas LS; LVC a 3,3 V -> HC a 5 V
 //      es X; 5 V en un LVC a 3,3 V vale y en un HC a 3,3 V es una alarma; una
 //      entrada al aire, X en CMOS y 1 en TTL; y el umbral típico.
-//   3. EL RETARDO: la salida cambia tpd después, y un pulso más corto no pasa.
+//   3. EL RETARDO: tPLH al subir y tPHL al bajar, interpolados en VCC entre
+//      las filas de la hoja; y un pulso más corto que el retardo no pasa.
 //   4. UN LAZO: el biestable SR de dos NAND.
 //   5. LA ALIMENTACIÓN: sin VCC todo es Z; fuera de rango, la alarma.
 //   6. LO QUE SE OBSERVA: «conmutando» con un reloj de 1 MHz, Schmitt, colector
@@ -123,7 +124,7 @@ static const char* txt(unsigned char n) {
 struct Montaje {
     std::vector<std::unique_ptr<Chip>> tabla;   // familia x funcion
     std::unique_ptr<Chip> ls_a, hc_b, hct_b, hc_tip, lvc_a, hc_c, lvc_d, hc33_d,
-        hc_aire, ls_aire, hc_t, sr, hc_pot, hc_osc, hc14, ls03;
+        hc_aire, ls_aire, hc_t, sr, hc_pot, hc_osc, hc14, ls03, ls_t, ac_t, ac_t2, hc_t3;
     std::vector<std::unique_ptr<Chip>> carga;   // las 20 entradas LS
     std::unique_ptr<Chip> ls_fan;
     analog_net_if *n_ls, *n_fan, *n_lvc, *n_bus;
@@ -174,6 +175,10 @@ static void monta() {
     M->ls_aire.reset(new Chip("LSAIRE", "74LS04", 5.0, false, {}, {1}));
     // El retardo
     M->hc_t.reset(new Chip("HCT_RET", "74HC00", 5.0, false));
+    M->hc_t3.reset(new Chip("HC3_RET", "74HC00", 3.0, false));
+    M->ls_t.reset(new Chip("LS_RET", "74LS00", 5.0, false));
+    M->ac_t.reset(new Chip("AC_RET", "74AC00", 5.0, false));
+    M->ac_t2.reset(new Chip("AC4_RET", "74AC00", 4.15, false));
     // El biestable SR: 1A = /S, 1B = 2Y, 2A = /R, 2B = 1Y
     {
         analog_net_if* q = nodo();
@@ -314,22 +319,53 @@ SC_MODULE(Estimulo) {
                   "una entrada LS al aire es 1");
     }
 
-    void retardo() {
-        grupo("3. El retardo, inercial");
-        Chip& c = *M->hc_t;                 // 1Y = /(1A 1B)
-        c.pon(1, 0); c.pon(2, 1);
+    // Cuánto tarda la salida 1Y de un 00 (con 1B a 1) en cambiar cuando 1A
+    // pasa a `a`: con 1A a 1 baja (tPHL), con 1A a 0 sube (tPLH). Se mira
+    // cada 10 ps, así que mide hasta 10 ps de más: la salida cambia en un
+    // ciclo delta después del suceso, y el sondeo la ve en el siguiente paso.
+    double mide(Chip& c, int a) {
+        const sc_time t0 = sc_core::sc_time_stamp();
+        const unsigned char quiere = a ? N0 : N1;
+        c.pon(1, a);
+        for (unsigned k = 0; k < 20000 && c.nivel(3) != quiere; ++k) wait(10, sc_core::SC_PS);
+        const double ns = (sc_core::sc_time_stamp() - t0).to_seconds() * 1e9;
         wait(1, SC_US);
-        const sc_time tpd = c.u->tpd();
-        comprueba(tpd == sc_time(9, SC_NS), "el tpd del HC es 9 ns (el tipico de la hoja)");
+        return ns;
+    }
+    bool cerca(double a, double b) { return std::fabs(a - b) < 0.015; }
+
+    void retardo() {
+        grupo("3. El retardo: tPLH y tPHL, interpolados en VCC, e inercial");
+        char m[200];
+        struct Caso { Chip* c; const char* que; double lh, hl; };
+        const Caso casos[] = {
+            {M->ls_t.get(),  "74LS00 a 5 V: tPLH 9 ns y tPHL 10 ns, los de la hoja", 9.0, 10.0},
+            {M->ac_t.get(),  "74AC00 a 5 V: tPLH 6 ns y tPHL 4,5 ns", 6.0, 4.5},
+            {M->ac_t2.get(), "74AC00 a 4,15 V: a medio camino de las filas de 3,3 y 5 V, 6,5 y 5 ns", 6.5, 5.0},
+            {M->hc_t.get(),  "74HC00 a 5 V: entre 9 ns (4,5 V) y 8 ns (6 V), 8,667 ns", 8.0 + 2.0 / 3.0, 8.0 + 2.0 / 3.0},
+            {M->hc_t3.get(), "74HC00 a 3 V: entre 45 ns (2 V) y 9 ns (4,5 V), 30,6 ns", 30.6, 30.6},
+        };
+        for (const Caso& k : casos) {
+            Chip& c = *k.c;
+            c.pon(2, 1);
+            c.pon(1, 0);
+            wait(1, SC_US);
+            const double hl = mide(c, 1);
+            const double lh = mide(c, 0);
+            std::snprintf(m, sizeof m, "%s (mide %.3f y %.3f)", k.que, lh, hl);
+            comprueba(cerca(lh, k.lh) && cerca(hl, k.hl) &&
+                      cerca(c.u->tplh().to_seconds() * 1e9, k.lh) &&
+                      cerca(c.u->tphl().to_seconds() * 1e9, k.hl), m);
+        }
+        comprueba(M->ls_t->u->tpd() == M->ls_t->u->tphl(),
+                  "tpd() es el mayor de los dos: el que se usa para ir a Z o a X");
+
+        Chip& c = *M->hc_t;                 // 1Y = /(1A 1B), con 1B a 1 y 1A a 1
         c.pon(1, 1);
-        wait(tpd - sc_time(1, SC_NS));
-        const bool antes = c.nivel(3) == N1;
-        wait(2, SC_NS);
-        comprueba(antes && c.nivel(3) == N0, "la salida cambia tpd despues de la entrada, no antes");
         wait(1, SC_US);
         c.pon(1, 0);
         wait(5, SC_NS);
-        c.pon(1, 1);                        // un pulso de 5 ns, mas corto que tpd
+        c.pon(1, 1);                        // un pulso de 5 ns, mas corto que el retardo
         bool quieta = true;
         for (unsigned k = 0; k < 40; ++k) {
             wait(1, SC_NS);
@@ -344,7 +380,7 @@ SC_MODULE(Estimulo) {
             wait(1, SC_NS);
             paso = paso || c.nivel(3) == N1;
         }
-        comprueba(paso && c.nivel(3) == N0, "y uno de 12 ns, mas largo que tpd, si: sale un pulso");
+        comprueba(paso && c.nivel(3) == N0, "y uno de 12 ns, mas largo que el retardo, si: sale un pulso");
     }
 
     void lazo() {

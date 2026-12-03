@@ -7,6 +7,8 @@
 # como «IOH»: errata, son IOL.
 # Tolera: VI recomendada de 0 a 5,5 V con cualquier VCC, y 7 V de maximo
 # absoluto.
+# tpd: tPLH y tPHL por separado (5.6 y 5.7), y la hoja les da los mismos
+# valores. A 3,3 y 5 V, con 15 y 50 pF.
 documento SCLS227M
 revision M 2024-05
 familia AHC
@@ -21,7 +23,7 @@ baja 3 4m 0.44                  # 0,5 de -40 a 125 C
 baja 4.5 8m 0.44
 alta 3 -4m 2.48
 alta 4.5 -8m 3.8
-tpd 3.3 15p 5.5n 9.5n
-tpd 3.3 50p 8n 13n
-tpd 5 15p 3.7n 6.5n
-tpd 5 50p 5.2n 8.5n
+tpd 3.3 15p 5.5n 9.5n 5.5n 9.5n
+tpd 3.3 50p 8n 13n 8n 13n
+tpd 5 15p 3.7n 6.5n 3.7n 6.5n
+tpd 5 50p 5.2n 8.5n 5.2n 8.5n

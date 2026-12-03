@@ -149,20 +149,33 @@ def tolera(d):
 
 
 # -- Retardo ---------------------------------------------------------------
-# El típico a la VCC nominal (o a la más cercana), con CL = 50 pF si la hoja
-# la da —es la carga de casi todas, y así se comparan— y si no, con la que
-# dé. Sin típico, el máximo, y se dice.
+# Una fila por cada VCC de la hoja, con tPLH y tPHL por separado: el típico
+# de cada uno, y sin típico (la ALS), el máximo, y se dice. De las cargas que
+# dé la hoja a esa VCC, la más cercana a 50 pF —la de casi todas, y así se
+# comparan—. La pieza interpola en VCC entre las filas, y fuera de ellas se
+# queda con la más cercana. Una fila de la hoja:
+#   tpd VCC CL tPLH_tip tPLH_max tPHL_tip tPHL_max      (- si no lo da)
+def retardos(d):
+    filas = [(float(v[0]), v[1], num(v[2]), num(v[3]), num(v[4]), num(v[5])) for v in d["tpd"]]
+    out = []
+    for vcc in sorted({f[0] for f in filas}):
+        cand = [f for f in filas if f[0] == vcc]
+        cand.sort(key=lambda f: abs(num(f[1]) - 50e-12) if f[1] != "?" else 1.0)
+        _, cl, lh_t, lh_m, hl_t, hl_m = cand[0]
+        cl_txt = "CL ?" if cl == "?" else "CL %g pF" % (num(cl) * 1e12)
+        if lh_t is not None and hl_t is not None:
+            out.append((vcc, lh_t, hl_t, "tip, %s" % cl_txt))
+        else:
+            out.append((vcc, lh_m, hl_m, "SIN TIPICO: max, %s" % cl_txt))
+    return out
+
+
+# El de la VCC nominal (o la más cercana), el mayor de los dos sentidos: para
+# las tablas de un vistazo
 def retardo(d):
     vnom = float(d["vcc"][1])
-    filas = [(float(v[0]), v[1], num(v[2]), num(v[3])) for v in d["tpd"]]
-    c = min({f[0] for f in filas}, key=lambda x: abs(x - vnom))
-    cand = [f for f in filas if f[0] == c]
-    cand.sort(key=lambda f: abs(num(f[1]) - 50e-12) if f[1] != "?" else 1.0)
-    vcc, cl, tip, mx = cand[0]
-    cl_txt = "CL ?" if cl == "?" else "CL %g pF" % (num(cl) * 1e12)
-    if tip is not None:
-        return tip, "tip a %g V, %s" % (vcc, cl_txt)
-    return mx, "SIN TIPICO: max a %g V, %s" % (vcc, cl_txt)
+    vcc, lh, hl, nota = min(retardos(d), key=lambda r: abs(r[0] - vnom))
+    return max(lh, hl), "%s a %g V" % (nota, vcc)
 
 
 def f3(x):
@@ -181,7 +194,7 @@ def genera():
            "#   salida baja|alta VCC R_ohm   (alta: Thevenin a VCC; TTL: a VCC - caida)",
            "#   caida V                      (solo TTL)",
            "#   entrada R_ohm                (solo TTL: Thevenin a VCC - 0,7)",
-           "#   tpd S",
+           "#   tpd VCC tPLH tPHL            (una fila por VCC de la hoja; se interpola)",
            ""]
     for fichero in sorted(glob.glob(os.path.join(DIR, "*.datos"))):
         d = lee(fichero)
@@ -209,8 +222,9 @@ def genera():
             out.append("  entrada %s   # %s" % (f3(r), nota))
         else:
             out.append("  # entrada: %s" % nota)
-        t, nota = retardo(d)
-        out.append("  tpd %sn   # %s" % (("%.3g" % (t * 1e9)), nota))
+        for vcc, lh, hl, nota in retardos(d):
+            out.append("  tpd %g %sn %sn   # tPLH, tPHL; %s" % (vcc, "%.3g" % (lh * 1e9),
+                                                              "%.3g" % (hl * 1e9), nota))
         out.append("")
     return "\n".join(out)
 

@@ -7,7 +7,8 @@ contrastada con sus PDF (`doc/fuentes.md` §5). **L1 hecha** (§10): la pieza
 `Logica` con las 16 funciones del nivel A en las 8 familias, y su prueba,
 `make logica`. **L2 hecha** (§11): una placa por chip en `placas/logica/`,
 con el dibujo de su función, y su comprobación en `make gui-sistema` (C24). Lo
-siguiente es L3, en `mcu-sim-gui`. La muestra del análisis sigue en
+siguiente es L3, en `mcu-sim-gui`. Desde §12, los retardos son dos —tPLH y
+tPHL— e interpolados en VCC. La muestra del análisis sigue en
 `doc/logica_7400/` (§6); el generador de verdad es
 `src/biblioteca/herramientas/dibuja_logica.py`.
 
@@ -140,20 +141,20 @@ rango de temperatura del SN74, salvo el retardo:
 | Entrada TTL | {VCC − 0,7, R}, con R = (VCC − 0,7 − 0,4)/\|IIL\|: da IIL a 0,4 V. Reproduce el fan-out y deja a 1 una entrada al aire. A nivel alto saca corriente cuando la de verdad mete IIH (20 µA): el error cae del lado del 1 y no cambia el nivel |
 | Entrada CMOS | Sin carga (II, de microamperios) |
 | Tolera | Si el máximo de VI es una tensión fija y no «VCC»: AHC y LVC (5,5 V), LS y ALS (7 V) |
-| Retardo | El típico (el mayor de tPLH y tPHL) a la VCC nominal, o a la más cercana, con CL = 50 pF si la hoja la da; sin típico (solo la ALS), el máximo, y se dice |
+| Retardo | tPLH y tPHL por separado, una fila por cada VCC de la hoja, con CL = 50 pF si la hoja la da (o la carga más cercana); el típico de cada uno, y sin típico (solo la ALS), el máximo, y se dice. La pieza interpola en VCC entre las filas (§12) |
 
 **El resultado**, a la VCC nominal:
 
-| Familia | Doc. TI | VCC | VIH / VIL | R_baja | Salida alta | Entrada | Tolera | tpd |
+| Familia | Doc. TI | VCC | VIH / VIL | R_baja | Salida alta | Entrada | Tolera | tPLH / tPHL |
 | :--- | :--- | :--- | :--- | ---: | :--- | :--- | :---: | ---: |
-| LS | SDLS025D | 4,75–5,25 | 2,0 / 0,8 | 62,5 Ω | VCC − 1,6 V, 182 Ω | 9,75 kΩ | sí | 10 ns |
-| ALS | SDAS187A | 4,5–5,5 | 2,0 / 0,8 | 62,5 Ω | VCC − 2 V, 41,7 Ω | 39 kΩ | sí | 11 ns (máx.) |
-| HC | SCLS181H | 2–6 | 3,50 / 1,50 | 76 Ω | VCC, 152 Ω | — | no | 9 ns (4,5 V) |
-| HCT | SCLS062F | 4,5–5,5 | 2,0 / 0,8 | 82,5 Ω | VCC, 165 Ω | — | no | 11 ns (4,5 V) |
-| AC | SCAS524G | 2–6 | 3,50 / 1,50 | 18,3 Ω | VCC, 30,8 Ω | — | no | 6 ns |
-| ACT | SCAS523F | 4,5–5,5 | 2,0 / 0,8 | 18,3 Ω | VCC, 30,8 Ω | — | no | 5,5 ns |
-| AHC | SCLS227M | 2–5,5 | 3,50 / 1,50 | 55 Ω (4,5 V) | VCC, 87,5 Ω (4,5 V) | — | sí | 5,2 ns |
-| LVC | SCAS279U | 1,65–3,6 | 2,0 / 0,8 (3,3 V) | 22,9 Ω (3 V) | VCC, 33,3 Ω (3 V) | — | sí | 3,5 ns |
+| LS | SDLS025D | 4,75–5,25 | 2,0 / 0,8 | 62,5 Ω | VCC − 1,6 V, 182 Ω | 9,75 kΩ | sí | 9 / 10 ns (15 pF) |
+| ALS | SDAS187A | 4,5–5,5 | 2,0 / 0,8 | 62,5 Ω | VCC − 2 V, 41,7 Ω | 39 kΩ | sí | 11 / 8 ns (máx.) |
+| HC | SCLS181H | 2–6 | 3,50 / 1,50 | 76 Ω | VCC, 152 Ω | — | no | 9 / 9 ns (4,5 V) |
+| HCT | SCLS062F | 4,5–5,5 | 2,0 / 0,8 | 82,5 Ω | VCC, 165 Ω | — | no | 11 / 11 ns (4,5 V) |
+| AC | SCAS524G | 2–6 | 3,50 / 1,50 | 18,3 Ω | VCC, 30,8 Ω | — | no | 6 / 4,5 ns |
+| ACT | SCAS523F | 4,5–5,5 | 2,0 / 0,8 | 18,3 Ω | VCC, 30,8 Ω | — | no | 5,5 / 4 ns |
+| AHC | SCLS227M | 2–5,5 | 3,50 / 1,50 | 55 Ω (4,5 V) | VCC, 87,5 Ω (4,5 V) | — | sí | 5,2 / 5,2 ns |
+| LVC | SCAS279U | 1,65–3,6 | 2,0 / 0,8 (3,3 V) | 22,9 Ω (3 V) | VCC, 33,3 Ω (3 V) | — | sí | 3,5 / 3,5 ns |
 
 (En HC, las R a 5 V son interpolaciones entre las filas de 4,5 y 6 V; las
 demás, las de la fila. `familias.modelo` lleva todas las filas.)
@@ -463,7 +464,7 @@ un sistema con un MCU, con los bits sobre los hilos.
 | Las funciones del nivel A, con su patillaje | `src/biblioteca/fuentes/ti/logica/funciones.xml`: 00, 02, 03, 04, 05, 08, 10, 11, 14, 20, 27, 32, 86, 125, 126 y 132. El patillaje, de la hoja HC de TI de cada una, leída el 03-12-2026 (`doc/fuentes.md` §5) |
 | La tabla de C++ | `src/parts/logica_tabla.h`, **generada** por `biblioteca/herramientas/genera_logica.py` desde los `.datos` y `funciones.xml`, con las reglas de `deriva_familias.py` (se importan, no se copian). `make biblioteca-logica` la regenera; `make biblioteca-comprueba` mira que esté al día |
 | La pieza | `src/parts/logica.h`, y su ficha y su creador en `parts/netlist_parts.h` |
-| La prueba | `src/verif/prueba_logica.cpp`, `make logica`: 40 comprobaciones, entre ellas 2272 combinaciones de entradas (las 16 funciones en las 8 familias). En el CI, en el trabajo `linux` |
+| La prueba | `src/verif/prueba_logica.cpp`, `make logica`: 40 comprobaciones (44 desde §12), entre ellas 2272 combinaciones de entradas (las 16 funciones en las 8 familias). En el CI, en el trabajo `linux` |
 | La biblioteca de `mcu-sim-build` | `Logica.pieza.xml` y `Logica.forma.xml`, con el generador `logica`: su dibujo depende de `ref`, como el de un `Conector` de sus filas |
 
 **Las patillas, por número o por nombre.** La ficha las declara como las de
@@ -485,8 +486,8 @@ el XML de una placa por chip (L2) suelde las patillas del DIP por número.
   queda para cuando se transcriban sus hojas.
 * **`umbral="tipico"`**: un punto, VCC/2 en CMOS y 1,4 V en TTL y en las
   «T»; las Schmitt, a 0,56 y 0,36 VCC (los típicos del HC14 a 4,5 V a 25 °C).
-* **El retardo, a la VCC que haya, es el de la ficha**: no se escala con
-  VCC. Un HC a 2 V tarda 45 ns, no 9; está en el `.datos` y no se usa.
+* **El retardo** era uno por familia, el mayor de tPLH y tPHL, sin escalar
+  con VCC. Desde el 03-12-2026 son dos e interpolados en VCC: §12.
 * **La sobretensión** avisa una vez por chip (SC_REPORT_WARNING), y el
   observable sigue el estado.
 
@@ -523,6 +524,80 @@ dentro. Lo que la ventana pintará sobre `U1.<patilla>` es la fase L3.
 con `--familias`, o cambiando el `ref=`; el dibujo solo cambia de rótulo); el
 dibujo de bloque para los niveles B y C (el del 595 de la muestra de §6) llega
 con L4 y L5.
+
+## 12. tPLH y tPHL, interpolados en VCC
+
+**03-12-2026**, tras L2. Hasta aquí la pieza tenía un retardo por familia, el
+mayor de los dos sentidos a la VCC nominal. Ahora:
+
+* **Los `.datos` guardan los dos sentidos** en cada fila de la tabla de
+  conmutación: `tpd VCC CL tPLH_tip tPLH_max tPHL_tip tPHL_max`, contrastados
+  otra vez con los PDF. Donde la hoja da un solo `tpd` —HC y HCT lo definen
+  como «el mayor de tPLH y tPHL», y la LVC da uno— se toma para los dos.
+* **`familias.modelo` y `logica_tabla.h` llevan una fila por VCC**: el típico
+  de cada sentido con la carga más cercana a 50 pF (en la LVC, 30 pF a 1,8 y
+  2,5 V, que es la que da la hoja), y en la ALS, sin típico, el máximo.
+* **La pieza elige por el sentido** del cambio que programa: tPLH al ir a 1,
+  tPHL al ir a 0, y el mayor de los dos al ir a Z o a X. **Interpola en
+  VCC** entre las filas, con la VCC del momento en que programa el cambio, y
+  fuera de ellas se queda con la más cercana. `tpd=` sigue valiendo para los
+  dos; `tplh()`, `tphl()` y `tpd()` (el mayor) los dicen desde C++.
+* **Lo que se mueve**: el HC a 5 V tarda 8,67 ns (entre 9 a 4,5 V y 8 a 6 V),
+  no 9; a 3 V, 30,6 ns. La LS sube en 9 ns y baja en 10; la AC a 5 V, 6 y
+  4,5; la ACT, 5,5 y 4; la ALS, 11 y 8.
+* **La prueba**: el grupo 3 de `make logica` mide los dos sentidos en LS, AC
+  a 5 y a 4,15 V (a medio camino de sus filas) y HC a 5 y a 3 V, contra la
+  tabla, con un sondeo de 10 ps. 44 comprobaciones.
+
+## 13. Lo que haría falta para dos ampliaciones
+
+**Los tiempos de habilitación** (tPZH, tPZL, tPHZ, tPLZ) de los 125 y 126, o
+de cualquier salida de tres estados:
+
+1. **Los datos son de la función, no de la familia**: el 00 no tiene
+   habilitación. Haría falta una hoja por función y familia (el SN74HC125, el
+   SN74LS125...) y, con ella, un `.datos` de función —`SN74HC125.datos`— con
+   una línea nueva, `hab VCC CL tPZH tPZL tPHZ tPLZ` (típico y máximo de
+   cada uno), y, si se quiere, sus propios tPLH y tPHL de datos. La pieza
+   seguiría con los del 00 cuando no haya hoja de la función.
+2. **La tabla** llevaría una lista de (familia, función) con sus filas de
+   habilitación (y de retardo propio); `genera_logica.py` la escribiría como
+   las demás.
+3. **En `logica.h`, el retardo dependería de dónde viene la salida y a dónde
+   va**: de Z a 1, tPZH; de Z a 0, tPZL; de 1 a Z, tPHZ; de 0 a Z, tPLZ; entre
+   0 y 1, tPLH o tPHL; con X por medio, el mayor. Hoy `retardo_a()` solo mira
+   a dónde va; pasaría a mirar también `aplicado_`, que ya está. El retardo
+   inercial no cambia.
+4. **La prueba** mediría los cuatro en un 74HC125 contra su hoja.
+
+Es poco código; lo que cuesta es transcribir y contrastar las hojas de cada
+función de tres estados en cada familia.
+
+**Una familia del usuario**, con sus umbrales, corrientes y retardos. Dos
+maneras, que se pueden tener las dos:
+
+* **Por pieza, con atributos que pisan la familia**: `vih=`, `vil=`,
+  `r_alta=`, `r_baja=`, `caida=`, `r_entrada=` (o `iil=`), `tplh=`, `tphl=`,
+  `vcc_min=`, `vcc_max=`, `vi_max=`... Cada uno, un valor, sin depender de
+  VCC. Cambia la ficha y el creador (`netlist_parts.h`), `OpcionesLogica` y
+  los sitios de `logica.h` que leen la familia, con sus errores (VIH por
+  encima de VIL, R mayores que 0...). Es lo más barato, y sirve para un «¿y
+  si esta salida fuera más débil?».
+* **Una familia entera, con el formato de la biblioteca**: un `.datos` del
+  usuario junto a su placa, `familia="mi_familia.datos"` (o un
+  `<familia_logica>` dentro del XML, con las mismas líneas). Tiene filas por
+  VCC, como las de TI, y se interpola igual. Hace falta: (1) leer el `.datos`
+  en C++ —hoy solo lo lee Python— y pasar a C++ las reglas de
+  `deriva_familias.py` (umbrales, Thevenin de salida, entrada TTL, retardos;
+  unas 150 líneas); (2) que la familia deje de ser solo una tabla estática:
+  `Logica` guarda hoy una referencia a una `FamiliaLogica` de
+  `logica_tabla.h`, y tendría que poder ser dueña de una construida al leer
+  la placa, con sus vectores; (3) validarla con mensajes que digan qué línea
+  y por qué; (4) la ficha, `doc/parts.md` y una prueba con una familia
+  inventada que reproduzca la HC.
+
+Recomiendo empezar por los atributos y dejar el `.datos` del usuario para
+cuando alguien necesite una familia que no esté en la biblioteca.
 
 ## Fuentes
 

@@ -6,6 +6,8 @@
 # de VCC, y la ICC maxima de la misma tabla es 20 uA: no caben 1000 uA.
 # CL: la tabla de conmutacion no la da, ni la figura 7-1; la seccion de
 # aplicacion dice que con 50 pF o menos se cumplen todas las cifras de la hoja.
+# tpd: la hoja da uno solo, «el mayor de tPLH y tPHL» (figura 7-2): se toma
+# para los dos sentidos.
 documento SCLS181H
 revision H 2021-08
 familia HC
@@ -20,6 +22,6 @@ baja 4.5 4m 0.33                # 0,26 a 25 C
 baja 6 5.2m 0.33
 alta 4.5 -4m 3.84               # 3,98 a 25 C
 alta 6 -5.2m 5.34
-tpd 2 50p 45n 115n
-tpd 4.5 50p 9n 23n
-tpd 6 50p 8n 20n
+tpd 2 50p 45n 115n 45n 115n
+tpd 4.5 50p 9n 23n 9n 23n
+tpd 6 50p 8n 20n 8n 20n

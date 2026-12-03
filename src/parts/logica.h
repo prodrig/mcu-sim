@@ -37,10 +37,14 @@
 //     de la hoja, sigue funcionando y lo dice (`fuera_de_rango`).
 //   * Una entrada por encima de lo que admite —VCC + 0,5 V, o la tensión fija
 //     de las familias que toleran— es la alarma `sobretension`.
-//   * EL RETARDO es INERCIAL (§5.4): un cambio de salida se aplica tpd después
-//     de que cambie lo que lo causa, y si la causa vuelve antes, no se aplica.
-//     Con tpd = 0 se aplica en el ciclo delta siguiente; un lazo combinacional
-//     (dos NAND cruzadas) necesita tpd > 0.
+//   * EL RETARDO es INERCIAL (§5.4): un cambio de salida se aplica un retardo
+//     después de que cambie lo que lo causa, y si la causa vuelve antes, no se
+//     aplica. Hay dos, los de la hoja: tPLH para subir (a 1) y tPHL para bajar
+//     (a 0); a Z o a X, el mayor de los dos. Los dos se INTERPOLAN EN VCC
+//     entre las filas de la hoja (un HC tarda 9 ns a 4,5 V y 45 ns a 2 V), y
+//     fuera de ellas se quedan con la más cercana. Con `tpd=` los dos valen lo
+//     mismo; con 0 se aplica en el ciclo delta siguiente, y un lazo
+//     combinacional (dos NAND cruzadas) necesita más de 0.
 //
 // LO QUE DEJA VER (§5.3): un observable por patilla con señal —las de VCC y
 // GND no— con el nombre de la hoja (`1A`, `1Y`, `1OE`) y la unidad `nivel`:
@@ -117,7 +121,7 @@ inline std::string funciones_logica_texto() {
 
 struct OpcionesLogica {
     bool   tipico = false;     // umbral="tipico"
-    double tpd    = -1.0;      // s; < 0: el de la familia
+    double tpd    = -1.0;      // s, para los dos sentidos; < 0: los de la familia
 };
 
 SC_MODULE(Logica), public ExtPartBase {
@@ -127,7 +131,6 @@ public:
     Logica(sc_core::sc_module_name nm, const FamiliaLogica& fam, const FuncionLogica& fun,
            const std::vector<analog_net_if*>& nets, const OpcionesLogica& op = {})
         : sc_core::sc_module(nm), ExtPartBase("Logica", nm), fam_(fam), fun_(fun), op_(op) {
-        tpd_ = sc_core::sc_time(op.tpd >= 0.0 ? op.tpd : double(fam.tpd), sc_core::SC_SEC);
         const unsigned n = fun.patillas;
         net_.assign(n + 1, nullptr);
         for (unsigned p = 1; p <= n && p < nets.size(); ++p) net_[p] = nets[p];
@@ -188,7 +191,11 @@ public:
     bool   encendido() const { return encendido_; }
     bool   sobretension() const { return sobretension_; }
     unsigned sobretensiones() const { return n_sobretension_; }
-    sc_core::sc_time tpd() const { return tpd_; }
+    // Los retardos a la VCC de ahora: de subida (tPLH), de bajada (tPHL), y el
+    // mayor de los dos, que es el que se usa para ir a Z o a X
+    sc_core::sc_time tplh() const { return retardo_a(N1); }
+    sc_core::sc_time tphl() const { return retardo_a(N0); }
+    sc_core::sc_time tpd()  const { return retardo_a(NX); }
     // Los umbrales de entrada a la VCC de ahora (los garantizados o el típico)
     double vih() const { return vih_; }
     double vil() const { return vil_; }
@@ -223,6 +230,33 @@ public:
     }
 
 private:
+    // El retardo para ir al nivel q, a la VCC de ahora (o a la nominal, si el
+    // chip está apagado): tPLH a 1, tPHL a 0, y el mayor a Z o a X
+    sc_core::sc_time retardo_a(unsigned char q) const {
+        double s;
+        if (op_.tpd >= 0.0) {
+            s = op_.tpd;
+        } else {
+            const RetardoLogica* t = fam_.retardos;
+            const unsigned n = fam_.n_retardos;
+            const double v = vcc_ > 0.0 ? vcc_ : double(fam_.vcc_nom);
+            double lh = t[n - 1].tplh, hl = t[n - 1].tphl;
+            if (n == 1 || v <= t[0].vcc) {
+                lh = t[0].tplh; hl = t[0].tphl;
+            } else {
+                for (unsigned k = 1; k < n; ++k)
+                    if (v <= t[k].vcc) {
+                        const double a = (v - t[k - 1].vcc) / (t[k].vcc - t[k - 1].vcc);
+                        lh = t[k - 1].tplh + a * (t[k].tplh - t[k - 1].tplh);
+                        hl = t[k - 1].tphl + a * (t[k].tphl - t[k - 1].tphl);
+                        break;
+                    }
+            }
+            s = q == N1 ? lh : q == N0 ? hl : std::max(lh, hl);
+        }
+        return sc_core::sc_time(s, sc_core::SC_SEC);
+    }
+
     static double interpola(const RoutLogica* t, unsigned n, double v) {
         if (n == 1 || v <= t[0].vcc) return t[0].r;
         for (unsigned k = 1; k < n; ++k)
@@ -375,7 +409,7 @@ private:
             if (pendiente_[s] && quiere_[s] == q) continue;
             quiere_[s] = q;
             pendiente_[s] = true;
-            vence_[s] = ahora + (encendido_ ? tpd_ : sc_core::SC_ZERO_TIME);
+            vence_[s] = ahora + (encendido_ ? retardo_a(q) : sc_core::SC_ZERO_TIME);
         }
         programa();
 
@@ -439,7 +473,6 @@ private:
     const FamiliaLogica& fam_;
     const FuncionLogica& fun_;
     OpcionesLogica op_;
-    sc_core::sc_time tpd_;
     std::vector<analog_net_if*> net_;
     std::vector<bool> es_salida_, es_entrada_, pendiente_;
     std::vector<int>  drv_;

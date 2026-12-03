@@ -29,7 +29,7 @@ eléctricas, con su condición de prueba. Una línea por dato:
     alta_tipica VCC IOH VOH_tip      corto VCC IOS_min IOS_max     (TTL)
     salida VCC VO IO_min             (TTL sin VOH típica)
     iil VI I    iih VI I    ii VI I  dicc I    icc ICCH ICCL
-    tpd VCC CL TIP|- MAX             CL ? = la tabla no la dice
+    tpd VCC CL tPLH_TIP tPLH_MAX tPHL_TIP tPHL_MAX   (- si la hoja no lo da; CL ? = no la dice)
 
 Unidades SI con sufijo (`p n u m k`). Se transcribieron primero sin el PDF
 (la red rechazaba `ti.com`) y el 03-12-2026 se **contrastaron fila a fila**

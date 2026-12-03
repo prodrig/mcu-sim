@@ -73,12 +73,13 @@ def familia(d):
         alta = [(f[1], f[2]) for f in filas if f[0] == "alta"]
         caida = 0.0
     r_ent, _ = df.entrada(d)
-    tpd, nota_tpd = df.retardo(d)
+    ret = df.retardos(d)
+    nota_tpd = "; ".join("%g V: %s" % (r[0], r[3]) for r in ret)
     vi = d["vi"][1]
     vi_max = -1.0 if vi == "VCC" else float(vi)
     return dict(nombre=fam, doc=d["documento"][0], ttl=ttl, vmin=vmin, vnom=vnom, vmax=vmax,
                 vi_max=vi_max, fijo=fijo, umb=filas_u, baja=baja, alta=alta, caida=caida,
-                r_ent=r_ent or 0.0, tpd=tpd, nota_tpd=nota_tpd)
+                r_ent=r_ent or 0.0, ret=ret, nota_tpd=nota_tpd)
 
 
 def pin(texto):
@@ -167,6 +168,8 @@ def genera():
     w("struct UmbralLogica { float vcc, vih_abs, vih_rel, vil_abs, vil_rel; };")
     w("// Una resistencia de salida a una VCC.")
     w("struct RoutLogica { float vcc, r; };")
+    w("// Los retardos a una VCC, en s: de 0 a 1 (tPLH) y de 1 a 0 (tPHL).")
+    w("struct RetardoLogica { float vcc, tplh, tphl; };")
     w("")
     w("struct FamiliaLogica {")
     w("    const char* nombre;        // \"HC\"")
@@ -180,7 +183,7 @@ def genera():
     w("    const RoutLogica* alta;    unsigned n_alta;")
     w("    float caida;               // TTL: el nivel alto es VCC - caida")
     w("    float r_entrada;           // TTL: Thevenin de la entrada, a VCC - 0,7 V")
-    w("    float tpd;                 // s")
+    w("    const RetardoLogica* retardos; unsigned n_retardos;   // por VCC, se interpola")
     w("};")
     w("")
     w("enum TipoPuerta { LogAnd, LogNand, LogOr, LogNor, LogXor, LogBuf, LogNot };")
@@ -215,14 +218,17 @@ def genera():
             "{%s, %s}" % (c(a), c(b)) for a, b in F["baja"])))
         w("inline const RoutLogica kAlta%s[] = {%s};" % (k, ", ".join(
             "{%s, %s}" % (c(a), c(b)) for a, b in F["alta"])))
+        w("inline const RetardoLogica kRet%s[] = {%s};" % (k, ", ".join(
+            "{%s, %s, %s}" % (c(r[0]), c(r[1]), c(r[2])) for r in F["ret"])))
     w("")
     w("inline const FamiliaLogica kFamiliasLogica[] = {")
     for F in fams:
         k = F["nombre"]
-        w("    {\"%s\", \"%s\", %s, %s, %s, %s, %s, %s, kUmb%s, %d, kBaja%s, %d, kAlta%s, %d, %s, %s, %s}," % (
+        w("    {\"%s\", \"%s\", %s, %s, %s, %s, %s, %s, kUmb%s, %d, kBaja%s, %d, kAlta%s, %d, %s, %s, "
+          "kRet%s, %d}," % (
             k, F["doc"], "true" if F["ttl"] else "false", c(F["vmin"]), c(F["vnom"]), c(F["vmax"]),
             c(F["vi_max"]), "true" if F["fijo"] else "false", k, len(F["umb"]), k, len(F["baja"]),
-            k, len(F["alta"]), c(F["caida"]), c(F["r_ent"]), c(F["tpd"])))
+            k, len(F["alta"]), c(F["caida"]), c(F["r_ent"]), k, len(F["ret"])))
     w("};")
     w("inline constexpr unsigned kNFamiliasLogica = %d;" % len(fams))
     w("")

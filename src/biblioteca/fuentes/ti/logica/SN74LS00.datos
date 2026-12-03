@@ -20,4 +20,4 @@ alta 4.75 -0.4m 2.5             # minimo
 alta_tipica 5 -0.4m 3.4
 corto 5.25 -20m -100m           # IOS min y max, VO = 0
 icc 1.6m 4.4m                   # ICCH e ICCL max, el chip entero
-tpd 5 15p 10n 15n               # tPHL; tPLH: 9 tip, 15 max. RL = 2 k
+tpd 5 15p 9n 15n 10n 15n           # 6.9; RL = 2 k

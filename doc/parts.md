@@ -3686,7 +3686,7 @@ al aire, y una NC (la 3 y la 11 del 7420) no se puede conectar.
 | :--- | :--- | :--- |
 | `ref` | — | El chip: `74HC00`, `SN74LS04`, `74hct125`. O, por separado, `familia` y `funcion` |
 | `umbral` | `garantizado` | `garantizado`: el VIL y el VIH de la hoja, y entre los dos X. `tipico`: un punto, VCC/2 en CMOS y 1,4 V en TTL y en las «T», sin X |
-| `tpd` | el de la familia | El retardo de cada puerta, en ns. Inercial: un pulso más corto no pasa. Con 0, lógica ideal (un lazo necesita más de 0) |
+| `tpd` | los de la familia | El retardo de cada puerta, en ns, el mismo para subir y para bajar. Sin él, los de la hoja: tPLH al subir y tPHL al bajar, interpolados en VCC. Inercial: un pulso más corto no pasa. Con 0, lógica ideal (un lazo necesita más de 0) |
 
 **Lo que hace cada patilla.** Una salida es un driver {VCC, R_alta} o {GND,
 R_baja}, con la R de la familia a la VCC que haya; en TTL el nivel alto es
@@ -3708,19 +3708,26 @@ hoja y la unidad `nivel`: 0, 1, X = 2, Z = 3, y 4 si ha cambiado más de una
 vez en el último 1/60 s simulado (la ventana muestrea a 60 Hz). Además `VCC`,
 en voltios, y las dos alarmas. Un 74HC04 deja ver 15.
 
+**El retardo** es el de la hoja en cada sentido: **tPLH** para subir a 1 y
+**tPHL** para bajar a 0; para ir a Z o a X, el mayor de los dos. Los dos se
+**interpolan en VCC** entre las filas de la hoja —un HC tarda 45 ns a 2 V, 9
+a 4,5 V y 8 a 6 V; a 3 V, 30,6— y fuera de ellas se quedan con la más
+cercana. Donde la hoja da un solo `tpd` (HC, HCT, LVC) o los mismos valores
+(AHC), los dos sentidos son iguales.
+
 **La ficha eléctrica, a la VCC nominal** (todo del peor caso garantizado; el
 retardo, el típico con 50 pF salvo donde se dice):
 
-| Familia | VCC | VIH / VIL | R baja | Nivel alto | Entrada | Tolera | tpd |
+| Familia | VCC | VIH / VIL | R baja | Nivel alto | Entrada | Tolera | tPLH / tPHL |
 | :--- | :--- | :--- | ---: | :--- | :--- | :---: | ---: |
-| LS | 4,75–5,25 | 2,0 / 0,8 | 62,5 Ω | VCC − 1,6 V, 182 Ω | 9,75 kΩ | sí | 10 ns (15 pF) |
-| ALS | 4,5–5,5 | 2,0 / 0,8 | 62,5 Ω | VCC − 2 V, 41,7 Ω | 39 kΩ | sí | 11 ns (máx.) |
-| HC | 2–6 | 3,50 / 1,50 | 76 Ω | VCC, 152 Ω | — | no | 9 ns |
-| HCT | 4,5–5,5 | 2,0 / 0,8 | 82,5 Ω | VCC, 165 Ω | — | no | 11 ns |
-| AC | 2–6 | 3,50 / 1,50 | 18,3 Ω | VCC, 30,8 Ω | — | no | 6 ns |
-| ACT | 4,5–5,5 | 2,0 / 0,8 | 18,3 Ω | VCC, 30,8 Ω | — | no | 5,5 ns |
-| AHC | 2–5,5 | 3,50 / 1,50 | 55 Ω | VCC, 87,5 Ω | — | sí | 5,2 ns |
-| LVC | 1,65–3,6 | 2,0 / 0,8 (3,3 V) | 22,9 Ω | VCC, 33,3 Ω | — | sí | 3,5 ns |
+| LS | 4,75–5,25 | 2,0 / 0,8 | 62,5 Ω | VCC − 1,6 V, 182 Ω | 9,75 kΩ | sí | 9 / 10 ns (15 pF) |
+| ALS | 4,5–5,5 | 2,0 / 0,8 | 62,5 Ω | VCC − 2 V, 41,7 Ω | 39 kΩ | sí | 11 / 8 ns (máx.) |
+| HC | 2–6 | 3,50 / 1,50 | 76 Ω | VCC, 152 Ω | — | no | 8,7 / 8,7 ns |
+| HCT | 4,5–5,5 | 2,0 / 0,8 | 82,5 Ω | VCC, 165 Ω | — | no | 10,5 / 10,5 ns |
+| AC | 2–6 | 3,50 / 1,50 | 18,3 Ω | VCC, 30,8 Ω | — | no | 6 / 4,5 ns |
+| ACT | 4,5–5,5 | 2,0 / 0,8 | 18,3 Ω | VCC, 30,8 Ω | — | no | 5,5 / 4 ns |
+| AHC | 2–5,5 | 3,50 / 1,50 | 55 Ω | VCC, 87,5 Ω | — | sí | 5,2 / 5,2 ns |
+| LVC | 1,65–3,6 | 2,0 / 0,8 (3,3 V) | 22,9 Ω | VCC, 33,3 Ω | — | sí | 3,5 / 3,5 ns |
 
 Con eso salen solos los casos de un laboratorio: una LS no llega al VIH de un
 HC a 5 V (3,4 V contra 3,5 V: X) y sí al de un HCT; un LVC a 3,3 V tampoco
@@ -3728,7 +3735,9 @@ llega a un HC a 5 V; 5 V en un LVC a 3,3 V vale, y en un HC a 3,3 V es la
 alarma.
 
 **Lo que no hace:** el consumo (el chip no carga su VCC), la histéresis
-propia de las Schmitt, la corriente de cortocircuito de una salida, la lista
+propia de las Schmitt, los tiempos de habilitación de los 125 y 126 (tPZH,
+tPZL, tPHZ, tPLZ: usa tPLH, tPHL y el mayor), el retardo propio de cada
+función (usa el del 00), la corriente de cortocircuito de una salida, la lista
 de qué función existe en qué familia, y todo lo que no es una puerta: los
 decodificadores, multiplexores, registros y contadores son las fases L4 y L5.
 

@@ -20,4 +20,4 @@ baja 4.5 8m 0.5
 alta 4.5 -0.4m VCC-2            # minimo, de 4,5 a 5,5 V
 salida 5.5 2.25 -30m            # IO min a VO = 2,25 V (tip -112 mA)
 icc 0.85m 3m
-tpd 5 50p - 11n                 # tPLH 3 a 11, tPHL 2 a 8; sin tipico. RL = 500
+tpd 5 50p - 11n - 8n               # tPLH 3 a 11, tPHL 2 a 8; sin tipico. RL = 500

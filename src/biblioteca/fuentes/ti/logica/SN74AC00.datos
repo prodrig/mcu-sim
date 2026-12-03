@@ -6,7 +6,7 @@
 # columna del SN54, 3,15 y 3,85 V, que son el 0,7 VCC de las demas familias.
 # «Inputs accept voltages to 6V» (portada) es la VCC maxima: VI recomendada es
 # 0..VCC y su maximo absoluto, VCC + 0,5 V. No tolera.
-# tpd: el mayor de tPLH y tPHL (tPLH en las dos tablas). CL = 50 pF, RL = 500.
+# tpd: tPLH y tPHL por separado (4.5 y 4.6). CL = 50 pF, RL = 500.
 documento SCAS524G
 revision G 2025-04
 familia AC
@@ -23,5 +23,5 @@ baja 5.5 24m 0.44
 alta 3 -12m 2.46
 alta 4.5 -24m 3.76
 alta 5.5 -24m 4.76
-tpd 3.3 50p 7n 10n
-tpd 5 50p 6n 8.5n
+tpd 3.3 50p 7n 10n 5.5n 8.5n
+tpd 5 50p 6n 8.5n 4.5n 7n

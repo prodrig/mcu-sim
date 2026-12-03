@@ -2726,10 +2726,11 @@ REGISTRA_PARTE(Logica,
            "garantizado: los VIL y VIH de la hoja, y entre los dos X. tipico: "
            "un solo punto, VCC/2 en CMOS y 1,4 V en TTL y en las familias T, "
            "sin X: el comportamiento de un chip medio y no del peor.")
-      .atr("tpd", "(el de la familia)",
-           "El retardo de cada puerta, en ns. Es INERCIAL: un pulso mas corto "
-           "no pasa. Con 0, logica ideal; un lazo (dos NAND cruzadas) necesita "
-           "mas de 0.")
+      .atr("tpd", "(los de la familia)",
+           "El retardo de cada puerta, en ns, el mismo para subir y para bajar. "
+           "Sin el, los de la hoja: tPLH al subir y tPHL al bajar, interpolados "
+           "en VCC. Es INERCIAL: un pulso mas corto no pasa. Con 0, logica "
+           "ideal; un lazo (dos NAND cruzadas) necesita mas de 0.")
       .nota("Deja ver un observable por patilla con senal, con el nombre de la "
             "hoja y la unidad `nivel`: 0, 1, X = 2, Z = 3, y 4 si ha cambiado "
             "mas de una vez en el ultimo 1/60 s simulado. Ademas `VCC`, en "
@@ -2741,8 +2742,8 @@ REGISTRA_PARTE(Logica,
             "VIL y VIH de la familia) y la lista de que funcion existe en que "
             "familia: deja pedir un 74LVC132 aunque no se fabrique.")
       .nota(nota_logica())
-      .cpp("nivel(\"1Y\"), vcc(), encendido(), vih(), vil(), tpd(), sobretension() "
-           "y sobretensiones()."),
+      .cpp("nivel(\"1Y\"), vcc(), encendido(), vih(), vil(), tplh(), tphl(), tpd() "
+           "(el mayor), sobretension() y sobretensiones()."),
     [](const Instancia& d, NodeMap& n, Netlist&) -> ExtPartBase* {
         auto mal = [&](const std::string& t) -> ExtPartBase* {
             SC_REPORT_ERROR("netlist", ("Logica '" + d.id + "': " + t).c_str());
