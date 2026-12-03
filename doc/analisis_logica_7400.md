@@ -6,8 +6,8 @@ ficha eléctrica de ocho familias, transcrita de los datasheets de TI y
 contrastada con sus PDF (`doc/fuentes.md` §5). **L1 hecha** (§10): la pieza
 `Logica` con las 16 funciones del nivel A en las 8 familias, y su prueba,
 `make logica`. **L2 hecha** (§11): una placa por chip en `placas/logica/`,
-con el dibujo de su función, y su comprobación en `make gui-sistema` (C24). Lo
-siguiente es L3, en `mcu-sim-gui`. Desde §12, los retardos son dos —tPLH y
+con el dibujo de su función, y su comprobación en `make gui-sistema` (C24).
+**L3 hecha** (§15), en la rama `logica` de `mcu-sim-gui`: el efecto `nivel`. Desde §12, los retardos son dos —tPLH y
 tPHL— e interpolados en VCC; desde §14, cada pin de entrada puede llevar
 los suyos, con `<retardo>`. La muestra del análisis sigue en
 `doc/logica_7400/` (§6); el generador de verdad es
@@ -665,6 +665,36 @@ una familia nueva, solo en tiempos.
   `<referencia tipo>`), las `<transmision>`, la `<ilustracion>` y la
   `<vista3d>`, para poder editar la `fresadora_3020`
   (`doc/analisis_build.md` §3.6).
+
+## 15. Lo hecho en L3
+
+**03-12-2026**, en la rama `logica` de `mcu-sim-gui`: el efecto `nivel` de
+§7, sin que la ventana sepa qué es un 7400.
+
+* **La regla**: cada observable de unidad `nivel` de una pieza dibujada se
+  pinta en el elemento `<pieza>.<observable>` del dibujo (`U1.1A`), sin tabla
+  de enlaces; con tabla, primero el del elemento de la tabla. Lo que no vale
+  en un id se cambia: `QH'` es `QHp` (§6.3).
+* **Lo que se ve**: un rectángulo del color del nivel encima del elemento
+  —verde 1, azul 0, rojo X, gris Z, ámbar ≈— y el valor ENCIMA si es un hilo
+  (cuatro veces más largo que ancho), del mismo color, o DENTRO si es una
+  casilla, en blanco. Hasta la primera muestra, nada. Esos observables no
+  llevan etiqueta debajo; `VCC`, sí. La pestaña lleva la leyenda de los
+  colores solo si el dibujo tiene niveles.
+* **Dónde**: `VistaPlaca::prepara` y `pinta_nivel` (`src/ilustracion.cpp`),
+  y `VistaIlustracion::actualiza_leyenda`. Documentado en su
+  `doc/analisis-uso-ilustraciones.md` §8 y en la guía de usuario §4.3.
+* **Las pruebas**: I29 de `prueba_ilustracion` —píxeles con muestras falsas:
+  un hilo, una casilla y `QH'`, los cinco colores, el texto encima o dentro,
+  sin etiqueta, la leyenda— y G12 de `prueba_cruzada` —el banco
+  `placas/logica_banco.xml` con este `mcu-sim`: los 12 niveles del 74HC00, un
+  hilo en su dibujo por cada uno, y la NAND en las muestras—.
+* **Lo que se ve en las muestras**: un nivel que acaba de cambiar vale ≈
+  durante 1/60 s si cambió otra vez en ese tiempo —también el primero tras
+  encender—: con un pulsador, un parpadeo ámbar al pulsar. Es lo que dice
+  §5.3, y se deja.
+* **Lo que no hace**: forzar una entrada con un clic (§7: un mando nuevo,
+  para después).
 
 ## Fuentes
 

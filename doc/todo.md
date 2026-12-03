@@ -1290,8 +1290,9 @@ Lo que la pieza no hace todavía, del nivel A:
 * las funciones de las que no se transcribió la hoja: 01, 07, 09, 12, 21, 30
   y 266.
 
-Y lo que es de otras fases: el efecto `nivel` en `mcu-sim-gui` (L3), los
-niveles B y C con su dibujo de bloque (L4, L5) y los raros (L6). Las placas
+Y lo que es de otras fases: los niveles B y C con su dibujo de bloque (L4,
+L5) y los raros (L6). El efecto `nivel` en `mcu-sim-gui` (L3) está hecho, en
+su rama `logica` (análisis §15). Las placas
 de chip solo se versionan en HC.
 
 ---
