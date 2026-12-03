@@ -326,7 +326,8 @@ solo cifras en las entradas) y el 181 (la ALU) quedan para después.
 lectura web, y sus tablas de función, que reproduce el oráculo del grupo 10
 de `make logica`. El mismo día se **contrastó el patillaje con los PDF de
 TI** (`descarga_logica.py --solo-L5`, en `doc/refs/logica/funciones/`): la
-tabla «Pin Functions» o la figura del encapsulado DIP de cada uno.
+tabla «Pin Functions» o la figura del encapsulado DIP de cada uno. Coincide
+en las 15.
 
 | Función | Hoja de TI | Resultado |
 | :--- | :--- | :--- |
@@ -338,7 +339,7 @@ tabla «Pin Functions» o la figura del encapsulado DIP de cada uno.
 | 273 | SN74HC273, SCLS136F (2022) | Coincide |
 | 373 | SN74HC373, SCLS140G (2025) | Coincide |
 | 374 | SN74HC374, SCLS141G (2022) | Coincide |
-| 573 | SN74HC573A (no la baja el guion con el nombre SN74HC573) | **Sin contrastar**: el de Nexperia, que es el de siempre |
+| 573 | SN74HC573A, SCLS147G (2022); no hay SN74HC573 | Coincide |
 | 574 | SN74HC574, SCLS148H (2022) | Coincide |
 | 595 | SN74HC595, SCLS041J (2021) | Coincide |
 | 161 | SN74HC161, SCLS297D (2003) | Coincide |

@@ -897,7 +897,7 @@ inline const EcuacionLogica kEcu374[] = {
     {16, kVal374_14, 1, kHab374_14, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
     {19, kVal374_15, 1, kHab374_15, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
 };
-// 74xx573: 8 x cerrojo D transparente, salidas de tres estados (patillaje de bus) (patillaje de la hoja SN74HC573)
+// 74xx573: 8 x cerrojo D transparente, salidas de tres estados (patillaje de bus) (patillaje de la hoja SN74HC573A)
 inline const char* const kNom573[] = {"", "OE", "1D", "2D", "3D", "4D", "5D", "6D", "7D", "8D", "GND", "LE", "8Q", "7Q", "6Q", "5Q", "4Q", "3Q", "2Q", "1Q", "VCC"};
 // internas: 21 L1, 22 L2, 23 L3, 24 L4, 25 L5, 26 L6, 27 L7, 28 L8
 inline const unsigned char kVal573_0[] = {2};
@@ -1310,7 +1310,7 @@ inline const FuncionLogica kFuncionesLogica[] = {
     {"273", "8 x biestable D con borrado comun", "SN74HC273", 20, kNom273, 20, 10, false, false, nullptr, 0, kEcu273, 16, 8, kInt273},
     {"373", "8 x cerrojo D transparente, salidas de tres estados", "SN74HC373", 20, kNom373, 20, 10, false, false, nullptr, 0, kEcu373, 16, 8, kInt373},
     {"374", "8 x biestable D, salidas de tres estados", "SN74HC374", 20, kNom374, 20, 10, false, false, nullptr, 0, kEcu374, 16, 8, kInt374},
-    {"573", "8 x cerrojo D transparente, salidas de tres estados (patillaje de bus)", "SN74HC573", 20, kNom573, 20, 10, false, false, nullptr, 0, kEcu573, 16, 8, kInt573},
+    {"573", "8 x cerrojo D transparente, salidas de tres estados (patillaje de bus)", "SN74HC573A", 20, kNom573, 20, 10, false, false, nullptr, 0, kEcu573, 16, 8, kInt573},
     {"574", "8 x biestable D, salidas de tres estados (patillaje de bus)", "SN74HC574", 20, kNom574, 20, 10, false, false, nullptr, 0, kEcu574, 16, 8, kInt574},
     {"595", "Registro de desplazamiento de 8 bits con registro de salida de tres estados", "SN74HC595", 16, kNom595, 16, 8, false, false, nullptr, 0, kEcu595, 25, 16, kInt595},
     {"161", "Contador binario sincrono de 4 bits, borrado asincrono", "SN74HC161", 16, kNom161, 16, 8, false, false, nullptr, 0, kEcu161, 13, 8, kInt161},

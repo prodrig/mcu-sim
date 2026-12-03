@@ -1303,8 +1303,7 @@ Del nivel B (L4):
 
 Del nivel C (L5, análisis §17): los tiempos de preparación y mantenimiento,
 la anchura mínima de un pulso, la corrección de estados del 4017 y el 75,
-107, 109, 175, 191, 193, 194, 299 y 4040. El patillaje del 573, contra el PDF de la
-SN74HC573A (`descarga_logica.py --solo-L5` ya la pide con ese nombre).
+107, 109, 175, 191, 193, 194, 299 y 4040.
 
 Y lo que es de otras fases: los raros (L6). El efecto
 `nivel` en `mcu-sim-gui` (L3) está hecho, en su rama `logica` (análisis §15). Las placas

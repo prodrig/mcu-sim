@@ -788,8 +788,8 @@ por salida en vez de puertas (§4.2).
 * **El dibujo**: el bloque de L4 con el triángulo del reloj (y la burbuja si
   es por flanco de bajada) y, abajo, las casillas. 15 placas más (44).
 * **El patillaje**: la «Pin description» de Nexperia, con los nombres de TI,
-  **contrastado después con los PDF de TI** de las 15 menos el 573 (su hoja
-  es la SN74HC573A): coincide en todas (`doc/fuentes.md` §5). Nombres
+  **contrastado después con los PDF de TI** de las 15 (la del 573 es la
+  SN74HC573A): coincide en todas (`doc/fuentes.md` §5). Nombres
   cambiados: Q negada, `QN`; `SH/LD` y `CLK INH` del 165, `SH_LD` y
   `CLKINH`; las salidas 0-9 del 4017, `Q0`-`Q9`. El contraste cambió los
   nombres del 393 (`1CLK`, `2CLK`) y del 4017 (`CP`, `CE`, `TC`, los de la

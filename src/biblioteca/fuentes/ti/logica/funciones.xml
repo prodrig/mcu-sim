@@ -585,7 +585,7 @@
     <salida nombre="7Q" patilla="16" habilita="!OE" valor="F7"/>
     <salida nombre="8Q" patilla="19" habilita="!OE" valor="F8"/>
   </funcion>
-  <funcion ref="573" titulo="8 x cerrojo D transparente, salidas de tres estados (patillaje de bus)" patillas="20" vcc="20" gnd="10" hoja="SN74HC573" nivel="C">
+  <funcion ref="573" titulo="8 x cerrojo D transparente, salidas de tres estados (patillaje de bus)" patillas="20" vcc="20" gnd="10" hoja="SN74HC573A" nivel="C">
     <entrada nombre="OE" patilla="1" activa="baja"/>
     <entrada nombre="LE" patilla="11"/>
     <entrada nombre="1D" patilla="2"/>
