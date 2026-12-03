@@ -1315,6 +1315,17 @@ los demás raros (el 123, el 4046, los conmutadores analógicos). El efecto
 §15). Las placas de chip se versionan en la familia en que se fabrica cada
 función (HC, LS o CD4000B).
 
+### P-22 — Acoples entre conectores compatibles: `primer_pin`
+
+**Analizado en `doc/analisis_acople_compatible.md`** (04-12-2026), sin
+código. Que un `<acopla>` admita dos conectores de distinto tamaño si el
+pequeño cabe en el grande —un IDC20 en un IDC40, un DIP14 en un zócalo de
+20—, con `primer_pin` diciendo dónde cae su pin 1; y la numeración
+`numeracion="dip"` (en U) que hace falta para el zócalo. Toca `mcu-sim`
+(`resuelve_alias`, `GeomConector`), la ventana (`T_PLACA`, el panel) y
+`mcu-sim-build` (`AcopleSis`, Ctrl+K). Unos dos días; seis decisiones
+pendientes (§8 del análisis).
+
 ---
 
 ## 3. Funciones no modeladas — "bits sin máquina" (F)
