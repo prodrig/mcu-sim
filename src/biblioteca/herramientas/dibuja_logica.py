@@ -14,6 +14,10 @@
 #                símbolo de forma distintiva (ANSI/IEEE 91): AND, OR, XOR y
 #                buffer, la burbuja de la negación, el glifo de Schmitt, el
 #                rombo de la salida abierta y la habilitación de tres estados.
+#                Las del nivel B (fase L4), un BLOQUE rectangular (al estilo de
+#                IEC 60617-12): las entradas a la izquierda y las salidas a la
+#                derecha, con su nombre dentro y la burbuja de las activas a
+#                nivel bajo; las bidireccionales del 245, a los dos lados.
 #
 # Los ids del dibujo (§6.3), con el perfil de autor de mcu-sim-gui (SVG 1.2
 # Tiny, geometría como atributo, milímetros; una unidad es 0,1 mm):
@@ -214,6 +218,22 @@ def funciones():
     d = minidom.parse(FUNCIONES)
     out = []
     for fn in d.getElementsByTagName("funcion"):
+        if fn.getAttribute("nivel") == "B":
+            izq, der = [], []
+            for e in fn.childNodes:
+                if e.nodeType != e.ELEMENT_NODE or e.tagName not in ("entrada", "salida"):
+                    continue
+                x = (e.getAttribute("nombre"), int(e.getAttribute("patilla")),
+                     e.getAttribute("activa") == "baja", e.tagName == "salida",
+                     e.getAttribute("habilita") != "")
+                lado = e.getAttribute("lado") or ("izq" if e.tagName == "entrada" else "der")
+                (izq if lado == "izq" else der).append(x)
+            out.append(dict(ref=fn.getAttribute("ref"), titulo=fn.getAttribute("titulo"),
+                            patillas=int(fn.getAttribute("patillas")), vcc=int(fn.getAttribute("vcc")),
+                            gnd=int(fn.getAttribute("gnd")), hoja=fn.getAttribute("hoja"),
+                            nc=[int(x) for x in fn.getAttribute("nc").split()],
+                            abierta=False, schmitt=False, puertas=[], izq=izq, der=der))
+            continue
         gs = []
         for g in fn.getElementsByTagName("puerta"):
             gs.append(dict(tipo=g.getAttribute("tipo"),
@@ -230,7 +250,74 @@ def funciones():
     return out
 
 
+def bloque(fun, familia):
+    """El nivel B: un rectángulo con las señales a los lados."""
+    chip = "74%s%s" % (familia, fun["ref"])
+    izq, der = fun["izq"], fun["der"]
+    filas = max(len(izq), len(der))
+    BW, x0 = 240, 46
+    bx = x0 + L_HILO + 30
+    W = bx + BW + L_HILO + 60
+    by = 115
+    bh = filas * PASO + 50
+    H = by + bh + 90
+    com = ("  %s: %s. Dibujo de la FUNCION, no del encapsulado (doc/analisis_logica_7400.md,\n"
+           "  fase L4: un bloque, al estilo de IEC 60617-12). Lo escribe\n"
+           "  biblioteca/herramientas/dibuja_logica.py desde funciones.xml: no se edita a mano.\n"
+           "  U1 es la pieza; U1.<patilla>, el hilo de cada patilla con senal; J1.<n>, la\n"
+           "  patilla n del DIP: donde engancha una linea del sistema. Patillaje: %s.\n"
+           % (chip, fun["titulo"], fun["hoja"]))
+    svg = Svg(W, H, com)
+    svg.text(30, 42, chip, 22, TINTA, bold=True)
+    svg.text(30, 64, fun["titulo"], 13, SUAVE)
+    svg.add('<rect id="U1" x="14" y="80" width="%d" height="%d" rx="8" fill="none" stroke="%s" '
+            'stroke-width="1.2" stroke-dasharray="6,4"/>' % (W - 28, H - 106, SUAVE))
+    svg.add('<rect x="%s" y="%s" width="%s" height="%s" fill="#ffffff" stroke="%s" stroke-width="2.5"/>'
+            % (f(bx), f(by), f(BW), f(bh), TINTA))
+    svg.text(bx + BW / 2, by + 22, chip, 13, TINTA, "middle", bold=True)
+
+    def fila(i):
+        return by + 40 + i * PASO + PASO / 2
+
+    for i, (nom, pat, baja, es_sal, tres) in enumerate(izq):
+        y = fila(i)
+        fin = bx - (11 if baja else 0)
+        svg.hilo("U1.%s" % nom, x0, y, fin, y)
+        if baja:
+            burbuja(svg, bx - 5.5, y)
+        if tres:
+            svg.add('<path d="M%s %s h10 l-5 8 Z" fill="none" stroke="%s" stroke-width="1.2"/>'
+                    % (f(bx + 6), f(y - 5), TINTA))
+        svg.text(bx + (22 if tres else 6), y + 4, nom, 11, TINTA)
+        svg.pin(pat, x0, y, "izq")
+    for i, (nom, pat, baja, es_sal, tres) in enumerate(der):
+        y = fila(i)
+        ini = bx + BW + (11 if baja else 0)
+        if baja:
+            burbuja(svg, bx + BW + 5.5, y)
+        svg.hilo("U1.%s" % nom, ini, y, bx + BW + L_HILO, y)
+        svg.text(bx + BW - 6, y + 4, nom, 11, TINTA, "end")
+        if tres:
+            # El triángulo de una salida de tres estados (IEC: ▽), dentro
+            svg.add('<path d="M%s %s h10 l-5 8 Z" fill="none" stroke="%s" stroke-width="1.2"/>'
+                    % (f(bx + BW - 18 - 7 * len(nom)), f(y - 5), TINTA))
+        svg.pin(pat, bx + BW + L_HILO, y, "der")
+    yb = H - 34
+    x = 40
+    for p in fun["nc"]:
+        svg.text(x, yb + 4, "NC", 10, SUAVE)
+        svg.pin(p, x + 30, yb, "der")
+        x += 80
+    svg.text(W - 175, yb + 4, "VCC", 10, SUAVE)
+    svg.pin(fun["vcc"], W - 141, yb, "der")
+    svg.text(W - 105, yb + 4, "GND", 10, SUAVE)
+    svg.pin(fun["gnd"], W - 71, yb, "der")
+    return svg.texto()
+
+
 def dibujo(fun, familia):
+    if "izq" in fun:
+        return bloque(fun, familia)
     chip = "74%s%s" % (familia, fun["ref"])
     gs = fun["puertas"]
     cols = 2
@@ -274,7 +361,7 @@ def placa(fun, familia):
          "<!-- =========================================================================",
          "     %s: %s." % (chip, fun["titulo"]),
          "",
-         "     UNA PLACA POR CHIP (doc/analisis_logica_7400.md, fase L2): el conector J1",
+         "     UNA PLACA POR CHIP (doc/analisis_logica_7400.md, fases L2 y L4): el conector J1",
          "     son las %d patillas del DIP, por su numero -J1.%d es VCC y J1.%d GND-, y la"
          % (n, fun["vcc"], fun["gnd"]),
          "     pieza Logica U1 esta soldada a ellas. No lleva alimentacion: se enchufa en",
@@ -288,6 +375,8 @@ def placa(fun, familia):
          '  <componente tipo="Conector" id="J1" filas="1" columnas="%d"/>' % n,
          '  <componente tipo="Logica" id="U1" ref="%s">' % chip]
     nombres = {fun["vcc"]: "VCC", fun["gnd"]: "GND"}
+    for nm, p, *_ in fun.get("izq", []) + fun.get("der", []):
+        nombres[p] = nm
     for g in fun["puertas"]:
         for nm, p in g["entradas"] + [g["salida"]] + ([g["oe"]] if g["oe"] else []):
             nombres[p] = nm

@@ -119,6 +119,98 @@ inline std::string funciones_logica_texto() {
     return s;
 }
 
+// --- Las ecuaciones del nivel B (fase L4) ----------------------------------
+// Una ecuación en polaca inversa, en tres valores: 0, 1 y X (Z cuenta como X).
+// Un 0 en un * manda sobre una X, y un 1 en un +; NO de X es X; ^ con X es X.
+inline unsigned char evalua_ecuacion_logica(const unsigned char* c, unsigned n,
+                                            const unsigned char* niv) {
+    unsigned char pila[64];
+    unsigned k = 0;
+    auto v01 = [](unsigned char x) -> unsigned char { return x == N0 || x == N1 ? x : NX; };
+    for (unsigned i = 0; i < n; ++i) {
+        const unsigned char op = c[i];
+        if (op < LogOpNo) { if (k < 64) pila[k++] = v01(niv[op]); continue; }
+        if (op == LogOp0 || op == LogOp1) { if (k < 64) pila[k++] = op == LogOp1 ? N1 : N0; continue; }
+        if (op == LogOpNo) {
+            if (k) pila[k - 1] = pila[k - 1] == N0 ? N1 : pila[k - 1] == N1 ? N0 : NX;
+            continue;
+        }
+        if (k < 2) return NX;
+        const unsigned char b = pila[--k], a = pila[k - 1];
+        unsigned char r = NX;
+        if (op == LogOpY)       r = a == N0 || b == N0 ? N0 : a == NX || b == NX ? NX : N1;
+        else if (op == LogOpO)  r = a == N1 || b == N1 ? N1 : a == NX || b == NX ? NX : N0;
+        else if (op == LogOpXo) r = a == NX || b == NX ? NX : a != b ? N1 : N0;
+        pila[k - 1] = r;
+    }
+    return k == 1 ? pila[0] : NX;
+}
+
+// Las patillas que una función lee (`entrada`) y las que gobierna (`salida`),
+// de 0 a patillas. Una bidireccional -A1 de un 245- es las dos cosas
+inline void pines_logica(const FuncionLogica& f, std::vector<bool>& entrada,
+                         std::vector<bool>& salida) {
+    entrada.assign(f.patillas + 1, false);
+    salida.assign(f.patillas + 1, false);
+    for (unsigned g = 0; g < f.n_puertas; ++g) {
+        const PuertaLogica& pu = f.puertas[g];
+        salida[pu.sal] = true;
+        for (unsigned k = 0; k < pu.n_ent; ++k) entrada[pu.ent[k]] = true;
+        if (pu.oe) entrada[pu.oe] = true;
+    }
+    for (unsigned e = 0; e < f.n_ecuaciones; ++e) {
+        const EcuacionLogica& ec = f.ecuaciones[e];
+        if (ec.destino <= f.patillas) salida[ec.destino] = true;
+        if (ec.bidir) entrada[ec.destino] = true;
+        for (unsigned i = 0; i < ec.n_valor; ++i)
+            if (ec.valor[i] >= 1 && ec.valor[i] <= f.patillas) entrada[ec.valor[i]] = true;
+        for (unsigned i = 0; i < ec.n_habilita; ++i)
+            if (ec.habilita[i] >= 1 && ec.habilita[i] <= f.patillas) entrada[ec.habilita[i]] = true;
+    }
+}
+
+// Las patillas de las que depende la ecuación k, también a través de sus
+// internas, sin repetir
+inline std::vector<unsigned> deps_ecuacion_logica(const FuncionLogica& f, unsigned k) {
+    std::vector<unsigned> r;
+    std::vector<bool> visto(f.patillas + 1 + f.n_internas, false);
+    std::vector<unsigned> pend{k};
+    while (!pend.empty()) {
+        const EcuacionLogica& ec = f.ecuaciones[pend.back()];
+        pend.pop_back();
+        for (int parte = 0; parte < 2; ++parte) {
+            const unsigned char* c = parte ? ec.habilita : ec.valor;
+            const unsigned n = parte ? ec.n_habilita : ec.n_valor;
+            for (unsigned i = 0; i < n; ++i) {
+                const unsigned x = c[i];
+                if (x == 0 || x >= LogOpNo || x >= visto.size() || visto[x]) continue;
+                visto[x] = true;
+                if (x <= f.patillas) { r.push_back(x); continue; }
+                for (unsigned j = 0; j < f.n_ecuaciones; ++j)
+                    if (f.ecuaciones[j].destino == x) pend.push_back(j);
+            }
+        }
+    }
+    std::sort(r.begin(), r.end());
+    return r;
+}
+
+// ¿Depende la salida s de la patilla e? (una puerta o una ecuación)
+inline bool gobierna_logica(const FuncionLogica& f, unsigned e, unsigned s) {
+    for (unsigned g = 0; g < f.n_puertas; ++g) {
+        const PuertaLogica& pu = f.puertas[g];
+        if (pu.sal != s) continue;
+        if (pu.oe == e) return true;
+        for (unsigned k = 0; k < pu.n_ent; ++k) if (pu.ent[k] == e) return true;
+    }
+    for (unsigned k = 0; k < f.n_ecuaciones; ++k) {
+        if (f.ecuaciones[k].destino != s) continue;
+        const std::vector<unsigned> d = deps_ecuacion_logica(f, k);
+        if (std::find(d.begin(), d.end(), e) != d.end()) return true;
+    }
+    return false;
+}
+
 // Los siete retardos de un cambio de salida, por su origen y su destino, con
 // los nombres de las hojas. Un <retardo> los da para el pin que PROVOCA el
 // cambio (una entrada, o una habilitación)
@@ -158,23 +250,18 @@ public:
         const unsigned n = fun.patillas;
         net_.assign(n + 1, nullptr);
         for (unsigned p = 1; p <= n && p < nets.size(); ++p) net_[p] = nets[p];
-        es_salida_.assign(n + 1, false);
-        es_entrada_.assign(n + 1, false);
-        for (unsigned g = 0; g < fun.n_puertas; ++g) {
-            const PuertaLogica& pu = fun.puertas[g];
-            es_salida_[pu.sal] = true;
-            for (unsigned k = 0; k < pu.n_ent; ++k) es_entrada_[pu.ent[k]] = true;
-            if (pu.oe) es_entrada_[pu.oe] = true;
-        }
+        pines_logica(fun, es_entrada_, es_salida_);
+        for (unsigned k = 0; k < fun.n_ecuaciones; ++k) deps_.push_back(deps_ecuacion_logica(fun, k));
         drv_.assign(n + 1, -1);
         schmitt_.assign(n + 1, NX);
         // Las patillas, con el nombre de la hoja. VCC y GND solo se leen; una
         // salida conduce; una entrada TTL conduce también (su carga); una
-        // CMOS, solo se lee.
+        // CMOS, solo se lee. Una bidireccional conduce, y se lee: en TTL, sin
+        // la carga de una entrada
         for (unsigned p = 1; p <= n; ++p) {
             if (!net_[p]) continue;
             const std::string nom = fun.nombre[p];
-            if (p == fun.vcc || p == fun.gnd || (es_entrada_[p] && !fam.ttl)) {
+            if (p == fun.vcc || p == fun.gnd || (es_entrada_[p] && !es_salida_[p] && !fam.ttl)) {
                 add_ref(nom, *net_[p]);
             } else {
                 drv_[p] = add_pin(nom, *net_[p], es_salida_[p] ? "logica" : "logica_in");
@@ -239,13 +326,8 @@ public:
             if (salida == fun_.nombre[k]) s = k;
         }
         if (!p) return retardo_a(hasta);
-        if (!s)
-            for (unsigned g = 0; g < fun_.n_puertas && !s; ++g) {
-                const PuertaLogica& pu = fun_.puertas[g];
-                bool suya = pu.oe == p;
-                for (unsigned k = 0; k < pu.n_ent; ++k) suya = suya || pu.ent[k] == p;
-                if (suya) s = pu.sal;
-            }
+        for (unsigned k = 1; k <= fun_.patillas && !s; ++k)
+            if (es_salida_[k] && gobierna_logica(fun_, p, k)) s = k;
         const std::vector<unsigned> c{p};
         return sc_core::sc_time(retardo_s(desde, hasta, s, c), sc_core::SC_SEC);
     }
@@ -462,7 +544,7 @@ private:
         // La carga de las entradas TTL, que va con la alimentación
         if (fam_.ttl)
             for (unsigned p = 1; p <= n; ++p) {
-                if (!es_entrada_[p] || drv_[p] < 0) continue;
+                if (!es_entrada_[p] || es_salida_[p] || drv_[p] < 0) continue;
                 const float v = encendido_ ? float(vgnd + vcc_ - 0.7) : 0.f;
                 if (encendido_ != carga_ttl_ || v != v_carga_) {
                     if (encendido_) net_[p]->set_drive(drv_[p], v, fam_.r_entrada);
@@ -474,7 +556,8 @@ private:
 
         // Las entradas
         hay_sobretension_ = false;
-        std::vector<unsigned char> niv(n + 1, NZ);
+        // (detrás de las patillas, las internas de las ecuaciones del nivel B)
+        std::vector<unsigned char> niv(n + 1 + fun_.n_internas, NZ);
         for (unsigned p = 1; p <= n; ++p)
             if (es_entrada_[p]) niv[p] = encendido_ ? lee_entrada(p, vgnd) : NZ;
         if (hay_sobretension_ && !sobretension_ && ++n_sobretension_ == 1) {
@@ -501,20 +584,21 @@ private:
                 const bool suelta = pu.oe_bajo ? o == N1 : o == N0;
                 q = activa ? q : suelta ? NZ : NX;
             }
-            const unsigned s = pu.sal;
-            if (q == aplicado_[s]) { pendiente_[s] = false; continue; }
-            if (pendiente_[s] && quiere_[s] == q) continue;
-            // La causa: las entradas de esta puerta (y su OE) que han cambiado
-            // de nivel desde la última vez
-            std::vector<unsigned> causas;
-            for (unsigned k = 0; k < pu.n_ent; ++k)
-                if (niv[pu.ent[k]] != niv_ant_[pu.ent[k]]) causas.push_back(pu.ent[k]);
-            if (pu.oe && niv[pu.oe] != niv_ant_[pu.oe]) causas.push_back(pu.oe);
-            quiere_[s] = q;
-            pendiente_[s] = true;
-            vence_[s] = ahora + (encendido_
-                ? sc_core::sc_time(retardo_s(aplicado_[s], q, s, causas), sc_core::SC_SEC)
-                : sc_core::SC_ZERO_TIME);
+            std::vector<unsigned> de(pu.ent, pu.ent + pu.n_ent);
+            if (pu.oe) de.push_back(pu.oe);
+            quiere(pu.sal, q, de, niv, ahora);
+        }
+        // Las ecuaciones del nivel B, en orden: una interna vale ya; una
+        // salida, como la de una puerta, con su habilitación
+        for (unsigned k = 0; k < fun_.n_ecuaciones; ++k) {
+            const EcuacionLogica& ec = fun_.ecuaciones[k];
+            unsigned char q = encendido_ ? evalua_ecuacion_logica(ec.valor, ec.n_valor, niv.data()) : NZ;
+            if (ec.destino > n) { niv[ec.destino] = q; continue; }
+            if (encendido_ && ec.n_habilita) {
+                const unsigned char h = evalua_ecuacion_logica(ec.habilita, ec.n_habilita, niv.data());
+                q = h == N1 ? q : h == N0 ? NZ : NX;
+            }
+            quiere(ec.destino, q, deps_[k], niv, ahora);
         }
         programa();
         for (unsigned p = 1; p <= n; ++p)
@@ -524,11 +608,31 @@ private:
         const double t = ahora.to_seconds();
         for (unsigned p = 1; p <= n; ++p) {
             unsigned char v;
-            if (es_entrada_[p]) v = niv[p];
+            // Una bidireccional que el chip no gobierna y nadie gobierna: Z
+            if (es_entrada_[p] && es_salida_[p] && aplicado_[p] == NZ && (!net_[p] || net_[p]->floating()))
+                v = NZ;
+            else if (es_entrada_[p]) v = niv[p];
             else if (es_salida_[p]) v = encendido_ || net_[p] ? lee_salida(p, vgnd) : NZ;
             else continue;
             if (v != nivel_[p]) { nivel_[p] = v; t2_[p] = t1_[p]; t1_[p] = t; }
         }
+    }
+
+    // Lo que quiere la salida s, con su retardo inercial. La causa: las
+    // patillas de `de` -de las que depende- que han cambiado de nivel desde
+    // la última vez
+    void quiere(unsigned s, unsigned char q, const std::vector<unsigned>& de,
+                const std::vector<unsigned char>& niv, const sc_core::sc_time& ahora) {
+        if (q == aplicado_[s]) { pendiente_[s] = false; return; }
+        if (pendiente_[s] && quiere_[s] == q) return;
+        std::vector<unsigned> causas;
+        for (unsigned p : de)
+            if (niv[p] != niv_ant_[p]) causas.push_back(p);
+        quiere_[s] = q;
+        pendiente_[s] = true;
+        vence_[s] = ahora + (encendido_
+            ? sc_core::sc_time(retardo_s(aplicado_[s], q, s, causas), sc_core::SC_SEC)
+            : sc_core::SC_ZERO_TIME);
     }
 
     // El siguiente vencimiento, en un solo suceso
@@ -586,6 +690,7 @@ private:
     std::vector<unsigned> obs_;
     std::vector<unsigned char> nivel_, aplicado_, quiere_, schmitt_, niv_ant_;
     std::vector<RetardoPinLogica> ret_;       // los <retardo>, ordenados
+    std::vector<std::vector<unsigned>> deps_; // de cada ecuación, las patillas de las que depende
     std::vector<double> t1_, t2_;
     std::vector<sc_core::sc_time> vence_;
     double vcc_ = 0.0, vih_ = 0.0, vil_ = 0.0, st_sube_ = 0.0, st_baja_ = 0.0;

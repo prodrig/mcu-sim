@@ -33,6 +33,18 @@ DOCUMENTOS = [
     # Las hojas de las funciones del nivel A (L1): el patillaje de funciones.xml
 ] + [("funciones/sn74hc%s.pdf" % f, TI % ("sn74hc%s" % f)) for f in (
     "02", "03", "04", "05", "08", "10", "11", "14", "20", "27", "32", "86", "125", "126", "132")] + [
+    # Las del nivel B (L4): las de TI y, donde su texto no da el patillaje
+    # limpio, la «Pin description» de la de Nexperia
+] + [("funciones/sn74hc%s.pdf" % f, TI % ("sn74hc%s" % f)) for f in (
+    "42", "85", "138", "139", "151", "153", "157", "244", "245", "541")] + [
+    ("funciones/cd74hc280.pdf", TI % "cd74hc280"),
+    ("funciones/cd74hc283.pdf", TI % "cd74hc283"),
+    ("funciones/sn74ls283.pdf", TI % "sn74ls283"),
+] + [("funciones/nexperia_74hc_hct%s.pdf" % f,
+      "https://assets.nexperia.com/documents/data-sheet/74HC_HCT%s.pdf" % f) for f in (
+    "85", "139", "151", "153", "157", "244", "245", "280", "541")] + [
+    ("funciones/nexperia_74hc158.pdf", "https://assets.nexperia.com/documents/data-sheet/74HC158.pdf"),
+] + [
     ("electronics-notes_7400-families.html",
      "https://www.electronics-notes.com/articles/electronic_components/"
      "logic-ic-families-technologies/7400-series-families-technologies-summary.php"),

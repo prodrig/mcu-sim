@@ -10,7 +10,9 @@
 #                  que se pasa de las filas del datasheet al modelo son las de
 #                  deriva_familias.py, que es quien escribe familias.modelo: se
 #                  importan de alli, para que no haya dos copias que discrepen;
-#   funciones.xml  la parte LOGICA: las puertas de cada funcion y su patillaje.
+#   funciones.xml  la parte LOGICA: las puertas de cada funcion y su patillaje
+#                  (nivel A), o una ecuacion por salida (nivel B, fase L4),
+#                  que aqui se compila a notacion polaca inversa.
 #
 # Ninguna de las dos se lee en tiempo de ejecucion: el simulador se compila con
 # la tabla, y la tabla se versiona, como perfiles_conector.h.
@@ -87,6 +89,85 @@ def pin(texto):
     return n, int(p)
 
 
+# --- Las ecuaciones del nivel B --------------------------------------------
+# Los codigos de operacion, por encima de cualquier operando
+OPS = {"!": 250, "*": 251, "+": 252, "^": 253}
+OP0, OP1 = 254, 255
+NOMBRE_OP = {250: "LogOpNo", 251: "LogOpY", 252: "LogOpO", 253: "LogOpXo", 254: "LogOp0", 255: "LogOp1"}
+
+
+def fichas(texto):
+    t, i = [], 0
+    while i < len(texto):
+        ch = texto[i]
+        if ch.isspace():
+            i += 1
+        elif ch in "!*+^()":
+            t.append(ch)
+            i += 1
+        elif ch.isalnum() or ch == "_":
+            j = i
+            while j < len(texto) and (texto[j].isalnum() or texto[j] == "_"):
+                j += 1
+            t.append(texto[i:j])
+            i = j
+        else:
+            raise ValueError("caracter que no vale: %r" % ch)
+    return t
+
+
+def compila(texto, simbolo):
+    """La expresion, en polaca inversa: una lista de codigos. `simbolo(nombre)`
+    da el operando de un nombre, o lanza ValueError. Precedencia: ! > * > ^ > +"""
+    t = fichas(texto)
+    pos = [0]
+
+    def mira():
+        return t[pos[0]] if pos[0] < len(t) else None
+
+    def toma(x=None):
+        v = mira()
+        if v is None or (x is not None and v != x):
+            raise ValueError("se esperaba %s y hay %s" % (x or "algo", v or "el final"))
+        pos[0] += 1
+        return v
+
+    def primario():
+        v = mira()
+        if v == "!":
+            toma()
+            return primario() + [OPS["!"]]
+        if v == "(":
+            toma()
+            r = o()
+            toma(")")
+            return r
+        v = toma()
+        if v in ("0", "1"):
+            return [OP1 if v == "1" else OP0]
+        if v in OPS or v in "()":
+            raise ValueError("se esperaba un nombre y hay %s" % v)
+        return [simbolo(v)]
+
+    def binario(sig, op):
+        def f():
+            r = sig()
+            while mira() == op:
+                toma()
+                r = r + sig() + [OPS[op]]
+            return r
+        return f
+    y = binario(primario, "*")
+    xo = binario(y, "^")
+    o = binario(xo, "+")
+    r = o()
+    if mira() is not None:
+        raise ValueError("sobra %s" % mira())
+    if len(r) > 250:
+        raise ValueError("demasiado larga")
+    return r
+
+
 def funciones():
     d = minidom.parse(os.path.join(DIR, "funciones.xml"))
     out, err = [], []
@@ -111,7 +192,53 @@ def funciones():
         pon("GND", gnd, "masa")
         for p in f.getAttribute("nc").split():
             usado[int(p)] = "NC"
-        puertas = []
+        nivel = f.getAttribute("nivel") or "A"
+        puertas, ecuaciones, internas = [], [], []
+        if nivel == "B":
+            # Las patillas y las internas, con su operando: la patilla, o
+            # patillas + 1 + k
+            sim, es_salida = {}, {}
+
+            def simbolo(nm):
+                if nm not in sim:
+                    raise ValueError("%s no es una entrada ni una interna declarada antes" % nm)
+                if nm in es_salida and not es_salida[nm]:
+                    raise ValueError("%s es una salida: para leerla, bidir=\"si\"" % nm)
+                return sim[nm]
+            for e in f.getElementsByTagName("entrada"):
+                nm, p = e.getAttribute("nombre"), int(e.getAttribute("patilla"))
+                pon(nm, p, "")
+                sim[nm] = p
+            for s_ in f.getElementsByTagName("salida"):
+                nm, p = s_.getAttribute("nombre"), int(s_.getAttribute("patilla"))
+                pon(nm, p, "")
+                if s_.getAttribute("bidir") == "si":
+                    sim[nm] = p
+                    es_salida[nm] = True
+                else:
+                    es_salida[nm] = False
+            for e in f.childNodes:
+                if e.nodeType != e.ELEMENT_NODE or e.tagName not in ("interna", "salida"):
+                    continue
+                nm = e.getAttribute("nombre")
+                try:
+                    val = compila(e.getAttribute("valor"), simbolo)
+                    hab = compila(e.getAttribute("habilita"), simbolo) if e.getAttribute("habilita") else []
+                except ValueError as ex:
+                    err.append("%s: %s: %s" % (ref, nm, ex))
+                    continue
+                if e.tagName == "interna":
+                    if nm in sim:
+                        err.append("%s: la interna %s ya es otra cosa" % (ref, nm))
+                    dest = n + 1 + len(internas)
+                    internas.append(nm)
+                    sim[nm] = dest
+                    ecuaciones.append((dest, val, hab, False))
+                else:
+                    ecuaciones.append((int(e.getAttribute("patilla")), val, hab,
+                                       e.getAttribute("bidir") == "si"))
+            if n + len(internas) >= 250:
+                err.append("%s: demasiadas patillas e internas" % ref)
         for g in f.getElementsByTagName("puerta"):
             tipo = g.getAttribute("tipo")
             if tipo not in TIPOS:
@@ -139,7 +266,7 @@ def funciones():
         out.append(dict(ref=ref, titulo=f.getAttribute("titulo"), hoja=f.getAttribute("hoja"),
                         n=n, vcc=vcc, gnd=gnd, nombres=nombres,
                         oc=f.getAttribute("salida") == "oc", schmitt=f.getAttribute("schmitt") == "si",
-                        puertas=puertas))
+                        puertas=puertas, ecuaciones=ecuaciones, internas=internas))
     return out, err
 
 
@@ -197,6 +324,17 @@ def genera():
     w("    bool          oe_bajo;     // activa a nivel bajo")
     w("};")
     w("")
+    w("// Una ecuacion del nivel B (fase L4), en notacion polaca inversa: cada codigo")
+    w("// es un operando -1..patillas, el nivel de una patilla; patillas + 1 + k, el")
+    w("// de la interna k- o una operacion, sobre los tres valores 0, 1 y X.")
+    w("enum : unsigned char { LogOpNo = 250, LogOpY, LogOpO, LogOpXo, LogOp0, LogOp1 };")
+    w("struct EcuacionLogica {")
+    w("    unsigned char destino;     // la patilla de la salida, o patillas + 1 + k")
+    w("    const unsigned char* valor; unsigned char n_valor;")
+    w("    const unsigned char* habilita; unsigned char n_habilita;   // 0: siempre")
+    w("    bool bidir;                // la patilla tambien se lee (A1 de un 245)")
+    w("};")
+    w("")
     w("struct FuncionLogica {")
     w("    const char* ref;           // \"00\"")
     w("    const char* titulo;")
@@ -207,6 +345,8 @@ def genera():
     w("    bool        abierta;       // salida de colector o drenador abierto")
     w("    bool        schmitt;       // entradas Schmitt")
     w("    const PuertaLogica* puertas; unsigned n_puertas;")
+    w("    // Nivel B: las ecuaciones, en orden -las internas antes de usarse-")
+    w("    const EcuacionLogica* ecuaciones; unsigned n_ecuaciones; unsigned n_internas;")
     w("};")
     w("")
     for F in fams:
@@ -241,17 +381,37 @@ def genera():
         for tipo, ent, sal, oe, oe_bajo in F["puertas"]:
             ps.append("{%s, {%s}, %d, %d, %d, %s}" % (tipo, ", ".join(str(e) for e in ent), len(ent),
                                                        sal, oe, "true" if oe_bajo else "false"))
-        w("inline const PuertaLogica kPue%s[] = {" % r)
-        for p in ps:
-            w("    %s," % p)
-        w("};")
+        if ps:
+            w("inline const PuertaLogica kPue%s[] = {" % r)
+            for p in ps:
+                w("    %s," % p)
+            w("};")
+
+        def cod(lista):
+            return ", ".join(NOMBRE_OP.get(x, str(x)) for x in lista)
+        if F["ecuaciones"]:
+            if F["internas"]:
+                w("// internas: %s" % ", ".join("%d %s" % (F["n"] + 1 + k, nm)
+                                               for k, nm in enumerate(F["internas"])))
+            for k, (dest, val, hab, bid) in enumerate(F["ecuaciones"]):
+                w("inline const unsigned char kVal%s_%d[] = {%s};" % (r, k, cod(val)))
+                if hab:
+                    w("inline const unsigned char kHab%s_%d[] = {%s};" % (r, k, cod(hab)))
+            w("inline const EcuacionLogica kEcu%s[] = {" % r)
+            for k, (dest, val, hab, bid) in enumerate(F["ecuaciones"]):
+                w("    {%d, kVal%s_%d, %d, %s, %d, %s}," % (
+                    dest, r, k, len(val), ("kHab%s_%d" % (r, k)) if hab else "nullptr", len(hab),
+                    "true" if bid else "false"))
+            w("};")
     w("")
     w("inline const FuncionLogica kFuncionesLogica[] = {")
     for F in funcs:
         r = F["ref"]
-        w("    {\"%s\", \"%s\", \"%s\", %d, kNom%s, %d, %d, %s, %s, kPue%s, %d}," % (
+        w("    {\"%s\", \"%s\", \"%s\", %d, kNom%s, %d, %d, %s, %s, %s, %d, %s, %d, %d}," % (
             r, F["titulo"], F["hoja"], F["n"], r, F["vcc"], F["gnd"], "true" if F["oc"] else "false",
-            "true" if F["schmitt"] else "false", r, len(F["puertas"])))
+            "true" if F["schmitt"] else "false", ("kPue%s" % r) if F["puertas"] else "nullptr",
+            len(F["puertas"]), ("kEcu%s" % r) if F["ecuaciones"] else "nullptr",
+            len(F["ecuaciones"]), len(F["internas"])))
     w("};")
     w("inline constexpr unsigned kNFuncionesLogica = %d;" % len(funcs))
     w("")
@@ -271,4 +431,4 @@ if __name__ == "__main__":
         with open(SALIDA, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(texto)
         print("parts/logica_tabla.h: %d familias, %d funciones" % (
-            texto.count("kUmb") // 2, texto.count("kPue") // 2))
+            texto.count("kUmb") // 2, texto.count("kNom") // 2))

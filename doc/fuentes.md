@@ -292,3 +292,31 @@ drenador abierto; las del 125 y el 126, que OE es activo a nivel bajo y alto,
 y que deshabilitada la salida es Z. La del SN74HC30 no se pudo leer (el sitio
 falló) y la del SN74LS30 que da TI no trae el patillaje: el 30 se dejó fuera.
 `descarga_logica.py` baja también estas hojas, a `doc/refs/logica/funciones/`.
+
+**Las funciones del nivel B (L4).** Leídas con la herramienta de lectura web
+el 03-12-2026. Las hojas de TI de la versión HC dan los NOMBRES; su
+patillaje, donde el texto sale limpio (138, 244, 245, 541, 42). Donde no
+—la figura del patillaje no se extrae, o se extrae revuelta— se tomó la
+tabla «Pin description» de la hoja de Nexperia de la misma función, que es
+texto y da la posición de cada señal; los nombres de TI se le aplicaron por
+su función (las entradas de datos I0-I7 de Nexperia son D0-D7 de TI, etc.).
+
+| Función | Nombres | Patillaje | Nota |
+| :--- | :--- | :--- | :--- |
+| 42 | SN74HC42, SCLS091D (2003) | la misma | Las salidas 0-9 se llaman Y0-Y9 |
+| 85 | SN74HC85 (no se pudo leer) | Nexperia 74HC/HCT85, tabla 2 y tabla de función | Las de cascada, IAltB... (de Nexperia, sin signos) |
+| 138 | SN74HC138, SCLS107G (2021) | la misma | |
+| 139 | SN74HC139, SCLS108E (2022) | Nexperia 74HC/HCT139 | |
+| 151 | SN74HC151, SCLS110F (2022) | Nexperia 74HC/HCT151 | La lectura de la de TI daba D4 en la 1: era la extracción; Nexperia, D3 (I3) en la 1 y D0 (I0) en la 4, como siempre |
+| 153 | SN74HC153, SCLS112E (2022) | Nexperia 74HC/HCT153 | |
+| 157 | SN74HC157, SCLS113F (2025) | la misma, y Nexperia | La selección, A/B en TI, aquí S |
+| 158 | — (TI no lo hace en HC) | Nexperia 74HC158 | El mismo patillaje que el 157 |
+| 244 | SN74HC244, SCLS130I (2026) | la misma; Nexperia numera 0-3 | |
+| 245 | SN74HC245, SCLS131F (2022) | la misma, y Nexperia | |
+| 280 | CD74HC280, SCHS175D (2003) | Nexperia 74HC/HCT280 | Entradas A-I (las del SN74LS280), salidas EVEN y ODD (Σ) |
+| 283 | CD74HC283, SCHS176E (2022) | **sin contrastar** | Ni la de TI ni la de Nexperia se pudieron leer: el del 74LS283 de siempre (Σ2 en la 1, C0 en la 7, C4 en la 9). Pendiente con el PDF |
+| 541 | SN74HC541, SCLS305E (2022) | la misma, y Nexperia | |
+
+Las tablas de función de Nexperia (85, 151, 158, 245, 280, 541) son las que
+reproduce el oráculo de `make logica` (grupo 9). El 147 y el 148 (nombres de
+solo cifras en las entradas) y el 181 (la ALU) quedan para después.

@@ -80,7 +80,7 @@
 #       visible y cada pin de sus tiras, con su id; y en T_PLACA, los pines
 #       de las tiras van a nodos como GPIO8, sin nada de la forma Pxn.
 #
-#   C24 los chips de la serie 7400 (L2 de doc/analisis_logica_7400.md): una
+#   C24 los chips de la serie 7400 (L2 y L4 de doc/analisis_logica_7400.md): una
 #       placa por chip en placas/logica, al dia con funciones.xml, cada una
 #       valida, con su dibujo, sus patillas J1.n y el hilo U1.<patilla> de
 #       cada senal; y placas/logica_banco.xml, el 74HC00 con su banco, que
@@ -1633,7 +1633,7 @@ def c23_msp430(sim, cp):
 # C24
 # ---------------------------------------------------------------------------
 def c24_logica(sim, cp):
-    grupo("C24 Los chips de la serie 7400: una placa por chip, con el dibujo de su funcion (L2)")
+    grupo("C24 Los chips de la serie 7400: una placa por chip, con el dibujo de su funcion (L2 y L4)")
     carpeta = os.path.join(SRC, "placas", "logica")
     rc = subprocess.run([sys.executable, os.path.join(SRC, "biblioteca", "herramientas", "dibuja_logica.py"),
                          "--comprueba"], capture_output=True, text=True)
@@ -1647,6 +1647,8 @@ def c24_logica(sim, cp):
             n += [x.split(":")[0] for x in g.get("entradas").split()] + [g.get("salida").split(":")[0]]
             if g.get("oe"):
                 n.append(g.get("oe").split(":")[0])
+        # Las del nivel B (L4): sus entradas y sus salidas
+        n += [e.get("nombre") for e in f.findall("entrada")] + [e.get("nombre") for e in f.findall("salida")]
         senales[f.get("ref")] = n
     placas = sorted(x[:-4] for x in os.listdir(carpeta) if x.endswith(".xml"))
     check(len(placas) == len(senales), "una placa por funcion: %d" % len(placas))

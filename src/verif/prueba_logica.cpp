@@ -30,6 +30,7 @@
 #include <systemc>
 #include <cmath>
 #include <cstdio>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -95,14 +96,14 @@ struct Chip {
         for (auto& x : fuera) { nets[x.first] = x.second; de_fuera[x.first] = true; }
         vcc.reset(new Fuente_(nets[fun->vcc], v, 0.1));
         gnd.reset(new Fuente_(nets[fun->gnd], 0.0, 0.1));
-        // Una fuente en cada entrada, suelta; con `pullups`, 10 kohm a VCC en
-        // cada salida (las abiertas lo necesitan)
-        for (unsigned g = 0; g < fun->n_puertas; ++g) {
-            const PuertaLogica& pu = fun->puertas[g];
-            for (unsigned k = 0; k < pu.n_ent; ++k)
-                if (nets[pu.ent[k]] && !de_fuera[pu.ent[k]]) f[pu.ent[k]].reset(new Fuente_(nets[pu.ent[k]]));
-            if (pu.oe && nets[pu.oe] && !de_fuera[pu.oe]) f[pu.oe].reset(new Fuente_(nets[pu.oe]));
-            if (pullups && nets[pu.sal] && !de_fuera[pu.sal]) f[pu.sal].reset(new Fuente_(nets[pu.sal], v, 10000.0));
+        // Una fuente en cada entrada -y en cada bidireccional-, suelta; con
+        // `pullups`, 10 kohm a VCC en cada salida (las abiertas lo necesitan)
+        std::vector<bool> ent, sal;
+        pines_logica(*fun, ent, sal);
+        for (unsigned p = 1; p <= n; ++p) {
+            if (!nets[p] || de_fuera[p] || p == fun->vcc || p == fun->gnd) continue;
+            if (ent[p]) f[p].reset(new Fuente_(nets[p]));
+            else if (sal[p] && pullups) f[p].reset(new Fuente_(nets[p], v, 10000.0));
         }
         u.reset(new Logica(nombre, *fam, *fun, nets, op));
         vcc_v = v;
@@ -125,7 +126,7 @@ struct Montaje {
     std::vector<std::unique_ptr<Chip>> tabla;   // familia x funcion
     std::unique_ptr<Chip> ls_a, hc_b, hct_b, hc_tip, lvc_a, hc_c, lvc_d, hc33_d,
         hc_aire, ls_aire, hc_t, sr, hc_pot, hc_osc, hc14, ls03, ls_t, ac_t, ac_t2, hc_t3,
-        r125, r_comodin, r_x, r_escala, r_sin_escala, r_pin_tpd, r_pieza, r_dos;
+        r125, r_comodin, r_x, r_escala, r_sin_escala, r_pin_tpd, r_pieza, r_dos, b138, b244;
     std::vector<std::unique_ptr<Chip>> carga;   // las 20 entradas LS
     std::unique_ptr<Chip> ls_fan;
     analog_net_if *n_ls, *n_fan, *n_lvc, *n_bus;
@@ -242,6 +243,9 @@ static void monta() {
         o.retardos = {rp(1, 0, {{"tphl", 9}}), rp(2, 0, {{"tphl", 4}})};
         M->r_dos.reset(new Chip("RDOS", "74HC00", 5.0, false, o));
     }
+    // El nivel B, sueltos
+    M->b138.reset(new Chip("B138", "74HC138", 5.0, false));
+    M->b244.reset(new Chip("B244", "74HC244", 5.0, false));
     // La alimentación
     M->hc_pot.reset(new Chip("HCPOT", "74HC04", 5.0, false));
     // Conmutando, y Schmitt, y colector abierto en un bus
@@ -276,6 +280,7 @@ SC_MODULE(Estimulo) {
         alimentacion();
         observables();
         por_pin();
+        nivel_b();
         sc_core::sc_stop();
     }
 
@@ -404,6 +409,180 @@ SC_MODULE(Estimulo) {
         char m[220];
         std::snprintf(m, sizeof m, "%s (mide %.3f)", que, medido);
         comprueba(cerca(medido, espera), m);
+    }
+
+    // --- El nivel B (fase L4): un oráculo por función, escrito aparte de las
+    // ecuaciones de funciones.xml, para comprobarlas a ellas
+    static int b(const std::map<std::string, int>& e, const std::string& n) { return e.at(n); }
+    static std::map<std::string, int> oraculo(const std::string& ref, const std::map<std::string, int>& e) {
+        std::map<std::string, int> y;
+        auto bit = [&](const std::string& n) { return b(e, n); };
+        if (ref == "42") {
+            const int v = bit("D") * 8 + bit("C") * 4 + bit("B") * 2 + bit("A");
+            for (int k = 0; k < 10; ++k) y["Y" + std::to_string(k)] = v == k ? 0 : 1;
+        } else if (ref == "85") {
+            const int a = bit("A3") * 8 + bit("A2") * 4 + bit("A1") * 2 + bit("A0");
+            const int c = bit("B3") * 8 + bit("B2") * 4 + bit("B1") * 2 + bit("B0");
+            const int gt = bit("IAgtB"), lt = bit("IAltB"), eq = bit("IAeqB");
+            if (a > c) y = {{"QAgtB", 1}, {"QAltB", 0}, {"QAeqB", 0}};
+            else if (a < c) y = {{"QAgtB", 0}, {"QAltB", 1}, {"QAeqB", 0}};
+            // A = B: la tabla de la hoja, fila a fila
+            else if (eq) y = {{"QAgtB", 0}, {"QAltB", 0}, {"QAeqB", 1}};
+            else if (gt && lt) y = {{"QAgtB", 0}, {"QAltB", 0}, {"QAeqB", 0}};
+            else if (gt) y = {{"QAgtB", 1}, {"QAltB", 0}, {"QAeqB", 0}};
+            else if (lt) y = {{"QAgtB", 0}, {"QAltB", 1}, {"QAeqB", 0}};
+            else y = {{"QAgtB", 1}, {"QAltB", 1}, {"QAeqB", 0}};
+        } else if (ref == "138") {
+            const bool en = bit("G1") && !bit("G2A") && !bit("G2B");
+            const int v = bit("C") * 4 + bit("B") * 2 + bit("A");
+            for (int k = 0; k < 8; ++k) y["Y" + std::to_string(k)] = en && v == k ? 0 : 1;
+        } else if (ref == "139") {
+            for (const char* g : {"1", "2"}) {
+                const std::string G(g);
+                const int v = bit(G + "B") * 2 + bit(G + "A");
+                for (int k = 0; k < 4; ++k) y[G + "Y" + std::to_string(k)] = !bit(G + "G") && v == k ? 0 : 1;
+            }
+        } else if (ref == "151") {
+            const int v = bit("C") * 4 + bit("B") * 2 + bit("A");
+            const int d = bit("D" + std::to_string(v));
+            y["Y"] = bit("G") ? 0 : d;
+            y["W"] = bit("G") ? 1 : 1 - d;
+        } else if (ref == "153") {
+            const int v = bit("B") * 2 + bit("A");
+            for (const char* g : {"1", "2"}) {
+                const std::string G(g);
+                y[G + "Y"] = bit(G + "G") ? 0 : bit(G + "C" + std::to_string(v));
+            }
+        } else if (ref == "157" || ref == "158") {
+            for (int k = 1; k <= 4; ++k) {
+                const std::string K = std::to_string(k);
+                const int v = bit("G") ? 0 : bit(K + (bit("S") ? "B" : "A"));
+                y[K + "Y"] = ref == "157" ? v : 1 - v;
+            }
+        } else if (ref == "244") {
+            for (int k = 1; k <= 4; ++k) {
+                const std::string K = std::to_string(k);
+                y["1Y" + K] = bit("1OE") ? 3 : bit("1A" + K);
+                y["2Y" + K] = bit("2OE") ? 3 : bit("2A" + K);
+            }
+        } else if (ref == "280") {
+            int unos = 0;
+            for (const char* n : {"A", "B", "C", "D", "E", "F", "G", "H", "I"}) unos += bit(n);
+            y["EVEN"] = unos % 2 == 0;
+            y["ODD"] = unos % 2;
+        } else if (ref == "283") {
+            const int a = bit("A4") * 8 + bit("A3") * 4 + bit("A2") * 2 + bit("A1");
+            const int c = bit("B4") * 8 + bit("B3") * 4 + bit("B2") * 2 + bit("B1");
+            const int s = a + c + bit("C0");
+            for (int k = 0; k < 4; ++k) y["S" + std::to_string(k + 1)] = (s >> k) & 1;
+            y["C4"] = s >> 4;
+        } else if (ref == "541") {
+            for (int k = 1; k <= 8; ++k)
+                y["Y" + std::to_string(k)] = bit("OE1") || bit("OE2") ? 3 : bit("A" + std::to_string(k));
+        }
+        return y;
+    }
+    unsigned patilla(const Chip& c, const std::string& n) {
+        for (unsigned p = 1; p <= c.fun->patillas; ++p)
+            if (n == c.fun->nombre[p]) return p;
+        return 0;
+    }
+
+    void nivel_b() {
+        grupo("9. El nivel B (L4): tablas de verdad exhaustivas, contra un oraculo aparte");
+        unsigned combos = 0, chips = 0;
+        for (auto& cp : M->tabla) {
+            Chip& c = *cp;
+            if (!c.fun->n_ecuaciones) continue;
+            ++chips;
+            const std::string ref = c.fun->ref;
+            std::vector<bool> ent, sal;
+            pines_logica(*c.fun, ent, sal);
+            std::string fallo;
+            auto mira = [&](const std::map<std::string, int>& e, const std::map<std::string, int>& y) {
+                for (const auto& o : y) {
+                    const unsigned char q = c.nivel(patilla(c, o.first));
+                    if (q != o.second && fallo.empty()) {
+                        fallo = " (" + o.first + " = " + txt(q) + ", tenia que ser " +
+                                txt((unsigned char)o.second) + ", con";
+                        for (const auto& x : e) fallo += " " + x.first + "=" + std::to_string(x.second);
+                        fallo += ")";
+                    }
+                }
+            };
+            if (ref == "245") {
+                // Las dos direcciones, y suelto: el lado que entra, de la
+                // prueba; el otro, suelto
+                for (int oe = 0; oe < 2; ++oe)
+                    for (int dir = 0; dir < 2; ++dir)
+                        for (unsigned m = 0; m < 256; ++m) {
+                            c.pon(patilla(c, "OE"), oe);
+                            c.pon(patilla(c, "DIR"), dir);
+                            std::map<std::string, int> e{{"OE", oe}, {"DIR", dir}}, y;
+                            for (int k = 1; k <= 8; ++k) {
+                                const std::string a = "A" + std::to_string(k), bb = "B" + std::to_string(k);
+                                const int v = (m >> (k - 1)) & 1;
+                                const std::string de = dir ? a : bb, a_ = dir ? bb : a;
+                                c.pon(patilla(c, de), v);
+                                c.pon(patilla(c, a_), -1);
+                                e[de] = v;
+                                y[a_] = oe ? 3 : v;
+                            }
+                            wait(200, SC_NS);
+                            ++combos;
+                            mira(e, y);
+                        }
+            } else {
+                std::vector<unsigned> pins;
+                for (unsigned p = 1; p <= c.fun->patillas; ++p)
+                    if (ent[p] && !sal[p]) pins.push_back(p);
+                for (unsigned m = 0; m < (1u << pins.size()); ++m) {
+                    std::map<std::string, int> e;
+                    for (unsigned k = 0; k < pins.size(); ++k) {
+                        const int v = (m >> k) & 1;
+                        c.pon(pins[k], v);
+                        e[c.fun->nombre[pins[k]]] = v;
+                    }
+                    wait(200, SC_NS);
+                    ++combos;
+                    mira(e, oraculo(ref, e));
+                }
+            }
+            if (!fallo.empty()) comprueba(false, std::string("74") + c.fam->nombre + ref + fallo);
+        }
+        char m[200];
+        std::snprintf(m, sizeof m, "%u chips del nivel B (%u familias), %u combinaciones: todas como el oraculo",
+                      chips, kNFamiliasLogica, combos);
+        comprueba(g_mal == 0 && chips == 13 * kNFamiliasLogica, m);
+
+        // La X, en tres valores: un 0 en un * manda sobre ella
+        Chip& d = *M->b138;
+        d.pon(1, 0); d.pon(2, 0); d.pon(3, 0); d.pon(5, 0);
+        d.pon(4, 0);
+        d.f[6]->v(2.5);                     // G1 entre VIL y VIH: X
+        wait(1, SC_US);
+        bool resto_1 = true;
+        for (unsigned p : {14u, 13u, 12u, 11u, 10u, 9u, 7u}) resto_1 = resto_1 && d.nivel(p) == N1;
+        comprueba(d.nivel(6) == NX && d.nivel(15) == NX && resto_1,
+                  "74HC138 con G1 en X, C B A = 0 y habilitado lo demas: Y0, la elegida, X; las otras "
+                  "siete, 1 (un 0 de la seleccion manda sobre la X)");
+        d.pon(4, 1);                        // G2A a 1: deshabilitado, aunque G1 sea X
+        wait(1, SC_US);
+        bool todas_1 = true;
+        for (unsigned p : {15u, 14u, 13u, 12u, 11u, 10u, 9u, 7u}) todas_1 = todas_1 && d.nivel(p) == N1;
+        comprueba(todas_1, "y con G2A a 1, todas a 1: el 0 de la habilitacion manda sobre la X");
+        comprueba(d.u->retardo("G1", N1, N0, "Y3") == d.u->tphl(),
+                  "el retardo de un decodificador, el de la familia (el del 00)");
+
+        // Una salida de tres estados suelta se ve Z; la de un 244, con su OE
+        Chip& t = *M->b244;
+        t.pon(1, 1);
+        t.pon(2, 1);
+        wait(1, SC_US);
+        comprueba(t.nivel(18) == NZ && t.nets[18]->floating(), "74HC244 con 1OE a 1: 1Y1 suelta (Z)");
+        t.pon(1, 0);
+        wait(1, SC_US);
+        comprueba(t.nivel(18) == N1 && t.v(18) > 4.9, "y con 1OE a 0, 1Y1 sigue a 1A1: 5 V");
     }
 
     void por_pin() {
@@ -702,6 +881,16 @@ static void xml() {
                   (r.find(m.dice) != std::string::npos ? std::string() : " | " + r));
     }
     {
+        const std::string r = falla("<componente tipo=\"Logica\" id=\"U8\" ref=\"74HC244\">"
+                                    "<pin nombre=\"VCC\" nodo=\"a\"/><pin nombre=\"GND\" nodo=\"b\"/>"
+                                    "<retardo pin=\"1OE\" a=\"2Y1\" tpd=\"3\"/></componente>", "");
+        const FuncionLogica* f283 = busca_funcion_logica("283");
+        comprueba(r.find("1OE no gobierna 2Y1") != std::string::npos && f283 &&
+                      gobierna_logica(*f283, 5, 9) && !gobierna_logica(*f283, 12, 4),
+                  "<retardo> en el nivel B: 1OE de un 244 no gobierna 2Y1; A1 de un 283 si gobierna "
+                  "C4, a traves de sus acarreos, y A4 no gobierna S1");
+    }
+    {
         XmlLector l;
         l.parse("<placa nombre=\"m\"><nodo id=\"a\" externo=\"si\"/>"
                 "<componente tipo=\"Fuente\" id=\"F9\" v=\"5\"><pin nombre=\"pin\" nodo=\"a\"/>"
@@ -723,7 +912,7 @@ static void xml_despues() {
 
 int sc_main(int, char*[]) {
     sc_core::sc_report_handler::set_actions("logica", sc_core::SC_WARNING, sc_core::SC_DISPLAY);
-    std::printf("prueba_logica: la pieza Logica (doc/analisis_logica_7400.md, L1)\n");
+    std::printf("prueba_logica: la pieza Logica (doc/analisis_logica_7400.md, L1 y L4)\n");
     monta();
     xml();
     Estimulo est("estimulo");

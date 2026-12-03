@@ -7,7 +7,9 @@ contrastada con sus PDF (`doc/fuentes.md` §5). **L1 hecha** (§10): la pieza
 `Logica` con las 16 funciones del nivel A en las 8 familias, y su prueba,
 `make logica`. **L2 hecha** (§11): una placa por chip en `placas/logica/`,
 con el dibujo de su función, y su comprobación en `make gui-sistema` (C24).
-**L3 hecha** (§15), en la rama `logica` de `mcu-sim-gui`: el efecto `nivel`. Desde §12, los retardos son dos —tPLH y
+**L3 hecha** (§15), en la rama `logica` de `mcu-sim-gui`: el efecto `nivel`.
+**L4 hecha** (§16): el nivel B, 13 funciones combinacionales con su ecuación
+por salida, su bloque en el dibujo y sus tablas de verdad exhaustivas. Desde §12, los retardos son dos —tPLH y
 tPHL— e interpolados en VCC; desde §14, cada pin de entrada puede llevar
 los suyos, con `<retardo>`. La muestra del análisis sigue en
 `doc/logica_7400/` (§6); el generador de verdad es
@@ -426,8 +428,8 @@ En `mcu-sim-gui` habría que documentarlo en su `doc/analisis-uso-ilustraciones.
 | L0 | La ficha de las familias contra las hojas de datos (umbrales, VOL/VOH, IIL, tolerancia a 5 V, tpd), empezando por las ocho de un laboratorio: LS, ALS, HC, HCT, AC, ACT, AHC y LVC. Las fuentes, en `doc/fuentes.md` | Una tabla revisada. **Hecha** (§3.1), transcrita a mano y contrastada con los PDF |
 | L1 | La pieza `Logica` con el nivel A: puertas, colector abierto, Schmitt y tri-estado (125, 126); la parte eléctrica de la familia; el retardo inercial; el observable `nivel` | Las tablas de verdad, exhaustivas; LS → HC falla y LS → HCT no; LVC con 5 V; entrada al aire; el SR de dos NAND. **Hecha** (§10) |
 | L2 | `dibuja_logica.py` en la biblioteca, desde las fichas; una placa por chip; el grupo de `make gui-sistema` que comprueba que cada terminal y cada bit interno tienen su elemento | Los dibujos del nivel A, completos. **Hecha** (§11) |
-| L3 | En `mcu-sim-gui`: el efecto `nivel` y el «≈» | Píxeles, con muestras falsas; la prueba cruzada con un 7400 en un `<sistema>` |
-| L4 | El nivel B: el evaluador de expresiones y sus fichas | Tablas de verdad, exhaustivas |
+| L3 | En `mcu-sim-gui`: el efecto `nivel` y el «≈» | Píxeles, con muestras falsas; la prueba cruzada con un 7400 en un `<sistema>`. **Hecha** (§15) |
+| L4 | El nivel B: el evaluador de expresiones y sus fichas | Tablas de verdad, exhaustivas. **Hecha** (§16) |
 | L5 | El nivel C: las primitivas y los chips | Cada chip contra el cronograma de su hoja de datos; el 393 con un decodificador detrás, para ver los estados falsos |
 | L6 | Del nivel D, lo que se pida: el 7447 o el 4511 con un display de 7 segmentos, el 123 con su R y su C | Pieza a pieza |
 
@@ -695,6 +697,58 @@ una familia nueva, solo en tiempos.
   §5.3, y se deja.
 * **Lo que no hace**: forzar una entrada con un clic (§7: un mando nuevo,
   para después).
+
+## 16. Lo hecho en L4
+
+**03-12-2026.** El nivel B de §4.1: lo combinacional MSI, con una ecuación
+por salida en vez de puertas (§4.2).
+
+* **Las funciones**: 42 (BCD a decimal), 85 (comparador de 4 bits, con su
+  cascada), 138 y 139 (decodificadores), 151 (multiplexor de 8 a 1 con Y y
+  W), 153 (2 x 4 a 1), 157 y 158 (4 x 2 a 1, el 158 invertido), 244 (2 x 4
+  buffers de tres estados), 245 (transceptor de 8 bits), 280 (paridad de 9
+  bits), 283 (sumador de 4 bits) y 541 (8 buffers, dos OE). Quedan fuera el
+  147 y el 148 (sus entradas se llaman con cifras, que son números de
+  patilla) y el 181 (la ALU), para cuando hagan falta.
+* **La ficha** (`funciones.xml`, `nivel="B"`): `<entrada>`, `<interna>` (una
+  señal de dentro: el acarreo de un sumador, la igualdad de un bit) y
+  `<salida valor habilita bidir>`. Las expresiones —`!`, `*`, `^`, `+`, de
+  más a menos fuerte, con paréntesis y las constantes 0 y 1— las compila
+  `genera_logica.py` a **polaca inversa**, con los errores de una
+  expresión que no se entiende, de un nombre que no está o de leer una
+  salida que no es `bidir`. `activa="baja"` y `lado` son del dibujo.
+* **El patillaje**: el de la hoja de TI de la versión HC donde su texto sale
+  limpio y, si no, el de la «Pin description» de la de Nexperia, con los
+  nombres de TI (`doc/fuentes.md` §5). El del **283 está sin contrastar**:
+  ninguna de las dos se pudo leer, y es el del 74LS283 de siempre. Los
+  nombres que no valen se cambian, y lo dice cada función: `Y0`-`Y9` (42),
+  `IAltB`... (85), `S` (157, 158), `EVEN`/`ODD` (280), `S1`-`S4` (283).
+* **En `logica.h`**: `evalua_ecuacion_logica` en tres valores —0, 1 y X; un
+  0 en un `*` manda sobre una X, y un 1 en un `+`—; `pines_logica`,
+  `deps_ecuacion_logica` (las patillas de las que depende una salida, a
+  través de sus internas) y `gobierna_logica`, que usan la pieza, sus
+  `<retardo>` (§14: `a=` y la causa de un cambio) y el creador. Las internas
+  valen al momento; las salidas, con el mismo retardo inercial que una
+  puerta —el del 00 de la familia—. Una patilla **bidireccional** (las A y
+  B del 245) conduce cuando su habilitación está a 1 y se lee siempre; sin
+  nadie que la conduzca, se ve Z.
+* **El dibujo**: un **bloque** (§6.1), con las entradas a la izquierda y las
+  salidas a la derecha, el nombre dentro, la burbuja de las activas a nivel
+  bajo y el triángulo de las de tres estados; las A del 245, a la
+  izquierda. Los ids, los de §6.3: `U1.<patilla>` y `J1.<n>`, y con ellos
+  la ventana pinta los niveles (L3) sin nada nuevo. 13 placas más en
+  `placas/logica/` (29), con C24 de `make gui-sistema` mirando cada una.
+* **La prueba**: el grupo 9 de `make logica` recorre, en las 8 familias,
+  **todas** las combinaciones de entrada de las 13 funciones —132 224, el
+  245 en sus dos direcciones y suelto— contra un **oráculo** escrito en C++
+  aparte de las ecuaciones (la tabla de la hoja, fila a fila, en el 85);
+  además, la X de un 138 (solo la salida elegida), la Z de un 244 y el
+  `<retardo a=>` a través de los acarreos de un 283. 85 comprobaciones.
+* **Lo que no hace**: el retardo propio de cada función (el del 00; con
+  `<retardo>` se puede dar), la carga TTL de una patilla bidireccional, y una
+  X pesimista en los multiplexores: con la selección en X y los dos datos
+  iguales, la salida es X (un chip daría el dato; faltaría el término de
+  consenso en la ecuación).
 
 ## Fuentes
 

@@ -3674,9 +3674,14 @@ sus patillas, y no son piezas aparte. Dos ejes que no se mezclan:
   eléctrica: los umbrales, la salida, la carga de una entrada TTL, si la
   entrada acepta más que VCC y el retardo. Sale de la hoja de TI del 00 de
   cada una (L0, `src/biblioteca/fuentes/ti/logica/*.datos`);
-* **la función** (00, 02, 03, 04, 05, 08, 10, 11, 14, 20, 27, 32, 86, 125,
-  126, 132) es la parte lógica: qué puertas tiene y en qué patillas
-  (`funciones.xml`, con el patillaje de la hoja HC de cada una).
+* **la función** es la parte lógica, en `funciones.xml`, con el patillaje de
+  la hoja HC de cada una. Del **nivel A**, las puertas —00, 02, 03, 04, 05,
+  08, 10, 11, 14, 20, 27, 32, 86, 125, 126, 132—: qué puertas tiene y en
+  qué patillas. Del **nivel B** (fase L4), lo combinacional —42 (BCD a
+  decimal), 85 (comparador de 4 bits), 138 y 139 (decodificadores), 151, 153,
+  157 y 158 (multiplexores), 244 y 541 (buffers de tres estados), 245
+  (transceptor), 280 (paridad) y 283 (sumador)—: una **ecuación** por salida
+  sobre las entradas, con su habilitación si es de tres estados.
 
 Las dos llegan a la pieza en `parts/logica_tabla.h`, que escribe
 `biblioteca/herramientas/genera_logica.py` (`make biblioteca-logica`;
@@ -3693,7 +3698,20 @@ combinación: la lista de qué función existe en qué familia todavía no está
 
 **Las patillas, por número o por nombre**, el de la hoja de TI: `1A`, `1Y`,
 `1OE`, `VCC`, `GND`. VCC y GND son obligatorias; una patilla sin `<pin>` está
-al aire, y una NC (la 3 y la 11 del 7420) no se puede conectar.
+al aire, y una NC (la 3 y la 11 del 7420) no se puede conectar. Unos pocos
+nombres de la hoja no valen como nombre de patilla o como id del dibujo, y
+se cambian: las salidas 0-9 del 42 son `Y0`-`Y9`; las de cascada del 85
+(`A<B`...), `IAltB`, `IAeqB`, `IAgtB`, `QAgtB`, `QAeqB` y `QAltB`; la
+selección `A/B` del 157 y el 158, `S`; las Σ del 280 y el 283, `EVEN`,
+`ODD` y `S1`-`S4`.
+
+**El nivel B se evalúa en tres valores**: 0, 1 y X. Una X en una entrada solo
+llega a una salida si importa: en un 138 con G1 indeterminado y C B A = 000,
+solo Y0 es X —en las otras manda el 0 de la selección—, y con G2A a 1 todas
+son 1. Una salida con habilitación (244, 541, 245) se suelta (Z) cuando no
+está habilitada. **Las A y las B de un 245 son de ida y vuelta**: con DIR a 0
+el chip conduce A con lo que lee en B; a 1, al revés; con OE a 1, las suelta
+las dos. Una de esas patillas, suelta y sin nadie que la conduzca, se ve Z.
 
 | Atributo | Omisión | Qué hace |
 | :--- | :--- | :--- |
@@ -3792,15 +3810,18 @@ alarma.
 propia de las Schmitt, los tiempos de habilitación de los 125 y 126 de la
 hoja (tPZH, tPZL, tPHZ, tPLZ: sin `<retardo>`, usa tPLH, tPHL y el mayor), el
 retardo propio de cada función (usa el del 00), la corriente de cortocircuito de una salida, la lista
-de qué función existe en qué familia, y todo lo que no es una puerta: los
-decodificadores, multiplexores, registros y contadores son las fases L4 y L5.
+de qué función existe en qué familia, la carga TTL de una patilla de ida y
+vuelta (las del 245 LS), el 147, el 148 y el 181, y lo secuencial: los
+registros y contadores son la fase L5.
 
-**Una placa por chip** (fase L2): `placas/logica/74hc00.xml` y las otras 15
-funciones en HC son un `Conector` `J1` de 14 patillas —las del DIP, por su
-número— con la `Logica` `U1` soldada a ellas, sin alimentación: se enchufan
+**Una placa por chip** (fases L2 y L4): `placas/logica/74hc00.xml` y las
+otras 28 funciones en HC son un `Conector` `J1` de 14, 16 o 20 patillas —las
+del DIP, por su número— con la `Logica` `U1` soldada a ellas, sin alimentación: se enchufan
 en un `<sistema>` con un `<hilo>` por patilla que se use. Su dibujo es el de
-la **función**: cada puerta con su símbolo, el hilo `U1.<patilla>` de cada
-señal —donde la ventana pintará el nivel— y la punta `J1.<n>` de cada hilo,
+la **función**: cada puerta con su símbolo o, en el nivel B, un bloque con
+las entradas a la izquierda y las salidas a la derecha —la burbuja de las
+activas a nivel bajo, el triángulo de las de tres estados—; el hilo
+`U1.<patilla>` de cada señal —donde la ventana pinta el nivel— y la punta `J1.<n>` de cada hilo,
 donde engancha una línea del sistema. Las genera
 `biblioteca/herramientas/dibuja_logica.py` desde `funciones.xml` (`make
 biblioteca-logica`, y `--familias HC,LS` para otras); otra familia es la
@@ -3809,8 +3830,11 @@ misma placa con otro `ref=`. `placas/logica_banco.xml` es un ejemplo: el
 
 **La prueba:** `make logica` (`verif/prueba_logica.cpp`), un programa aparte
 que no toca `verif/invariantes.txt`: las tablas de verdad de las 16 funciones
-en las 8 familias, los casos de arriba, el retardo inercial, el biestable de
-dos NAND, la alimentación, lo que se observa y la placa en XML. Las placas
+del nivel A en las 8 familias, los casos de arriba, el retardo inercial, el
+biestable de dos NAND, la alimentación, lo que se observa, la placa en XML,
+los `<retardo>` y, del nivel B, las 13 funciones en las 8 familias con
+**todas** sus combinaciones de entrada (132 224) contra un oráculo escrito
+aparte de las ecuaciones, la X en tres valores y la Z de un 244. Las placas
 de chip y el banco, en C24 de `make gui-sistema`.
 
 ---

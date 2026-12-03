@@ -2704,10 +2704,12 @@ inline const char* nota_logica() {
 }
 
 REGISTRA_PARTE(Logica,
-    Ayuda("Un chip logico de la serie 7400, TTL o CMOS: sus puertas, con la "
-          "parte electrica de su familia -los umbrales, la salida, la carga de "
-          "una entrada TTL, el retardo- (doc/analisis_logica_7400.md). Deja "
-          "ver el nivel de cada patilla: 0, 1, X, Z o conmutando.")
+    Ayuda("Un chip logico de la serie 7400, TTL o CMOS: sus puertas, o su "
+          "logica combinacional -decodificadores, multiplexores, comparadores, "
+          "sumadores, buffers-, con la parte electrica de su familia -los "
+          "umbrales, la salida, la carga de una entrada TTL, el retardo- "
+          "(doc/analisis_logica_7400.md). Deja ver el nivel de cada patilla: 0, "
+          "1, X, Z o conmutando.")
       .ejemplo("<componente tipo=\"Logica\" id=\"U1\" ref=\"74HC00\">\n"
                "  <pin nombre=\"VCC\" nodo=\"5V\"/> <pin nombre=\"GND\" nodo=\"GND\"/>\n"
                "  <pin nombre=\"1A\" nodo=\"PA0\"/> <pin nombre=\"1B\" nodo=\"PA1\"/>\n"
@@ -2754,9 +2756,13 @@ REGISTRA_PARTE(Logica,
             "`sobretension` (una entrada por encima de lo que la familia admite).")
       .nota("Una salida abierta (03, 05) solo tira a masa: necesita su pull-up, "
             "y si varias comparten nodo, <nodo bus=\"si\">.")
+      .nota("Las combinacionales (nivel B: 42, 85, 138...) se evaluan en tres valores, "
+            "0, 1 y X: una X solo llega a una salida si importa. Las patillas A y B de "
+            "un 245 son de ida y vuelta: conducen o se leen segun DIR.")
       .nota("Lo que no hace: el consumo, la histeresis propia de las Schmitt (usa "
-            "VIL y VIH de la familia) y la lista de que funcion existe en que "
-            "familia: deja pedir un 74LVC132 aunque no se fabrique.")
+            "VIL y VIH de la familia), el retardo propio de cada funcion (usa el "
+            "del 00) y la lista de que funcion existe en que familia: deja pedir un "
+            "74LVC132 aunque no se fabrique.")
       .nota(nota_logica())
       .cpp("nivel(\"1Y\"), vcc(), encendido(), vih(), vil(), tplh(), tphl(), tpd() "
            "(el mayor), retardo(\"1OE\", NZ, N1) (el de un cambio que provoca un pin, "
@@ -2801,22 +2807,9 @@ REGISTRA_PARTE(Logica,
         };
         // Los <retardo>
         {
-            std::vector<bool> entrada(fun->patillas + 1, false), salida(fun->patillas + 1, false);
-            for (unsigned g = 0; g < fun->n_puertas; ++g) {
-                const PuertaLogica& pu = fun->puertas[g];
-                salida[pu.sal] = true;
-                for (unsigned k = 0; k < pu.n_ent; ++k) entrada[pu.ent[k]] = true;
-                if (pu.oe) entrada[pu.oe] = true;
-            }
-            auto gobierna = [&](unsigned e, unsigned s) {
-                for (unsigned g = 0; g < fun->n_puertas; ++g) {
-                    const PuertaLogica& pu = fun->puertas[g];
-                    if (pu.sal != s) continue;
-                    if (pu.oe == e) return true;
-                    for (unsigned k = 0; k < pu.n_ent; ++k) if (pu.ent[k] == e) return true;
-                }
-                return false;
-            };
+            std::vector<bool> entrada, salida;
+            pines_logica(*fun, entrada, salida);
+            auto gobierna = [&](unsigned e, unsigned s) { return gobierna_logica(*fun, e, s); };
             auto lista = [](const std::string& t) {
                 std::vector<std::string> v;
                 std::istringstream is(t);

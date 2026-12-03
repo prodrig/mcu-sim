@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  funciones.xml: las FUNCIONES del nivel A de la serie 7400 (puertas), para la
-  pieza `Logica` (fase L1 de doc/analisis_logica_7400.md).
+  funciones.xml: las FUNCIONES de la serie 7400 para la pieza `Logica`: las
+  del nivel A, puertas (fase L1 de doc/analisis_logica_7400.md), y las del
+  nivel B, combinacionales (fase L4).
 
   Se edita a mano. La transcripcion es la del patillaje de la hoja de TI de la
   version HC de cada funcion («Pin Configuration and Functions», encapsulado
-  D/N de 14 patillas), que es el mismo en todas las familias de la serie. Lo
+  D/N), que es el mismo en todas las familias de la serie; donde el texto de
+  la hoja de TI no lo da limpio, contrastado con la «Pin description» de la
+  de Nexperia (doc/fuentes.md §5). Lo
   lee biblioteca/herramientas/genera_logica.py, que escribe
   parts/logica_tabla.h; con la opcion de comprobar, dice si esta al dia.
 
@@ -17,6 +20,29 @@
   con el nombre de la hoja. oe: la habilitacion de una salida de tres estados.
   salida="oc": colector o drenador abierto (solo tira a masa). schmitt="si":
   las entradas son Schmitt. nc: las patillas sin conectar.
+
+  EL NIVEL B (fase L4): lo combinacional MSI -decodificadores, multiplexores,
+  comparadores, sumadores, buffers y transceptores-, con nivel="B". En vez de
+  puertas, una ECUACION por salida sobre las entradas:
+
+  <funcion ... nivel="B">
+    <entrada nombre patilla [activa="baja"]/>
+    <interna nombre valor/>            una senal de dentro, sin patilla
+    <salida nombre patilla valor [habilita] [activa="baja"] [bidir="si"] [lado="izq"]/>
+
+  valor y habilita son expresiones de las entradas y las internas declaradas
+  antes: ! (no), * (y), ^ (o exclusivo), + (o), de mas a menos fuerte, con
+  parentesis, y las constantes 0 y 1. Con habilita, la salida es de tres
+  estados: a 0, suelta. bidir="si" es una patilla que tambien se lee -A1 de
+  un 245-: puede salir en las ecuaciones de las otras. activa="baja" y lado
+  solo son para el dibujo: la burbuja, y una salida a la izquierda. Se evalua en tres valores -0, 1 y X-: una X
+  en una entrada da X donde importa (un 0 en un * manda sobre una X; un 1 en
+  un +, tambien).
+
+  Los nombres son los de la hoja de TI, salvo los que no valen como nombre
+  de patilla o como id del dibujo: los de solo cifras (las salidas 0-9 del
+  42), los que llevan signos (A<B del 85, Sigma del 280 y del 283) o una
+  barra (A/B del 157). Cada funcion dice cuales y por que.
 -->
 <funciones>
   <funcion ref="00" titulo="4 x NAND de 2 entradas" patillas="14" vcc="14" gnd="7" hoja="SN74HC00">
@@ -115,5 +141,242 @@
     <puerta tipo="nand" entradas="2A:4 2B:5" salida="2Y:6"/>
     <puerta tipo="nand" entradas="3A:9 3B:10" salida="3Y:8"/>
     <puerta tipo="nand" entradas="4A:12 4B:13" salida="4Y:11"/>
+  </funcion>
+  <funcion ref="42" titulo="Decodificador BCD a decimal" patillas="16" vcc="16" gnd="8" hoja="SN74HC42" nivel="B">
+    <!-- Las salidas, 0 a 9 en la hoja de TI: aqui Y0 a Y9, porque un nombre de solo cifras es un numero de patilla -->
+    <entrada nombre="A" patilla="15"/>
+    <entrada nombre="B" patilla="14"/>
+    <entrada nombre="C" patilla="13"/>
+    <entrada nombre="D" patilla="12"/>
+    <salida nombre="Y0" patilla="1" activa="baja" valor="!(!D * !C * !B * !A)"/>
+    <salida nombre="Y1" patilla="2" activa="baja" valor="!(!D * !C * !B * A)"/>
+    <salida nombre="Y2" patilla="3" activa="baja" valor="!(!D * !C * B * !A)"/>
+    <salida nombre="Y3" patilla="4" activa="baja" valor="!(!D * !C * B * A)"/>
+    <salida nombre="Y4" patilla="5" activa="baja" valor="!(!D * C * !B * !A)"/>
+    <salida nombre="Y5" patilla="6" activa="baja" valor="!(!D * C * !B * A)"/>
+    <salida nombre="Y6" patilla="7" activa="baja" valor="!(!D * C * B * !A)"/>
+    <salida nombre="Y7" patilla="9" activa="baja" valor="!(!D * C * B * A)"/>
+    <salida nombre="Y8" patilla="10" activa="baja" valor="!(D * !C * !B * !A)"/>
+    <salida nombre="Y9" patilla="11" activa="baja" valor="!(D * !C * !B * A)"/>
+  </funcion>
+  <funcion ref="85" titulo="Comparador de magnitud de 4 bits" patillas="16" vcc="16" gnd="8" hoja="SN74HC85" nivel="B">
+    <!-- Las entradas y salidas de cascada, A&lt;B, A=B y A&gt;B en la hoja: aqui IAltB, IAeqB, IAgtB, QAgtB, QAeqB y QAltB (los de Nexperia, sin los signos, que no valen en un id) -->
+    <entrada nombre="A0" patilla="10"/>
+    <entrada nombre="A1" patilla="12"/>
+    <entrada nombre="A2" patilla="13"/>
+    <entrada nombre="A3" patilla="15"/>
+    <entrada nombre="B0" patilla="9"/>
+    <entrada nombre="B1" patilla="11"/>
+    <entrada nombre="B2" patilla="14"/>
+    <entrada nombre="B3" patilla="1"/>
+    <entrada nombre="IAltB" patilla="2"/>
+    <entrada nombre="IAeqB" patilla="3"/>
+    <entrada nombre="IAgtB" patilla="4"/>
+    <interna nombre="E0" valor="!(A0 ^ B0)"/>
+    <interna nombre="E1" valor="!(A1 ^ B1)"/>
+    <interna nombre="E2" valor="!(A2 ^ B2)"/>
+    <interna nombre="E3" valor="!(A3 ^ B3)"/>
+    <interna nombre="MAY" valor="A3 * !B3 + E3 * A2 * !B2 + E3 * E2 * A1 * !B1 + E3 * E2 * E1 * A0 * !B0"/>
+    <interna nombre="MEN" valor="!A3 * B3 + E3 * !A2 * B2 + E3 * E2 * !A1 * B1 + E3 * E2 * E1 * !A0 * B0"/>
+    <interna nombre="IG" valor="E3 * E2 * E1 * E0"/>
+    <salida nombre="QAgtB" patilla="5" valor="MAY + IG * !IAeqB * !IAltB"/>
+    <salida nombre="QAeqB" patilla="6" valor="IG * IAeqB"/>
+    <salida nombre="QAltB" patilla="7" valor="MEN + IG * !IAeqB * !IAgtB"/>
+  </funcion>
+  <funcion ref="138" titulo="Decodificador de 3 a 8 lineas" patillas="16" vcc="16" gnd="8" hoja="SN74HC138" nivel="B">
+    <entrada nombre="A" patilla="1"/>
+    <entrada nombre="B" patilla="2"/>
+    <entrada nombre="C" patilla="3"/>
+    <entrada nombre="G2A" patilla="4" activa="baja"/>
+    <entrada nombre="G2B" patilla="5" activa="baja"/>
+    <entrada nombre="G1" patilla="6"/>
+    <interna nombre="EN" valor="G1 * !G2A * !G2B"/>
+    <salida nombre="Y0" patilla="15" activa="baja" valor="!(EN * !C * !B * !A)"/>
+    <salida nombre="Y1" patilla="14" activa="baja" valor="!(EN * !C * !B * A)"/>
+    <salida nombre="Y2" patilla="13" activa="baja" valor="!(EN * !C * B * !A)"/>
+    <salida nombre="Y3" patilla="12" activa="baja" valor="!(EN * !C * B * A)"/>
+    <salida nombre="Y4" patilla="11" activa="baja" valor="!(EN * C * !B * !A)"/>
+    <salida nombre="Y5" patilla="10" activa="baja" valor="!(EN * C * !B * A)"/>
+    <salida nombre="Y6" patilla="9" activa="baja" valor="!(EN * C * B * !A)"/>
+    <salida nombre="Y7" patilla="7" activa="baja" valor="!(EN * C * B * A)"/>
+  </funcion>
+  <funcion ref="139" titulo="2 x decodificador de 2 a 4 lineas" patillas="16" vcc="16" gnd="8" hoja="SN74HC139" nivel="B">
+    <entrada nombre="1G" patilla="1" activa="baja"/>
+    <entrada nombre="1A" patilla="2"/>
+    <entrada nombre="1B" patilla="3"/>
+    <entrada nombre="2B" patilla="13"/>
+    <entrada nombre="2A" patilla="14"/>
+    <entrada nombre="2G" patilla="15" activa="baja"/>
+    <salida nombre="1Y0" patilla="4" activa="baja" valor="!(!1G * !1B * !1A)"/>
+    <salida nombre="1Y1" patilla="5" activa="baja" valor="!(!1G * !1B * 1A)"/>
+    <salida nombre="1Y2" patilla="6" activa="baja" valor="!(!1G * 1B * !1A)"/>
+    <salida nombre="1Y3" patilla="7" activa="baja" valor="!(!1G * 1B * 1A)"/>
+    <salida nombre="2Y0" patilla="12" activa="baja" valor="!(!2G * !2B * !2A)"/>
+    <salida nombre="2Y1" patilla="11" activa="baja" valor="!(!2G * !2B * 2A)"/>
+    <salida nombre="2Y2" patilla="10" activa="baja" valor="!(!2G * 2B * !2A)"/>
+    <salida nombre="2Y3" patilla="9" activa="baja" valor="!(!2G * 2B * 2A)"/>
+  </funcion>
+  <funcion ref="151" titulo="Multiplexor de 8 a 1 con salidas complementarias" patillas="16" vcc="16" gnd="8" hoja="SN74HC151" nivel="B">
+    <entrada nombre="D0" patilla="4"/>
+    <entrada nombre="D1" patilla="3"/>
+    <entrada nombre="D2" patilla="2"/>
+    <entrada nombre="D3" patilla="1"/>
+    <entrada nombre="D4" patilla="15"/>
+    <entrada nombre="D5" patilla="14"/>
+    <entrada nombre="D6" patilla="13"/>
+    <entrada nombre="D7" patilla="12"/>
+    <entrada nombre="C" patilla="9"/>
+    <entrada nombre="B" patilla="10"/>
+    <entrada nombre="A" patilla="11"/>
+    <entrada nombre="G" patilla="7" activa="baja"/>
+    <interna nombre="M" valor="!C * !B * !A * D0 + !C * !B * A * D1 + !C * B * !A * D2 + !C * B * A * D3 + C * !B * !A * D4 + C * !B * A * D5 + C * B * !A * D6 + C * B * A * D7"/>
+    <salida nombre="Y" patilla="5" valor="!G * M"/>
+    <salida nombre="W" patilla="6" activa="baja" valor="!(!G * M)"/>
+  </funcion>
+  <funcion ref="153" titulo="2 x multiplexor de 4 a 1" patillas="16" vcc="16" gnd="8" hoja="SN74HC153" nivel="B">
+    <entrada nombre="1G" patilla="1" activa="baja"/>
+    <entrada nombre="B" patilla="2"/>
+    <entrada nombre="1C3" patilla="3"/>
+    <entrada nombre="1C2" patilla="4"/>
+    <entrada nombre="1C1" patilla="5"/>
+    <entrada nombre="1C0" patilla="6"/>
+    <entrada nombre="2C0" patilla="10"/>
+    <entrada nombre="2C1" patilla="11"/>
+    <entrada nombre="2C2" patilla="12"/>
+    <entrada nombre="2C3" patilla="13"/>
+    <entrada nombre="A" patilla="14"/>
+    <entrada nombre="2G" patilla="15" activa="baja"/>
+    <salida nombre="1Y" patilla="7" valor="!1G * (!B * !A * 1C0 + !B * A * 1C1 + B * !A * 1C2 + B * A * 1C3)"/>
+    <salida nombre="2Y" patilla="9" valor="!2G * (!B * !A * 2C0 + !B * A * 2C1 + B * !A * 2C2 + B * A * 2C3)"/>
+  </funcion>
+  <funcion ref="157" titulo="4 x multiplexor de 2 a 1" patillas="16" vcc="16" gnd="8" hoja="SN74HC157" nivel="B">
+    <!-- La seleccion, A/B en la hoja de TI: aqui S, la de Nexperia, porque la barra separa la placa del nombre en un sistema -->
+    <entrada nombre="S" patilla="1"/>
+    <entrada nombre="1A" patilla="2"/>
+    <entrada nombre="1B" patilla="3"/>
+    <entrada nombre="2A" patilla="5"/>
+    <entrada nombre="2B" patilla="6"/>
+    <entrada nombre="3B" patilla="10"/>
+    <entrada nombre="3A" patilla="11"/>
+    <entrada nombre="4B" patilla="13"/>
+    <entrada nombre="4A" patilla="14"/>
+    <entrada nombre="G" patilla="15" activa="baja"/>
+    <salida nombre="1Y" patilla="4" valor="!G * (!S * 1A + S * 1B)"/>
+    <salida nombre="2Y" patilla="7" valor="!G * (!S * 2A + S * 2B)"/>
+    <salida nombre="3Y" patilla="9" valor="!G * (!S * 3A + S * 3B)"/>
+    <salida nombre="4Y" patilla="12" valor="!G * (!S * 4A + S * 4B)"/>
+  </funcion>
+  <funcion ref="158" titulo="4 x multiplexor de 2 a 1, salidas invertidas" patillas="16" vcc="16" gnd="8" hoja="74HC158 de Nexperia" nivel="B">
+    <!-- La seleccion, A/B en la hoja de TI del LS158: aqui S. TI no hace el HC158: el patillaje, del 74HC158 de Nexperia, el mismo que el del LS158 -->
+    <entrada nombre="S" patilla="1"/>
+    <entrada nombre="1A" patilla="2"/>
+    <entrada nombre="1B" patilla="3"/>
+    <entrada nombre="2A" patilla="5"/>
+    <entrada nombre="2B" patilla="6"/>
+    <entrada nombre="3B" patilla="10"/>
+    <entrada nombre="3A" patilla="11"/>
+    <entrada nombre="4B" patilla="13"/>
+    <entrada nombre="4A" patilla="14"/>
+    <entrada nombre="G" patilla="15" activa="baja"/>
+    <salida nombre="1Y" patilla="4" activa="baja" valor="!(!G * (!S * 1A + S * 1B))"/>
+    <salida nombre="2Y" patilla="7" activa="baja" valor="!(!G * (!S * 2A + S * 2B))"/>
+    <salida nombre="3Y" patilla="9" activa="baja" valor="!(!G * (!S * 3A + S * 3B))"/>
+    <salida nombre="4Y" patilla="12" activa="baja" valor="!(!G * (!S * 4A + S * 4B))"/>
+  </funcion>
+  <funcion ref="244" titulo="2 x 4 buffers de tres estados, OE activo a nivel bajo" patillas="20" vcc="20" gnd="10" hoja="SN74HC244" nivel="B">
+    <entrada nombre="1OE" patilla="1" activa="baja"/>
+    <entrada nombre="1A1" patilla="2"/>
+    <entrada nombre="1A2" patilla="4"/>
+    <entrada nombre="1A3" patilla="6"/>
+    <entrada nombre="1A4" patilla="8"/>
+    <entrada nombre="2A1" patilla="11"/>
+    <entrada nombre="2A2" patilla="13"/>
+    <entrada nombre="2A3" patilla="15"/>
+    <entrada nombre="2A4" patilla="17"/>
+    <entrada nombre="2OE" patilla="19" activa="baja"/>
+    <salida nombre="1Y1" patilla="18" habilita="!1OE" valor="1A1"/>
+    <salida nombre="1Y2" patilla="16" habilita="!1OE" valor="1A2"/>
+    <salida nombre="1Y3" patilla="14" habilita="!1OE" valor="1A3"/>
+    <salida nombre="1Y4" patilla="12" habilita="!1OE" valor="1A4"/>
+    <salida nombre="2Y1" patilla="9" habilita="!2OE" valor="2A1"/>
+    <salida nombre="2Y2" patilla="7" habilita="!2OE" valor="2A2"/>
+    <salida nombre="2Y3" patilla="5" habilita="!2OE" valor="2A3"/>
+    <salida nombre="2Y4" patilla="3" habilita="!2OE" valor="2A4"/>
+  </funcion>
+  <funcion ref="245" titulo="Transceptor de 8 bits de tres estados" patillas="20" vcc="20" gnd="10" hoja="SN74HC245" nivel="B">
+    <!-- A1-A8 y B1-B8 son entradas Y salidas: DIR a 0 lleva B a A; a 1, A a B; OE a 1, las dos sueltas -->
+    <entrada nombre="DIR" patilla="1"/>
+    <entrada nombre="OE" patilla="19" activa="baja"/>
+    <salida nombre="A1" patilla="2" lado="izq" habilita="!OE * !DIR" bidir="si" valor="B1"/>
+    <salida nombre="A2" patilla="3" lado="izq" habilita="!OE * !DIR" bidir="si" valor="B2"/>
+    <salida nombre="A3" patilla="4" lado="izq" habilita="!OE * !DIR" bidir="si" valor="B3"/>
+    <salida nombre="A4" patilla="5" lado="izq" habilita="!OE * !DIR" bidir="si" valor="B4"/>
+    <salida nombre="A5" patilla="6" lado="izq" habilita="!OE * !DIR" bidir="si" valor="B5"/>
+    <salida nombre="A6" patilla="7" lado="izq" habilita="!OE * !DIR" bidir="si" valor="B6"/>
+    <salida nombre="A7" patilla="8" lado="izq" habilita="!OE * !DIR" bidir="si" valor="B7"/>
+    <salida nombre="A8" patilla="9" lado="izq" habilita="!OE * !DIR" bidir="si" valor="B8"/>
+    <salida nombre="B1" patilla="18" habilita="!OE * DIR" bidir="si" valor="A1"/>
+    <salida nombre="B2" patilla="17" habilita="!OE * DIR" bidir="si" valor="A2"/>
+    <salida nombre="B3" patilla="16" habilita="!OE * DIR" bidir="si" valor="A3"/>
+    <salida nombre="B4" patilla="15" habilita="!OE * DIR" bidir="si" valor="A4"/>
+    <salida nombre="B5" patilla="14" habilita="!OE * DIR" bidir="si" valor="A5"/>
+    <salida nombre="B6" patilla="13" habilita="!OE * DIR" bidir="si" valor="A6"/>
+    <salida nombre="B7" patilla="12" habilita="!OE * DIR" bidir="si" valor="A7"/>
+    <salida nombre="B8" patilla="11" habilita="!OE * DIR" bidir="si" valor="A8"/>
+  </funcion>
+  <funcion ref="280" titulo="Generador y comprobador de paridad de 9 bits" patillas="14" vcc="14" gnd="7" hoja="CD74HC280" nivel="B" nc="3">
+    <!-- Las salidas, Sigma EVEN y Sigma ODD en la hoja: aqui EVEN y ODD; las entradas, I0-I8 en la del CD74HC280, A-I en la del SN74LS280 (A=I0, ... I=I8) -->
+    <entrada nombre="A" patilla="8"/>
+    <entrada nombre="B" patilla="9"/>
+    <entrada nombre="C" patilla="10"/>
+    <entrada nombre="D" patilla="11"/>
+    <entrada nombre="E" patilla="12"/>
+    <entrada nombre="F" patilla="13"/>
+    <entrada nombre="G" patilla="1"/>
+    <entrada nombre="H" patilla="2"/>
+    <entrada nombre="I" patilla="4"/>
+    <interna nombre="P" valor="A ^ B ^ C ^ D ^ E ^ F ^ G ^ H ^ I"/>
+    <salida nombre="EVEN" patilla="5" valor="!P"/>
+    <salida nombre="ODD" patilla="6" valor="P"/>
+  </funcion>
+  <funcion ref="283" titulo="Sumador binario de 4 bits con acarreo rapido" patillas="16" vcc="16" gnd="8" hoja="CD74HC283" nivel="B">
+    <!-- Las sumas, Sigma1-Sigma4 en la hoja: aqui S1-S4. PATILLAJE DEL 74LS283 SIN CONTRASTAR con un PDF: pendiente -->
+    <entrada nombre="A1" patilla="5"/>
+    <entrada nombre="B1" patilla="6"/>
+    <entrada nombre="A2" patilla="3"/>
+    <entrada nombre="B2" patilla="2"/>
+    <entrada nombre="A3" patilla="14"/>
+    <entrada nombre="B3" patilla="15"/>
+    <entrada nombre="A4" patilla="12"/>
+    <entrada nombre="B4" patilla="11"/>
+    <entrada nombre="C0" patilla="7"/>
+    <interna nombre="C1" valor="A1 * B1 + C0 * (A1 ^ B1)"/>
+    <interna nombre="C2" valor="A2 * B2 + C1 * (A2 ^ B2)"/>
+    <interna nombre="C3" valor="A3 * B3 + C2 * (A3 ^ B3)"/>
+    <salida nombre="S1" patilla="4" valor="A1 ^ B1 ^ C0"/>
+    <salida nombre="S2" patilla="1" valor="A2 ^ B2 ^ C1"/>
+    <salida nombre="S3" patilla="13" valor="A3 ^ B3 ^ C2"/>
+    <salida nombre="S4" patilla="10" valor="A4 ^ B4 ^ C3"/>
+    <salida nombre="C4" patilla="9" valor="A4 * B4 + C3 * (A4 ^ B4)"/>
+  </funcion>
+  <funcion ref="541" titulo="8 buffers de tres estados, dos OE activos a nivel bajo" patillas="20" vcc="20" gnd="10" hoja="SN74HC541" nivel="B">
+    <entrada nombre="OE1" patilla="1" activa="baja"/>
+    <entrada nombre="A1" patilla="2"/>
+    <entrada nombre="A2" patilla="3"/>
+    <entrada nombre="A3" patilla="4"/>
+    <entrada nombre="A4" patilla="5"/>
+    <entrada nombre="A5" patilla="6"/>
+    <entrada nombre="A6" patilla="7"/>
+    <entrada nombre="A7" patilla="8"/>
+    <entrada nombre="A8" patilla="9"/>
+    <entrada nombre="OE2" patilla="19" activa="baja"/>
+    <salida nombre="Y1" patilla="18" habilita="!OE1 * !OE2" valor="A1"/>
+    <salida nombre="Y2" patilla="17" habilita="!OE1 * !OE2" valor="A2"/>
+    <salida nombre="Y3" patilla="16" habilita="!OE1 * !OE2" valor="A3"/>
+    <salida nombre="Y4" patilla="15" habilita="!OE1 * !OE2" valor="A4"/>
+    <salida nombre="Y5" patilla="14" habilita="!OE1 * !OE2" valor="A5"/>
+    <salida nombre="Y6" patilla="13" habilita="!OE1 * !OE2" valor="A6"/>
+    <salida nombre="Y7" patilla="12" habilita="!OE1 * !OE2" valor="A7"/>
+    <salida nombre="Y8" patilla="11" habilita="!OE1 * !OE2" valor="A8"/>
   </funcion>
 </funciones>

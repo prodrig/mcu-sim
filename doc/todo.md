@@ -1265,7 +1265,9 @@ secuencia) se documenta (consumo); ADC67 no aplica.
 ### P-21 — Los chips lógicos de la serie 7400: la pieza `Logica`
 
 **Analizado en `doc/analisis_logica_7400.md`**, con siete fases (L0-L6), en
-la rama `logica`. **Estado (2026-12-03): L0, L1 y L2 hechas**: la ficha
+la rama `logica`. **Estado (2026-12-03): L0 a L4 hechas** (L3 en
+`mcu-sim-gui`; L4, el nivel B: 13 funciones combinacionales, análisis §16):
+la ficha
 eléctrica de ocho familias (LS, ALS, HC, HCT, AC, ACT, AHC, LVC), contrastada
 con los datasheets de TI; la pieza con las 16 funciones de puertas
 (`doc/parts.md` §4.27, `make logica`); y una placa por chip en
@@ -1290,9 +1292,17 @@ Lo que la pieza no hace todavía, del nivel A:
 * las funciones de las que no se transcribió la hoja: 01, 07, 09, 12, 21, 30
   y 266.
 
-Y lo que es de otras fases: los niveles B y C con su dibujo de bloque (L4,
-L5) y los raros (L6). El efecto `nivel` en `mcu-sim-gui` (L3) está hecho, en
-su rama `logica` (análisis §15). Las placas
+Del nivel B (L4):
+
+* el **patillaje del 283**, sin contrastar con un PDF (`doc/fuentes.md` §5);
+* el **147** y el **148** (codificadores de prioridad: sus entradas se
+  llaman con cifras) y el **181** (la ALU);
+* la **carga TTL** de una patilla de ida y vuelta (las del 245 en LS y ALS);
+* la X **pesimista** de un multiplexor: con la selección en X y los dos datos
+  a 1, la salida es X, y la de un chip sería 1 (falta el término de consenso).
+
+Y lo que es de otras fases: el nivel C (L5) y los raros (L6). El efecto
+`nivel` en `mcu-sim-gui` (L3) está hecho, en su rama `logica` (análisis §15). Las placas
 de chip solo se versionan en HC.
 
 ---

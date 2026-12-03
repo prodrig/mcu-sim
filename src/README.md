@@ -191,7 +191,7 @@ make -f Makefile.mcu-sim cryp         # los de AES/DES/TDES, tampoco
 make -f Makefile.mcu-sim serie        # el destino y el formato de un puente UART (P-14), tampoco
 make -f Makefile.mcu-sim rfc2217      # el codec de Telnet y RFC 2217 del puente, tampoco
 make -f Makefile.mcu-sim gui-proto    # el transporte con mcu-sim-gui, tampoco
-make -f Makefile.mcu-sim logica       # los chips logicos de la serie 7400, sin MCU (L1 de doc/analisis_logica_7400.md)
+make -f Makefile.mcu-sim logica       # los chips logicos de la serie 7400, sin MCU (L1 y L4 de doc/analisis_logica_7400.md)
 make -f Makefile.mcu-sim gui-saludo   # el saludo con mcu-sim-gui, con el sim de verdad (Python)
 make -f Makefile.mcu-sim gui-marcha   # y con la simulacion en marcha (Python)
 make -f Makefile.mcu-sim gui-cnc      # la fresadora CNC por fases: cadena, motores, drivers y controladores (Python)
@@ -859,7 +859,7 @@ Algunas de las de `placas/`:
 | `boostxl_edumkii.xml` | La **BOOSTXL-EDUMKII**, sin MCU [SLAU599B]: joystick, acelerómetro, micrófono, pulsadores con sus pull-ups, RGB, zumbador, pantalla, OPT3001 y TMP006, el conector del servo, las pinzas, y el **jumper J5** que lleva J4.39 al rojo del RGB (de fábrica) o a la luz de la pantalla. Con su **dibujo**, `boostxl_edumkii.svg` |
 | `msp_exp432p401r_edumkii.xml` y `msp_exp432e401y_edumkii.xml` | **Dos `<sistema>`**: la EDUMKII en cada LaunchPad por J1-J4, con `edumkii_demo` y `e4_edumkii`; en la del E4, el J5 en la luz de la pantalla con `<jumper ref>` (`make p4-edumkii` y `make e4-edumkii`) |
 | `fuente_y_masa.xml` | **Sin MCU**: una `Fuente` de 3,3 V y una `Gnd`, cada una con su límite de corriente, LEDs y dos pulsadores que las cortocircuitan para ver la sobrecorriente en `mcu-sim-gui` |
-| `logica/74hc00.xml` … `logica/74hc132.xml` | **Un chip de la serie 7400 por placa, sin MCU** (fase L2 de `doc/analisis_logica_7400.md`): las 16 funciones de puertas en HC, cada una un `Conector` `J1` con las patillas del DIP por su número y la pieza `Logica` `U1` soldada a ellas, sin alimentación. Su dibujo es el de la **función** —las puertas con su símbolo, el hilo `U1.<patilla>` de cada señal y la punta `J1.<n>`—. **Generadas** por `biblioteca/herramientas/dibuja_logica.py` desde `funciones.xml` (`make biblioteca-logica`); otra familia es la misma placa con otro `ref=` |
+| `logica/74hc00.xml` … `logica/74hc541.xml` | **Un chip de la serie 7400 por placa, sin MCU** (fases L2 y L4 de `doc/analisis_logica_7400.md`): las 16 funciones de puertas y las 13 combinacionales en HC, cada una un `Conector` `J1` con las patillas del DIP por su número y la pieza `Logica` `U1` soldada a ellas, sin alimentación. Su dibujo es el de la **función** —las puertas con su símbolo, o un bloque con las entradas a un lado y las salidas al otro; el hilo `U1.<patilla>` de cada señal y la punta `J1.<n>`—. **Generadas** por `biblioteca/herramientas/dibuja_logica.py` desde `funciones.xml` (`make biblioteca-logica`); otra familia es la misma placa con otro `ref=` |
 | `logica_banco.xml` | **Un `<sistema>` sin MCU**: el 74HC00 de `logica/74hc00.xml` con un banco —una `Fuente` de 5 V, dos pulsadores con pull-down en 1A y 1B y un LED en 1Y— y las entradas de las otras tres puertas a masa. El LED se apaga solo con los dos pulsados. Lo vigila C24 de `make gui-sistema` |
 
 `banco.xml` está **generado** por el propio modelo y versionado a propósito. Se
