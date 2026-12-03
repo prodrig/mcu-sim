@@ -232,3 +232,38 @@ quitado.
 
 `doc/refs/src_snapshot.tgz` no es documentación de ST: es una instantánea del
 árbol `src/` que se dejó ahí como copia de seguridad de trabajo.
+
+---
+
+## 5. Los chips lógicos de la serie 7400, en `doc/refs/logica/`
+
+La fase L0 de `doc/analisis_logica_7400.md`: la parte eléctrica de cada
+familia sale del datasheet de TI de **su 00**. De ahí se transcribieron los
+`src/biblioteca/fuentes/ti/logica/*.datos`.
+
+| Familia | Documento | Revisión | Fichero | De dónde se baja |
+| :--- | :--- | :--- | :--- | :--- |
+| LS | SDLS025D, SN74LS00 | D, mayo de 2017 | `sn74ls00.pdf` | [ti.com](https://www.ti.com/lit/ds/symlink/sn74ls00.pdf) |
+| ALS | SDAS187A, SN74ALS00A | A, diciembre de 1994 | `sn74als00a.pdf` | [ti.com](https://www.ti.com/lit/ds/symlink/sn74als00a.pdf) |
+| HC | SCLS181H, SN74HC00 | H, agosto de 2021 | `sn74hc00.pdf` | [ti.com](https://www.ti.com/lit/ds/symlink/sn74hc00.pdf) |
+| HCT | SCLS062F, SN74HCT00 | F, octubre de 2022 | `sn74hct00.pdf` | [ti.com](https://www.ti.com/lit/ds/symlink/sn74hct00.pdf) |
+| AC | SCAS524G, SN74AC00 | G, abril de 2025 | `sn74ac00.pdf` | [ti.com](https://www.ti.com/lit/ds/symlink/sn74ac00.pdf) |
+| ACT | SCAS523F, SN74ACT00 | F, abril de 2025 | `sn74act00.pdf` | [ti.com](https://www.ti.com/lit/ds/symlink/sn74act00.pdf) |
+| AHC | SCLS227M, SN74AHC00 | M, mayo de 2024 | `sn74ahc00.pdf` | [ti.com](https://www.ti.com/lit/ds/symlink/sn74ahc00.pdf) |
+| LVC | SCAS279U, SN74LVC00A | U, julio de 2024 | `sn74lvc00a.pdf` | [ti.com](https://www.ti.com/lit/ds/symlink/sn74lvc00a.pdf) |
+| — | Electronics Notes, *7400 Series Logic Families: Technologies Summary* | la de diciembre de 2026 | `electronics-notes_7400-families.html` | [electronics-notes.com](https://www.electronics-notes.com/articles/electronic_components/logic-ic-families-technologies/7400-series-families-technologies-summary.php) |
+
+**Las copias, pendientes.** La red de este entorno rechaza `ti.com` y
+`electronics-notes.com` (como `st.com` en §3), así que los PDF se leyeron con
+la herramienta de lectura web y **no se pudieron guardar**. En
+`doc/refs/logica/lecturas.md` queda lo que se leyó de cada uno, con sus
+dudas. Para bajarlos:
+
+    python3 src/biblioteca/herramientas/descarga_logica.py
+
+Cuando estén, los `.datos` se contrastan fila a fila contra el PDF y se quita
+de cada uno la nota «pendiente de contrastar». Lo dudoso está en la cabecera
+de cada `.datos`: la unidad de II en el HC00 (la lectura da µA; en el HCT00
+son nA), la tabla de VIH del AC00 (desordenada en la lectura), la CL de las
+tablas de retardo que no la dicen (HC, AC, ACT, LVC) y las columnas de
+temperatura del LVC00A, asignadas por posición.

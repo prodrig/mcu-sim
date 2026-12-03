@@ -1,0 +1,29 @@
+# SN74LVC00A (CMOS de baja tension): datasheet de TI SCAS279U.
+# Columnas de -40 a 85 C.
+# TRANSCRITA A MANO de una lectura del PDF hecha sin copia en doc/refs/logica:
+# pendiente de contrastar (doc/fuentes.md §5). La lectura asigno las columnas
+# de temperatura por posicion.
+documento SCAS279U
+revision U 2024-07
+familia LVC
+tecnologia CMOS
+vcc 1.65 3.3 3.6
+umbral 1.65 0.65*VCC 0.35*VCC
+umbral 1.95 0.65*VCC 0.35*VCC
+umbral 2.3 1.7 0.7
+umbral 2.7 2 0.8
+umbral 3.6 2 0.8
+vi 0 5.5                        # tolera 5 V
+ii 3.6 5u
+dicc 500u
+baja 1.65 4m 0.45
+baja 2.3 8m 0.7
+baja 2.7 12m 0.4
+baja 3 24m 0.55
+alta 1.65 -4m 1.2
+alta 2.3 -8m 1.7
+alta 2.7 -12m 2.2
+alta 3 -24m 2.2
+tpd 1.8 ? - 12.5n             # sin tipico en la lectura: maximos
+tpd 2.5 ? - 6.4n
+tpd 3.3 ? - 4.3n              # CL: la lectura no lo da

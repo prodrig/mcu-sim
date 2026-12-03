@@ -1,0 +1,20 @@
+# SN74ALS00A (TTL Schottky avanzado de bajo consumo): datasheet de TI SDAS187A.
+# Columnas del SN74 (0 a 70 C).
+# TRANSCRITA A MANO de una lectura del PDF hecha sin copia en doc/refs/logica:
+# pendiente de contrastar (doc/fuentes.md §5).
+documento SDAS187A
+revision A 1994-12
+familia ALS
+tecnologia TTL
+vcc 4.5 5 5.5
+umbral * 2 0.8
+vi -0.5 7
+iil 0.4 -0.1m
+iih 2.7 20u
+ii 7 0.1m
+baja 4.5 4m 0.4
+baja 4.5 8m 0.5
+alta 4.5 -0.4m VCC-2            # minimo, de 4,5 a 5,5 V
+salida 5.5 2.25 -30m            # IO min a VO = 2,25 V (tip -112 mA)
+icc 0.85m 3m
+tpd 5 50p - 11n                 # tPLH 3 a 11, tPHL 2 a 8; sin tipico. RL = 500

@@ -1,0 +1,17 @@
+# SN74ACT00 (CMOS avanzado con entradas TTL): datasheet de TI SCAS523F.
+# TRANSCRITA A MANO de una lectura del PDF hecha sin copia en doc/refs/logica:
+# pendiente de contrastar (doc/fuentes.md §5).
+documento SCAS523F
+revision F 2025-04
+familia ACT
+tecnologia CMOS
+vcc 4.5 5 5.5
+umbral * 2 0.8
+vi 0 VCC
+ii 5.5 1u
+dicc 1.5m                       # una entrada a 3,4 V
+baja 4.5 24m 0.44
+baja 5.5 24m 0.44
+alta 4.5 -24m 3.76
+alta 5.5 -24m 4.76
+tpd 5 ? 5.5n 9.5n             # tPLH; tPHL 4 tip, 8 max. CL: la lectura no lo da

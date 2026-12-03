@@ -1,0 +1,23 @@
+# SN74AC00 (CMOS avanzado): datasheet de TI SCAS524G.
+# TRANSCRITA A MANO de una lectura del PDF hecha sin copia en doc/refs/logica:
+# pendiente de contrastar (doc/fuentes.md §5). Dudoso: la tabla de VIH sale
+# desordenada en la lectura (3,15 en 4,5 V encaja con 0,7 VCC); y la portada
+# dice que las entradas aceptan 6 V, mientras que VI recomendada es 0..VCC.
+documento SCAS524G
+revision G 2025-04
+familia AC
+tecnologia CMOS
+vcc 2 5 6
+umbral 3 2.1 0.9
+umbral 4.5 3.15 1.35
+umbral 5.5 3.85 1.65
+vi 0 VCC
+ii 5.5 1u
+baja 3 12m 0.44
+baja 4.5 24m 0.44
+baja 5.5 24m 0.44
+alta 3 -12m 2.46
+alta 4.5 -24m 3.76
+alta 5.5 -24m 4.76
+tpd 3.3 ? 5.5n 10n            # tPHL tip 5,5 (25 C); tPLH max 10
+tpd 5 ? 6n 8.5n               # tPLH tip 6 (25 C); CL: la lectura no lo da

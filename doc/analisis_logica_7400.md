@@ -1,0 +1,459 @@
+# Los chips lógicos de la serie 7400, TTL y CMOS
+
+**Estado:** las decisiones de §9, tomadas con las recomendaciones
+(03-12-2026); se trabaja en la rama `logica`. **L0 hecha** (§3.1), con una
+condición: los datos están transcritos a mano de una lectura de los
+datasheets, porque la red de este entorno no deja bajar los PDF de `ti.com`;
+falta contrastarlos con las copias (`doc/fuentes.md` §5). Hay una muestra de
+los dibujos, y el guion que los genera, en `doc/logica_7400/` (§6).
+
+## 1. La pregunta
+
+¿Cuánto cuesta modelar **los chips lógicos discretos de la serie 7400** —las
+puertas, los decodificadores, los registros, los contadores—, en todas sus
+familias (74, LS, ALS, F, HC, HCT, AC, LVC, AUC…), **de forma paramétrica**, y
+generar para cada uno un **SVG que dibuje su función, no su encapsulado**? Los
+observables de cada chip serían los bits de sus entradas y salidas, pintados
+sobre los hilos.
+
+La respuesta, en una línea: **la familia y la función son dos ejes
+independientes**. La familia es una ficha de parámetros eléctricos (unas veinte
+filas). La función es donde está el trabajo, y crece por niveles: las puertas
+son casi gratis, lo combinacional MSI es un evaluador de expresiones, lo
+secuencial es el grueso, y hay una cola de chips raros que conviene dejar
+fuera. Los dibujos son lo más barato: salen de la misma ficha que la pieza.
+
+## 2. Lo que ya hay
+
+* **El modelo eléctrico sirve tal cual.** Cada nodo es un `AnalogNet`
+  (`common/analog_net.h`) que resuelve un divisor de drivers Thevenin
+  {V, Rout}. Una salida lógica es un driver; una entrada es alguien que lee
+  `voltage()` y, si consume, un driver más. Tiene `value_changed_event()` para
+  despertar a quien escucha, `floating()` para un nodo al aire y
+  `voltage_excluding()` para leer el nodo sin contarse a uno mismo.
+* **Ya hay quien digitaliza con histéresis.** El `Pad` del MCU da 0, 1 o X; el
+  `SignalLink` (`netlist_parts.h`) lee un nodo, lo digitaliza con el umbral de
+  un pad (sube a 0,55·VDD, baja a 0,45·VDD) y lo reproduce en otro con 50 Ω:
+  **es un buffer no inversor**, sin familia ni retardo. El `Driver` es una
+  salida que nace en alta impedancia.
+* **Los buses de colector abierto ya se declaran**: `nodo_bus` en el netlist
+  (`netlist.h`), para que la validación eléctrica no los tome por un corto.
+* **La pieza nueva entra como las demás**: `ExtPartBase` con terminales con
+  nombre (`part_base.h`), `REGISTRA_PARTE` con su `Ayuda` (que es lo que sale
+  en `doc/parts.md` y en `--ayuda`), observables y mandos.
+* **Los dibujos ya se generan con guiones**: `placas/dibuja_ti.py`,
+  `dibuja_st.py`, `dibuja_motores.py`… con el perfil de autor de
+  `mcu-sim-gui` (SVG 1.2 Tiny, milímetros, un id por pieza viva y por pin de
+  conector).
+* **No hay ni una puerta lógica** en el catálogo de piezas.
+
+## 3. Las familias: una ficha de parámetros
+
+La página de Electronics Notes da, para unas veinte familias, la tecnología,
+la alimentación, el retardo y la corriente de salida. Resumida:
+
+| Familia | Tecnología | VCC (V) | tpd (ns) | Niveles de entrada | IOL / IOH (mA) |
+| :--- | :--- | :--- | ---: | :--- | :--- |
+| 74 | TTL | 5 ±5 % | 22 | TTL | 16 / −0,4 |
+| 74H | TTL | 5 ±5 % | 10 | TTL | 20 / −0,5 |
+| 74L | TTL | 5 ±5 % | 60 | TTL | 3,6 / −0,2 |
+| 74S | TTL Schottky | 5 ±5 % | 5 | TTL | 20 / −1 |
+| 74LS | TTL Schottky | 5 ±5 % | 15 | TTL | 8 / −0,4 |
+| 74F | TTL | 5 ±5 % | 3,9 | TTL | 20 / −1 |
+| 74AS | TTL Schottky | 5 ±10 % | 4,5 | TTL | 20 / −2 |
+| 74ALS | TTL Schottky | 5 ±10 % | 4,5 | TTL | 20 / −2 |
+| 74C | CMOS | 3–15 | 60 | CMOS | 0,36 / −0,36 |
+| 74HC | CMOS | 2–6 | 15 | CMOS | 4 / −4 |
+| 74HCT | CMOS | 5 ±10 % | 15 | TTL | 8 / −4 |
+| 74AHC | CMOS | 2–5,5 | 5,5 | TTL | 8 / −8 |
+| 74AC | CMOS | 2–6 | 8 | CMOS | 24 / −24 |
+| 74ACT | CMOS | 5 ±10 % | 8 | TTL | 24 / −24 |
+| 74LVT | BiCMOS | 2,7–3,6 | 4,1 | TTL | 32 / −20 |
+| 74LV | CMOS | 2,7–3,6 | 18 | TTL | 6 / −6 |
+| 74LVC | CMOS | 2–3,6 | 6 | TTL | 24 / −24 |
+| 74ALVC | CMOS | 1,65–3,6 | 3 | — | 24 / −24 |
+| 74LVX | CMOS | 2–3,6 | 9,7 | TTL | 4 / −4 |
+| 74AUC | CMOS | 0,8–2,7 | 2 | — | 9 / −9 |
+
+**No basta para simular.** La página no da los umbrales (VIL/VIH), ni
+VOL/VOH, ni la corriente de entrada, ni qué entradas toleran 5 V más allá de
+una nota; y da a la 74AS y a la 74ALS **las mismas cifras**, que hay que
+contrastar (la ALS es la de bajo consumo). La ficha de verdad sale de las
+hojas de datos (fase L0), con estas columnas:
+
+| Campo | Para qué | De dónde |
+| :--- | :--- | :--- |
+| `vcc_min`, `vcc_max` | Fuera de rango: alarma, y las salidas sin garantía | Hoja de datos |
+| `vil`, `vih` | El umbral de entrada: fijo (familias TTL y las «T» CMOS: 0,8 y 2,0 V) o proporcional a VCC (HC, AC: 30 % y 70 %) | Hoja de datos, por VCC |
+| `histeresis` | Solo en las entradas Schmitt (7414, 74132), que son de la FUNCIÓN | Hoja de datos de la función |
+| `vol`/`iol`, `voh`/`ioh` | La Rout de la salida, a nivel bajo y a nivel alto por separado: el tótem TTL es **asimétrico** (fuerte abajo, débil arriba); el CMOS, casi simétrico | Hoja de datos |
+| `iil`, `iih` | La corriente de entrada. En TTL es lo que hace el fan-out y lo que pone a 1 una entrada al aire; en CMOS, despreciable | Hoja de datos |
+| `tolera_5v` | Si una entrada por encima de VCC es normal (LVC, LVX, LVT) o mete corriente por el diodo de protección (alarma) | Hoja de datos |
+| `tpd` | El retardo, para el modelo de §5.4 | Hoja de datos, a la VCC y la carga típicas |
+
+Con esto **salen solos** los casos que interesan en un laboratorio: una salida
+LS no llega al VIH de un HC a 5 V (de ahí que existan las HCT), una entrada
+HC al aire queda indeterminada y una LS lee un 1, un LVC acepta 5 V en la
+entrada y un HC a 3,3 V no.
+
+**Lo que es de la función y no de la familia**: colector abierto (7401, 7403,
+7405, 7406…), tres estados (74125, 74126, 74244…), entradas Schmitt (7414,
+74132), buffers de alta corriente (7406, 7407). Van en la ficha de la función,
+no aquí.
+
+### 3.1 La ficha de L0
+
+**Hecha el 03-12-2026** para las ocho familias de un laboratorio. Dos clases
+de fichero, como el resto de la biblioteca:
+
+* **La transcripción**, `src/biblioteca/fuentes/ti/logica/SN74xx00.datos`: las
+  características eléctricas del datasheet de TI del **00 de cada familia**
+  (el 00 es el que existe en todas, y la parte eléctrica es de la familia,
+  no de la función), fila a fila, con su condición de prueba y el documento
+  y la revisión. **Transcrita a mano**, no extraída: la red rechaza `ti.com`,
+  así que se leyó cada PDF a través de la herramienta de lectura web y se
+  copiaron las filas. Lo dudoso de la lectura está anotado en cada fichero:
+  la unidad de II del HC00, la tabla de VIH del AC00 (desordenada), la CL de
+  las tablas de retardo que no la dicen. Cuando estén los PDF en
+  `doc/refs/logica/` (`biblioteca/herramientas/descarga_logica.py`), se
+  contrastan fila a fila.
+* **La ficha de modelo**, `fuentes/ti/logica/familias.modelo`, que **no se
+  edita a mano**: la escribe `biblioteca/herramientas/deriva_familias.py` a
+  partir de los `.datos` (`--comprueba` dice si está al día). Es lo que leerá
+  la pieza `Logica` en L1, convertido en una tabla C++ como
+  `perfiles_conector.h`.
+
+**Las reglas de la derivación.** Todo es el **peor caso garantizado** en el
+rango de temperatura del SN74, salvo el retardo:
+
+| Qué | Regla |
+| :--- | :--- |
+| Umbrales | VIL y VIH de la tabla, tal cual; entre los dos, X. Fijos en las familias TTL, HCT y ACT (0,8 y 2,0 V); por filas de VCC en HC, AC, AHC y LVC, interpolando en línea recta |
+| Salida CMOS | Thevenin {VCC, R_alta} y {0, R_baja}, de la fila de **más** corriente de cada VCC: R_baja = VOL/IOL, R_alta = (VCC − VOH)/\|IOH\| |
+| Salida TTL, baja | Como la CMOS |
+| Salida TTL, alta | Un seguidor de emisor, que no llega a VCC: {VCC − caída, R}. LS: caída = 5 − VOH típica (3,4 V), R = (VCC máx − caída)/\|IOS mín\|. ALS (sin VOH típica): caída = 2 (VOH mín = VCC − 2), R de la fila de IO a VO = 2,25 V |
+| Entrada TTL | {VCC − 0,7, R}, con R = (VCC − 0,7 − 0,4)/\|IIL\|: da IIL a 0,4 V. Reproduce el fan-out y deja a 1 una entrada al aire. A nivel alto saca corriente cuando la de verdad mete IIH (20 µA): el error cae del lado del 1 y no cambia el nivel |
+| Entrada CMOS | Sin carga (II, de microamperios) |
+| Tolera | Si el máximo de VI es una tensión fija y no «VCC»: AHC y LVC (5,5 V), LS y ALS (7 V) |
+| Retardo | El típico a la VCC nominal (o la más cercana), con la menor CL; sin típico (ALS, LVC), el máximo, y se dice |
+
+**El resultado**, a la VCC nominal:
+
+| Familia | Doc. TI | VCC | VIH / VIL | R_baja | Salida alta | Entrada | Tolera | tpd |
+| :--- | :--- | :--- | :--- | ---: | :--- | :--- | :---: | ---: |
+| LS | SDLS025D | 4,75–5,25 | 2,0 / 0,8 | 62,5 Ω | VCC − 1,6 V, 182 Ω | 9,75 kΩ | sí | 10 ns |
+| ALS | SDAS187A | 4,5–5,5 | 2,0 / 0,8 | 62,5 Ω | VCC − 2 V, 41,7 Ω | 39 kΩ | sí | 11 ns (máx.) |
+| HC | SCLS181H | 2–6 | 3,50 / 1,50 | 76 Ω | VCC, 152 Ω | — | no | 9 ns (4,5 V) |
+| HCT | SCLS062F | 4,5–5,5 | 2,0 / 0,8 | 82,5 Ω | VCC, 165 Ω | — | no | 11 ns (4,5 V) |
+| AC | SCAS524G | 2–6 | 3,50 / 1,50 | 18,3 Ω | VCC, 30,8 Ω | — | no | 6 ns |
+| ACT | SCAS523F | 4,5–5,5 | 2,0 / 0,8 | 18,3 Ω | VCC, 30,8 Ω | — | no | 5,5 ns |
+| AHC | SCLS227M | 2–5,5 | 3,50 / 1,50 | 62,5 Ω (4,5 V) | VCC, 87,5 Ω (4,5 V) | — | sí | 3,7 ns |
+| LVC | SCAS279U | 1,65–3,6 | 2,0 / 0,8 (3,3 V) | 22,9 Ω (3 V) | VCC, 33,3 Ω (3 V) | — | sí | 4,3 ns (máx.) |
+
+(En HC, las R a 5 V son interpolaciones entre las filas de 4,5 y 6 V; las
+demás, las de la fila. `familias.modelo` lleva todas las filas.)
+
+**Lo que dice ya, hecho a mano con estos números** —serán pruebas de L1—:
+
+| Caso | Con la ficha | En la práctica |
+| :--- | :--- | :--- |
+| LS → HC a 5 V | El 1 de la LS es 3,4 V; el VIH del HC a 5 V, 3,5 V: **X** | Por eso existe HCT |
+| LS → HCT | 3,4 V > 2,0 V: 1 | Funciona |
+| Una LS a nivel bajo con 10 y con 20 entradas LS | 0,26 V y 0,49 V: 0 | El fan-out de 20 de la hoja (8 mA / 0,4 mA) |
+| Una LS a nivel alto con 10 entradas LS | 3,54 V: las entradas tiran hacia arriba | Real: algo por debajo de 3,4 V. El error de la entrada TTL, del lado del 1 |
+| Un HC a 5 V, a nivel bajo, con 10 entradas LS | 0,31 V: 0 | Funciona |
+| Un LVC a 3,3 V → HC a 5 V | 3,3 V < 3,5 V: **X** | El problema clásico al bajar de 5 a 3,3 V |
+| 5 V → entrada LVC o AHC a 3,3 V | Tolera | Para eso están |
+| 5 V → entrada HC a 3,3 V | **Alarma**: VI > VCC sin tolerancia | Corriente por el diodo de protección |
+| Entrada HC al aire / entrada LS al aire | X / 1 | Lo esperado |
+
+**Una salvedad de modelo.** Con los umbrales garantizados, una mezcla que en
+la mesa suele funcionar (LS → HC, con un HC concreto que conmuta a 2,5 V) aquí
+da X. Es lo que se quiere enseñar, pero puede sorprender: L1 añade un atributo
+`umbral="tipico"` en la pieza, que conmuta en VCC/2 (CMOS) o en 1,4 V (TTL),
+para quien quiera ver el comportamiento de un chip medio en vez del peor.
+
+## 4. Las funciones, por niveles
+
+### 4.1 Los cuatro niveles
+
+| Nivel | Qué | Ejemplos | Cómo se describe | Referencias | Coste |
+| :--- | :--- | :--- | :--- | ---: | :--- |
+| **A** | Puertas | 00, 02, 04, 08, 10, 11, 20, 21, 27, 30, 32, 86, 266, 14, 132, y sus colector abierto (01, 03, 05, 06, 07, 09, 12…); buffers tri-estado 125, 126 | (función, n.º de entradas, negada, tipo de salida, Schmitt) × puertas por chip, más la patilla de cada pin. **Una sola clase y una tabla** | ~50 | Bajo |
+| **B** | Combinacional MSI | 42, 85, 138, 139, 147, 148, 151, 153, 157, 158, 181, 244, 245, 280, 283, 541 | Una ecuación por salida sobre las entradas, con sus *enable* y su tipo de salida. **Un evaluador de expresiones** | ~30 | Medio |
+| **C** | Secuencial | 74, 75, 107, 109, 112, 164, 165, 173, 174, 175, 273, 299, 373, 374, 573, 574, 595, 161, 163, 191, 193, 393, 4017, 4040 | Estado, flancos, clear y preset asíncronos, carga paralela. Un motor de primitivas (biestable D y JK, latch, desplazamiento, contador) y **una clase fina por chip** que las cablea | ~40 | Medio-alto |
+| **D** | Los raros | 121, 123 (monoestables RC), 4046 (PLL), 4051–4053 y 4066 (conmutadores analógicos), 47, 247, 4511 (7 segmentos), 189 (RAM) | Uno a uno | — | Alto, pieza a pieza |
+
+**A, B y lo común de C son unas 120 referencias** y cubren casi todo lo que
+se monta en unas prácticas de electrónica digital. «Todos los chips de todas
+las familias» no es un objetivo: la serie tiene cientos de números, cada
+familia tiene **su propio subconjunto** (en AUC o LVT hay pocas funciones; las
+de una y dos puertas, `1G` y `2G`, son otro catálogo), y no hay un catálogo
+legible por máquina de qué combinación existe. Hace falta una **matriz curada**
+—qué familias tiene cada función—, sacada de las guías de selección de los
+fabricantes. Una combinación que no existe es un aviso, no un error: sirve
+para un «¿y si…?».
+
+Los conmutadores analógicos del nivel D merecen nota: no son «leo una entrada,
+pongo una salida», sino **una resistencia entre dos nodos**, en los dos
+sentidos. El `AnalogNet` no tiene ese elemento; se puede aproximar con dos
+drivers que se miran con `voltage_excluding()`, pero converge a pasos y hay
+que estudiarlo aparte.
+
+### 4.2 La ficha de una función
+
+La ficha de los niveles A y B es **datos**; la del C, datos para los pines y
+código para el comportamiento. Una forma posible, en la biblioteca:
+
+```xml
+<funcion ref="00" titulo="4 × NAND de 2 entradas" patillas="14" vcc="14" gnd="7"
+         familias="74 LS ALS S F HC HCT AC ACT AHC LV LVC">
+  <puerta tipo="nand" entradas="1A:1 1B:2" salida="1Y:3"/>
+  <puerta tipo="nand" entradas="2A:4 2B:5" salida="2Y:6"/>
+  <puerta tipo="nand" entradas="3A:9 3B:10" salida="3Y:8"/>
+  <puerta tipo="nand" entradas="4A:12 4B:13" salida="4Y:11"/>
+</funcion>
+
+<funcion ref="138" titulo="Decodificador de 3 a 8" patillas="16" vcc="16" gnd="8" ...>
+  <entrada nombre="A" patilla="1"/> ...  <entrada nombre="G2A" patilla="4" activa="baja"/> ...
+  <salida nombre="Y0" patilla="15" activa="baja" si="G1 & !G2A & !G2B & !C & !B & !A"/> ...
+</funcion>
+
+<funcion ref="595" titulo="Registro de desplazamiento de 8 bits con latch" patillas="16"
+         vcc="16" gnd="8" modelo="Hc595" ...>
+  <entrada nombre="SER" patilla="14"/> <reloj nombre="SRCLK" patilla="11"/> ...
+  <salida nombre="QA" patilla="15" tres_estados="OE"/> ...
+  <interno nombre="SR" bits="8" titulo="desplazamiento"/>
+  <interno nombre="ST" bits="8" titulo="almacen"/>
+</funcion>
+```
+
+La misma ficha da la pieza (§5), su ayuda (`doc/parts.md`) y su dibujo (§6).
+**Los nombres de los pines, los de TI** (`SRCLK`, `RCLK`, `SRCLR`), con los de
+Nexperia como alias (`SHCP`, `STCP`, `MR`): los dos aparecen en los tutoriales.
+
+## 5. Cómo encaja en `mcu-sim`
+
+### 5.1 La pieza: el chip entero
+
+```xml
+<componente tipo="Logica" id="U1" ref="74HC00">
+  <pin nombre="vcc" nodo="5V"/> <pin nombre="gnd" nodo="GND"/>
+  <pin nombre="1A" nodo="PA0"/> <pin nombre="1B" nodo="PA1"/> <pin nombre="1Y" nodo="n1"/>
+  ...
+</componente>
+```
+
+* **Un chip, una pieza** (`U1`), como en un esquema. Las puertas de un 7400
+  no son piezas aparte: se cablean por sus pines. Un pin sin `<pin>` es un
+  pin al aire, que es justo el caso que hay que poder ver (§5.3).
+* `ref="74HC00"` se parte en familia (`HC`) y función (`00`); se puede dar
+  por separado (`familia="HC" funcion="00"`) para un «¿y si fuera LS?».
+* **La alimentación cuenta**: VCC sale del nodo de `vcc`, no de un atributo.
+  Un chip sin tensión tiene las salidas en alta impedancia, y uno fuera de su
+  rango lo dice con una alarma.
+* Una clase `Logica` cubre A y B; las del C, una clase por chip sobre las
+  primitivas. Todas comparten la parte eléctrica de la familia.
+
+### 5.2 El modelo eléctrico de un pin
+
+* **Salida**: un driver con {VCC, Rout_alta} o {0, Rout_baja}, de la ficha de
+  la familia; tres estados es `set_hiz()`; colector abierto, solo el bajo.
+* **Entrada CMOS**: lee el nodo y no lo carga. VIL < V < VIH, o el nodo al
+  aire, es **X**.
+* **Entrada TTL**: lee el nodo y **lo carga** con un driver que reproduce IIL
+  (la corriente que la entrada saca a nivel bajo). Es lo que hace que diez
+  entradas LS carguen una salida, y que una al aire lea 1; el valor es «1 con
+  aviso», porque en una placa de verdad eso es ruido esperando a pasar.
+* **Validaciones**, con las alarmas que ya conoce la ventana: VCC fuera de
+  rango, una entrada por encima de VCC en una familia que no lo tolera, dos
+  salidas push-pull en el mismo nodo (la validación del netlist ya lo ve), una
+  salida de colector abierto sin pull-up ni `nodo_bus`.
+
+### 5.3 Los observables: un nivel por pin
+
+**Uno por terminal**, con el nombre del pin (`1A`, `1Y`, `SER`), y **uno por
+bit interno** que valga la pena ver (`SR0`…`SR7` y `ST0`…`ST7` en un 595,
+`Q0`…`Q3` en un contador). Un 0/1 se queda corto en tres casos, y los tres son
+los que se quiere enseñar:
+
+| Valor | Qué es | Cuándo |
+| :---: | :--- | :--- |
+| 0, 1 | El nivel | Lo normal |
+| X | Indeterminado | Entre VIL y VIH; una entrada CMOS al aire; dos salidas en conflicto; una salida cuya entrada es X |
+| Z | Alta impedancia | Una salida tri-estado deshabilitada; un chip sin tensión |
+| ≈ | Conmutando | Ha cambiado más de una vez en el último 1/60 s simulado |
+
+**El último hace falta por la frecuencia de muestreo.** La ventana recibe
+muestras a 60 Hz simulados: un reloj de 1 MHz en un 74393 se vería como bits
+congelados o aleatorios. Con «≈» se ve que hay actividad. Para que la
+consulta siga siendo pura (`part_base.h`: `valor_observable` no mueve el
+modelo), la pieza guarda el instante de sus dos últimos cambios por pin y
+decide al consultar.
+
+**La codificación**: un observable de 0 a 4, entero, con la unidad
+`nivel` (0, 1, X = 2, Z = 3, ≈ = 4). La ventana sigue sin saber qué es un
+7400: sabe pintar un observable de unidad `nivel`, igual que sabe pintar uno
+en mA. Es una decisión de §9.
+
+### 5.4 El retardo
+
+Cada puerta (o cada salida de un bloque) es un proceso sensible al
+`value_changed_event()` de sus entradas, que calcula y programa la salida a
+**t + tpd** con un `sc_event` notificado con retardo. El retardo es
+**inercial**: si la entrada vuelve antes de que venza, se cancela, que es lo
+que filtra un pico más corto que tpd en una puerta de verdad.
+
+* **Importa poco** en la mayoría de los montajes y **mucho** en tres: los
+  contadores asíncronos (7493, 74393), donde los bits se ponen uno detrás de
+  otro y un decodificador detrás ve estados falsos; los pulsos sacados de un
+  retardo (la XOR con su propia entrada retrasada); y los lazos.
+* **Los lazos necesitan tpd > 0.** Un biestable SR de dos NAND cruzadas es
+  estable, pero con retardo cero el kernel lo resolvería en ciclos delta sin
+  fin al cambiarlo. Con el retardo, funciona.
+* **Riesgo de coste**: un anillo de tres inversores de un 74AC04 oscila a
+  1/(6·tpd), decenas de MHz: decenas de millones de sucesos por segundo
+  simulado. No es un error —el circuito oscila—, pero la simulación se
+  arrastra. Hace falta un aviso y, quizá, un tpd mínimo configurable.
+
+### 5.5 Lo que cuesta en `mcu-sim`
+
+| Qué | Dónde |
+| :--- | :--- |
+| La ficha de las familias | `biblioteca/fuentes/ti/logica/` (L0, hecha: §3.1), y la tabla C++ que sale de ella |
+| Las fichas de las funciones y la matriz de qué existe | `biblioteca/fuentes/ti/logica/`, junto a las familias |
+| La parte eléctrica de un pin de familia; la pieza `Logica` (A y B); el evaluador de expresiones | `parts/logica.h` |
+| Las primitivas secuenciales y un chip por clase (C) | `parts/logica_sec.h` |
+| `REGISTRA_PARTE(Logica, …)`, con la ayuda generada de la ficha | `parts/netlist_parts.h` |
+| Pruebas: tablas de verdad exhaustivas de cada función del nivel A y B, en dos familias; los casos de §3 (LS → HC, HCT, LVC con 5 V, entrada al aire); colector abierto con pull-up; el SR de dos NAND; el 595 contra su cronograma | `verif/` |
+| La documentación | `doc/parts.md` (la pieza), `doc/todo.md` (lo que no hace) |
+
+## 6. Los dibujos
+
+### 6.1 Dos generadores
+
+Los dibujos salen **de la misma ficha** que la pieza, con un guion como los
+de `placas/`. La muestra es `doc/logica_7400/dibuja_logica.py`:
+
+1. **Las puertas, con su símbolo de forma distintiva** (ANSI/IEEE 91): AND,
+   OR, XOR y buffer, la burbuja de la negación, el glifo de Schmitt y el rombo
+   del colector abierto. El número de entradas es un parámetro: con más de
+   tres, el cuerpo crece. Un chip de cuatro puertas sale en una rejilla de
+   dos por dos.
+2. **Un bloque rectangular genérico** para todo lo demás (al estilo de IEC
+   60617-12): los pines a la izquierda y a la derecha con su nombre dentro,
+   el triángulo de reloj, la burbuja de lo activo a nivel bajo, el triángulo
+   de las salidas de tres estados y, dentro, **las casillas de los bits
+   internos**. Con esto, cualquier chip de la biblioteca tiene dibujo desde el
+   primer día, aunque luego se le haga uno a mano.
+
+La familia no cambia el dibujo; solo el rótulo. La misma función en LS y en
+HC es el mismo SVG.
+
+### 6.2 La muestra
+
+El 74HC00, con unos valores de ejemplo pintados como los pintaría la ventana
+—1 en verde, 0 en azul, X en rojo—. La cuarta puerta tiene la entrada 4A al
+aire: en CMOS, X; y una NAND con una entrada X y la otra a 1 da X:
+
+![74HC00 con valores de ejemplo](logica_7400/74hc00_muestra.svg)
+
+El 74HC595, con los dos registros por dentro. Las salidas QA…QH son el
+almacén; QH' es el último bit del registro de desplazamiento:
+
+![74HC595 con valores de ejemplo](logica_7400/74hc595_muestra.svg)
+
+Sin valores —lo que viajaría con la placa— están `74hc00.svg` y `74hc595.svg`.
+Y, para ver que el mismo código hace las otras puertas: `74hc02.svg` (NOR),
+`74ls03.svg` (NAND de colector abierto), `74hct86.svg` (XOR) y `74hc132.svg`
+(NAND Schmitt).
+
+### 6.3 Los ids
+
+| id | Qué es | Qué hace la ventana |
+| :--- | :--- | :--- |
+| `U1` | El marco del chip: la pieza | Nada (`ninguno`); el menú contextual de la pieza |
+| `U1.1A`, `U1.SER` | El **hilo** de un terminal: un rectángulo fino | Lo colorea con su nivel y escribe el valor **encima** |
+| `U1.SR0`…`U1.SR7` | Un **bit interno**: una casilla | Escribe el valor **dentro**, con el fondo del color |
+| `J1.1`…`J1.14` | La punta del hilo: la patilla del DIP, como pin de conector | Engancha las líneas de un `<sistema>` |
+
+La regla es **`<pieza>.<observable>`**: el mismo id para un pin que para un
+bit interno, y la ventana decide si escribe encima o dentro por la forma de
+la caja. Dos detalles: el nombre del pin sigue a la pieza, así que `1A`, que
+no vale como id, sí vale como `U1.1A`; y lo que tampoco vale en un id se
+cambia (`QH'` es `U1.QHp`).
+
+### 6.4 Dónde vive el dibujo
+
+Hoy un dibujo es **de una placa**. Para un chip suelto hay dos caminos, y no
+se excluyen:
+
+* **Una placa por chip** (`placas/logica/74hc00.xml` y su SVG): un `Conector`
+  `J1` con las patillas del DIP y la pieza `Logica` cableada a él. Se monta en
+  un `<sistema>` como cualquier módulo, y **las líneas entre placas que ya
+  pinta la ventana** unen los hilos de los símbolos: un esquema lógico de
+  varios chips sale sin nada nuevo. Es el que se ve en la muestra (los
+  cuadraditos dorados son `J1.n`).
+* **Fragmentos** (un `<g>` por chip) que el guion de una placa más grande
+  —un entrenador digital con varios chips— coloca en su dibujo. Va después.
+
+## 7. Lo que cuesta en `mcu-sim-gui`
+
+Si el nivel se declara como un observable normal (§5.3), **la ventana sigue
+sin conocer ningún chip**. Lo nuevo es **un efecto**, `nivel`, que se aplica
+por la regla de §6.3 sin tabla de enlaces: a cada observable de unidad
+`nivel` de una pieza, el elemento `<pieza>.<observable>` del dibujo. Colorea
+la caja y escribe 0, 1, X, Z o ≈, encima si es un hilo y dentro si es una
+casilla, con una leyenda de los colores en la pestaña. Solo necesita la caja
+del elemento (`boundsOnElement()`), como el `display`. La entrada de un pin
+se puede dejar para más adelante: un clic que la fuerce a 0 o a 1 sería un
+mando nuevo, y no hace falta para empezar.
+
+En `mcu-sim-gui` habría que documentarlo en su `doc/analisis-uso-ilustraciones.md`
+(el efecto) y en la guía de usuario.
+
+## 8. Por fases
+
+| | Qué | Se comprueba con |
+| :--- | :--- | :--- |
+| L0 | La ficha de las familias contra las hojas de datos (umbrales, VOL/VOH, IIL, tolerancia a 5 V, tpd), empezando por las ocho de un laboratorio: LS, ALS, HC, HCT, AC, ACT, AHC y LVC. Las fuentes, en `doc/fuentes.md` | Una tabla revisada. **Hecha** (§3.1), transcrita a mano; falta contrastarla con los PDF |
+| L1 | La pieza `Logica` con el nivel A: puertas, colector abierto, Schmitt y tri-estado (125, 126); la parte eléctrica de la familia; el retardo inercial; el observable `nivel` | Las tablas de verdad, exhaustivas; LS → HC falla y LS → HCT no; LVC con 5 V; entrada al aire; el SR de dos NAND |
+| L2 | `dibuja_logica.py` en la biblioteca, desde las fichas; una placa por chip; el grupo de `make gui-sistema` que comprueba que cada terminal y cada bit interno tienen su elemento | Los dibujos del nivel A, completos |
+| L3 | En `mcu-sim-gui`: el efecto `nivel` y el «≈» | Píxeles, con muestras falsas; la prueba cruzada con un 7400 en un `<sistema>` |
+| L4 | El nivel B: el evaluador de expresiones y sus fichas | Tablas de verdad, exhaustivas |
+| L5 | El nivel C: las primitivas y los chips | Cada chip contra el cronograma de su hoja de datos; el 393 con un decodificador detrás, para ver los estados falsos |
+| L6 | Del nivel D, lo que se pida: el 7447 o el 4511 con un display de 7 segmentos, el 123 con su R y su C | Pieza a pieza |
+
+L1 a L3 ya dan algo que enseñar: puertas de cualquier familia, mezcladas, en
+un sistema con un MCU, con los bits sobre los hilos.
+
+## 9. Lo que hay que decidir
+
+**Decidido el 03-12-2026: todo como se recomienda aquí.**
+
+* **Pieza = chip**, con un dibujo por chip en su propia placa (§6.4).
+  Recomiendo esto, y los fragmentos para después.
+* **Cómo se codifica el nivel**: un observable de 0 a 4 con unidad `nivel`
+  (§5.3), o dos observables por pin (el bit y un «válido»). Recomiendo lo
+  primero: un observable por pin, y la ventana sin casos especiales.
+* **Las fichas, en XML en la biblioteca o en C++.** Recomiendo XML para A y B
+  —son datos, y de ellos salen la ayuda y el dibujo— y C++ para el
+  comportamiento del nivel C.
+* **Qué familias primero.** Recomiendo las ocho de L0.
+* **El retardo, siempre o a petición.** Recomiendo siempre, con el tpd de la
+  familia, y un `tpd="0"` para quien quiera la lógica ideal (con aviso si hay
+  lazos).
+* **Los nombres de los pines**: los de TI, con los de Nexperia como alias.
+
+## Fuentes
+
+* [7400 Series Logic Families: Technologies Summary](https://www.electronics-notes.com/articles/electronic_components/logic-ic-families-technologies/7400-series-families-technologies-summary.php),
+  Electronics Notes: la tabla de §3. No da umbrales ni VOL/VOH, y repite las
+  cifras de la AS en la ALS.
+* Los datasheets de TI del 00 de cada familia, para la ficha de L0: SDLS025D
+  (LS), SDAS187A (ALS), SCLS181H (HC), SCLS062F (HCT), SCAS524G (AC),
+  SCAS523F (ACT), SCLS227M (AHC) y SCAS279U (LVC). Con su revisión y su
+  enlace en `doc/fuentes.md` §5.
+* IEEE Std 91 e IEC 60617-12, para los símbolos.
+* `mcu-sim-gui`, `doc/analisis-uso-ilustraciones.md` §11: el perfil de autor
+  de los SVG. `doc/parts.md` §2.6: los efectos que ya hay.

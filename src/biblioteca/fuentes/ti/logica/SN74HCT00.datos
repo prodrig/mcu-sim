@@ -1,0 +1,16 @@
+# SN74HCT00 (CMOS con entradas TTL): datasheet de TI SCLS062F.
+# TRANSCRITA A MANO de una lectura del PDF hecha sin copia en doc/refs/logica:
+# pendiente de contrastar (doc/fuentes.md §5).
+documento SCLS062F
+revision F 2022-10
+familia HCT
+tecnologia CMOS
+vcc 4.5 5 5.5
+umbral * 2 0.8
+vi 0 VCC
+ii 5.5 1u
+dicc 2.9m                       # por entrada a nivel TTL (0,5 o 2,4 V)
+baja 4.5 4m 0.33
+alta 4.5 -4m 3.84
+tpd 4.5 50p 11n 25n
+tpd 5.5 50p 10n 22n

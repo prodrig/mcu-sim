@@ -1,0 +1,104 @@
+# familias.modelo: la ficha de MODELO de cada familia, para la pieza `Logica` (L1).
+# La escribe biblioteca/herramientas/deriva_familias.py desde los .datos; no se edita a mano.
+# Las reglas: doc/analisis_logica_7400.md §3.1. Todo es el PEOR caso garantizado,
+# salvo el retardo (el tipico). Los .datos estan transcritos a mano y PENDIENTES de
+# contrastar con el PDF (doc/fuentes.md §5): esta ficha hereda esa condicion.
+#
+# familia F TECNOLOGIA vcc MIN NOM MAX tolera SI|NO     (de DOCUMENTO)
+#   umbral VCC VIH VIL           (* = fijo; si no, por filas, interpolando)
+#   salida baja|alta VCC R_ohm   (alta: Thevenin a VCC; TTL: a VCC - caida)
+#   caida V                      (solo TTL)
+#   entrada R_ohm                (solo TTL: Thevenin a VCC - 0,7)
+#   tpd S
+
+familia AC CMOS vcc 2 5 6 tolera NO     (de SCAS524G)
+  umbral 3 2.1 0.9
+  umbral 4.5 3.15 1.35
+  umbral 5.5 3.85 1.65
+  # a 5 V: VIH 3.50, VIL 1.50
+  salida baja 3 36.7   # VOL 0.44 V a IOL 12 mA
+  salida baja 4.5 18.3   # VOL 0.44 V a IOL 24 mA
+  salida baja 5.5 18.3   # VOL 0.44 V a IOL 24 mA
+  salida alta 3 45   # VOH 2.46 V a IOH -12 mA
+  salida alta 4.5 30.8   # VOH 3.76 V a IOH -24 mA
+  salida alta 5.5 30.8   # VOH 4.76 V a IOH -24 mA
+  # entrada: CMOS: II 1u A, sin carga
+  tpd 6n   # tip a 5 V, CL ?
+
+familia ACT CMOS vcc 4.5 5 5.5 tolera NO     (de SCAS523F)
+  umbral * 2 0.8
+  # a 5 V: VIH 2.00, VIL 0.80
+  salida baja 4.5 18.3   # VOL 0.44 V a IOL 24 mA
+  salida baja 5.5 18.3   # VOL 0.44 V a IOL 24 mA
+  salida alta 4.5 30.8   # VOH 3.76 V a IOH -24 mA
+  salida alta 5.5 30.8   # VOH 4.76 V a IOH -24 mA
+  # entrada: CMOS: II 1u A, sin carga
+  tpd 5.5n   # tip a 5 V, CL ?
+
+familia AHC CMOS vcc 2 5 5.5 tolera SI     (de SCLS227M)
+  umbral 2 1.5 0.5
+  umbral 3 2.1 0.9
+  umbral 5.5 3.85 1.65
+  # a 5 V: VIH 3.50, VIL 1.50
+  salida baja 3 125   # VOL 0.50 V a IOL 4 mA
+  salida baja 4.5 62.5   # VOL 0.50 V a IOL 8 mA
+  salida alta 3 130   # VOH 2.48 V a IOH -4 mA
+  salida alta 4.5 87.5   # VOH 3.80 V a IOH -8 mA
+  # entrada: CMOS: II 1u A, sin carga
+  tpd 3.7n   # tip a 5 V, CL 15 pF
+
+familia ALS TTL vcc 4.5 5 5.5 tolera SI     (de SDAS187A)
+  umbral * 2 0.8
+  # a 5 V: VIH 2.00, VIL 0.80
+  salida baja 4.5 62.5   # VOL 0.50 V a IOL 8 mA
+  salida alta * 41.7   # VOH min VCC-2; IO min 30 mA a VO 2.25 V y 5.5 V
+  caida 2
+  entrada 3.9e+04   # IIL 0.1 mA a VI 0.4 V
+  tpd 11n   # SIN TIPICO: max a 5 V, CL 50 pF
+
+familia HC CMOS vcc 2 5 6 tolera NO     (de SCLS181H)
+  umbral 2 1.5 0.5
+  umbral 4.5 3.15 1.35
+  umbral 6 4.2 1.8
+  # a 5 V: VIH 3.50, VIL 1.50
+  salida baja 4.5 82.5   # VOL 0.33 V a IOL 4 mA
+  salida baja 6 63.5   # VOL 0.33 V a IOL 5.2 mA
+  salida alta 4.5 165   # VOH 3.84 V a IOH -4 mA
+  salida alta 6 127   # VOH 5.34 V a IOH -5.2 mA
+  # entrada: CMOS: II 1u A, sin carga
+  tpd 9n   # tip a 4.5 V, CL ?
+
+familia HCT CMOS vcc 4.5 5 5.5 tolera NO     (de SCLS062F)
+  umbral * 2 0.8
+  # a 5 V: VIH 2.00, VIL 0.80
+  salida baja 4.5 82.5   # VOL 0.33 V a IOL 4 mA
+  salida alta 4.5 165   # VOH 3.84 V a IOH -4 mA
+  # entrada: CMOS: II 1u A, sin carga
+  tpd 11n   # tip a 4.5 V, CL 50 pF
+
+familia LS TTL vcc 4.75 5 5.25 tolera SI     (de SDLS025D)
+  umbral * 2 0.8
+  # a 5 V: VIH 2.00, VIL 0.80
+  salida baja 4.75 62.5   # VOL 0.50 V a IOL 8 mA
+  salida alta * 182   # VOH tip 3.4 V a 5 V; IOS min 20 mA a 5.25 V
+  caida 1.6
+  entrada 9.75e+03   # IIL 0.4 mA a VI 0.4 V
+  tpd 10n   # tip a 5 V, CL 15 pF
+
+familia LVC CMOS vcc 1.65 3.3 3.6 tolera SI     (de SCAS279U)
+  umbral 1.65 0.65*VCC 0.35*VCC
+  umbral 1.95 0.65*VCC 0.35*VCC
+  umbral 2.3 1.7 0.7
+  umbral 2.7 2 0.8
+  umbral 3.6 2 0.8
+  # a 3.3 V: VIH 2.00, VIL 0.80
+  salida baja 1.65 112   # VOL 0.45 V a IOL 4 mA
+  salida baja 2.3 87.5   # VOL 0.70 V a IOL 8 mA
+  salida baja 2.7 33.3   # VOL 0.40 V a IOL 12 mA
+  salida baja 3 22.9   # VOL 0.55 V a IOL 24 mA
+  salida alta 1.65 112   # VOH 1.20 V a IOH -4 mA
+  salida alta 2.3 75   # VOH 1.70 V a IOH -8 mA
+  salida alta 2.7 41.7   # VOH 2.20 V a IOH -12 mA
+  salida alta 3 33.3   # VOH 2.20 V a IOH -24 mA
+  # entrada: CMOS: II 5u A, sin carga
+  tpd 4.3n   # SIN TIPICO: max a 3.3 V, CL ?

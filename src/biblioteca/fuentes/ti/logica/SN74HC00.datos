@@ -1,0 +1,22 @@
+# SN74HC00 (CMOS de alta velocidad): datasheet de TI SCLS181H.
+# Columnas del SN74 (-40 a 85 C) salvo donde se dice.
+# TRANSCRITA A MANO de una lectura del PDF hecha sin copia en doc/refs/logica:
+# pendiente de contrastar (doc/fuentes.md §5). Dudoso: la unidad de II (la
+# lectura da uA; en las HC de TI es nA, como en el HCT00).
+documento SCLS181H
+revision H 2021-08
+familia HC
+tecnologia CMOS
+vcc 2 5 6
+umbral 2 1.5 0.5
+umbral 4.5 3.15 1.35
+umbral 6 4.2 1.8
+vi 0 VCC
+ii 6 1u
+baja 4.5 4m 0.33                # 0,26 a 25 C
+baja 6 5.2m 0.33
+alta 4.5 -4m 3.84               # 3,98 a 25 C
+alta 6 -5.2m 5.34
+tpd 2 ? 45n 115n
+tpd 4.5 ? 9n 23n
+tpd 6 ? 8n 20n                # CL: la lectura no lo da

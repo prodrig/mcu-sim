@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  74HC595: Registro de desplazamiento de 8 bits con latch de salida. Dibujo de FUNCION, no de encapsulado.
+  Generado por dibuja_logica.py: no se edita a mano.
+  U1 = la pieza; U1.<pin> = el hilo de cada terminal; U1.SR0..7 y U1.ST0..7, los bits
+  internos; J1.<n> = la patilla del DIP. QH' es U1.QHp: el apostrofo no vale en un id.
+  MUESTRA: con valores de ejemplo pintados como los pintaria la ventana.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 750 575" width="75mm" height="57.5mm" xmlns:c2pa="http://c2pa.org/manifest">
+  <rect x="0" y="0" width="750" height="575" fill="#fbfaf6"/>
+  <text x="30" y="42" font-family="Arial" font-size="22" font-weight="bold" fill="#1d2733">74HC595</text>
+  <text x="30" y="64" font-family="Arial" font-size="13" fill="#5d6b7a">Registro de desplazamiento de 8 bits con latch de salida</text>
+  <rect id="U1" x="200" y="95" width="360" height="400" fill="#ffffff" stroke="#1d2733" stroke-width="2.5"/>
+  <rect id="U1.SER" x="90" y="133.5" width="110" height="3" fill="#1f9d55"/>
+  <text x="145" y="130" font-family="Arial" font-size="15" font-weight="bold" fill="#1f9d55" text-anchor="middle">1</text>
+  <rect id="J1.14" x="86" y="131" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+  <text x="82" y="139" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">14</text>
+  <text x="208" y="139" font-family="Arial" font-size="11" fill="#1d2733">SER</text>
+  <rect id="U1.SRCLK" x="90" y="173.5" width="110" height="3" fill="#3b5b8c"/>
+  <text x="145" y="170" font-family="Arial" font-size="15" font-weight="bold" fill="#3b5b8c" text-anchor="middle">0</text>
+  <rect id="J1.11" x="86" y="171" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+  <text x="82" y="179" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">11</text>
+  <path d="M200 168 L211 175 L200 182" fill="none" stroke="#1d2733" stroke-width="1.8"/>
+  <text x="218" y="179" font-family="Arial" font-size="11" fill="#1d2733">SRCLK</text>
+  <rect id="U1.SRCLR" x="90" y="213.5" width="99" height="3" fill="#1f9d55"/>
+  <text x="139.5" y="210" font-family="Arial" font-size="15" font-weight="bold" fill="#1f9d55" text-anchor="middle">1</text>
+  <rect id="J1.10" x="86" y="211" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+  <text x="82" y="219" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">10</text>
+  <circle cx="194.5" cy="215" r="5.5" fill="#ffffff" stroke="#1d2733" stroke-width="2.2"/>
+  <text x="208" y="219" font-family="Arial" font-size="11" fill="#1d2733">SRCLR</text>
+  <rect id="U1.RCLK" x="90" y="253.5" width="110" height="3" fill="#3b5b8c"/>
+  <text x="145" y="250" font-family="Arial" font-size="15" font-weight="bold" fill="#3b5b8c" text-anchor="middle">0</text>
+  <rect id="J1.12" x="86" y="251" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+  <text x="82" y="259" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">12</text>
+  <path d="M200 248 L211 255 L200 262" fill="none" stroke="#1d2733" stroke-width="1.8"/>
+  <text x="218" y="259" font-family="Arial" font-size="11" fill="#1d2733">RCLK</text>
+  <rect id="U1.OE" x="90" y="293.5" width="99" height="3" fill="#3b5b8c"/>
+  <text x="139.5" y="290" font-family="Arial" font-size="15" font-weight="bold" fill="#3b5b8c" text-anchor="middle">0</text>
+  <rect id="J1.13" x="86" y="291" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+  <text x="82" y="299" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">13</text>
+  <circle cx="194.5" cy="295" r="5.5" fill="#ffffff" stroke="#1d2733" stroke-width="2.2"/>
+  <text x="208" y="299" font-family="Arial" font-size="11" fill="#1d2733">OE</text>
+  <rect id="U1.QA" x="560" y="133.5" width="110" height="3" fill="#1f9d55"/>
+  <text x="615" y="130" font-family="Arial" font-size="15" font-weight="bold" fill="#1f9d55" text-anchor="middle">1</text>
+  <rect id="J1.15" x="666" y="131" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+  <text x="678" y="139" font-family="Arial" font-size="9" fill="#5d6b7a">15</text>
+  <text x="552" y="139" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">QA</text>
+  <path d="M512 131 H524 L518 141 Z" fill="none" stroke="#1d2733" stroke-width="1.3"/>
+  <rect id="U1.QB" x="560" y="173.5" width="110" height="3" fill="#3b5b8c"/>
+  <text x="615" y="170" font-family="Arial" font-size="15" font-weight="bold" fill="#3b5b8c" text-anchor="middle">0</text>
+  <rect id="J1.1" x="666" y="171" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+  <text x="678" y="179" font-family="Arial" font-size="9" fill="#5d6b7a">1</text>
+  <text x="552" y="179" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">QB</text>
+  <path d="M512 171 H524 L518 181 Z" fill="none" stroke="#1d2733" stroke-width="1.3"/>
+  <rect id="U1.QC" x="560" y="213.5" width="110" height="3" fill="#3b5b8c"/>
+  <text x="615" y="210" font-family="Arial" font-size="15" font-weight="bold" fill="#3b5b8c" text-anchor="middle">0</text>
+  <rect id="J1.2" x="666" y="211" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+  <text x="678" y="219" font-family="Arial" font-size="9" fill="#5d6b7a">2</text>
+  <text x="552" y="219" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">QC</text>
+  <path d="M512 211 H524 L518 221 Z" fill="none" stroke="#1d2733" stroke-width="1.3"/>
+  <rect id="U1.QD" x="560" y="253.5" width="110" height="3" fill="#1f9d55"/>
+  <text x="615" y="250" font-family="Arial" font-size="15" font-weight="bold" fill="#1f9d55" text-anchor="middle">1</text>
+  <rect id="J1.3" x="666" y="251" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+  <text x="678" y="259" font-family="Arial" font-size="9" fill="#5d6b7a">3</text>
+  <text x="552" y="259" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">QD</text>
+  <path d="M512 251 H524 L518 261 Z" fill="none" stroke="#1d2733" stroke-width="1.3"/>
+  <rect id="U1.QE" x="560" y="293.5" width="110" height="3" fill="#3b5b8c"/>
+  <text x="615" y="290" font-family="Arial" font-size="15" font-weight="bold" fill="#3b5b8c" text-anchor="middle">0</text>
+  <rect id="J1.4" x="666" y="291" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+  <text x="678" y="299" font-family="Arial" font-size="9" fill="#5d6b7a">4</text>
+  <text x="552" y="299" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">QE</text>
+  <path d="M512 291 H524 L518 301 Z" fill="none" stroke="#1d2733" stroke-width="1.3"/>
+  <rect id="U1.QF" x="560" y="333.5" width="110" height="3" fill="#1f9d55"/>
+  <text x="615" y="330" font-family="Arial" font-size="15" font-weight="bold" fill="#1f9d55" text-anchor="middle">1</text>
+  <rect id="J1.5" x="666" y="331" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+  <text x="678" y="339" font-family="Arial" font-size="9" fill="#5d6b7a">5</text>
+  <text x="552" y="339" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">QF</text>
+  <path d="M512 331 H524 L518 341 Z" fill="none" stroke="#1d2733" stroke-width="1.3"/>
+  <rect id="U1.QG" x="560" y="373.5" width="110" height="3" fill="#1f9d55"/>
+  <text x="615" y="370" font-family="Arial" font-size="15" font-weight="bold" fill="#1f9d55" text-anchor="middle">1</text>
+  <rect id="J1.6" x="666" y="371" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+  <text x="678" y="379" font-family="Arial" font-size="9" fill="#5d6b7a">6</text>
+  <text x="552" y="379" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">QG</text>
+  <path d="M512 371 H524 L518 381 Z" fill="none" stroke="#1d2733" stroke-width="1.3"/>
+  <rect id="U1.QH" x="560" y="413.5" width="110" height="3" fill="#3b5b8c"/>
+  <text x="615" y="410" font-family="Arial" font-size="15" font-weight="bold" fill="#3b5b8c" text-anchor="middle">0</text>
+  <rect id="J1.7" x="666" y="411" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+  <text x="678" y="419" font-family="Arial" font-size="9" fill="#5d6b7a">7</text>
+  <text x="552" y="419" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">QH</text>
+  <path d="M512 411 H524 L518 421 Z" fill="none" stroke="#1d2733" stroke-width="1.3"/>
+  <rect id="U1.QHp" x="560" y="453.5" width="110" height="3" fill="#1f9d55"/>
+  <text x="615" y="450" font-family="Arial" font-size="15" font-weight="bold" fill="#1f9d55" text-anchor="middle">1</text>
+  <rect id="J1.9" x="666" y="451" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+  <text x="678" y="459" font-family="Arial" font-size="9" fill="#5d6b7a">9</text>
+  <text x="552" y="459" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">QH'</text>
+  <text x="292" y="207" font-family="Arial" font-size="10" fill="#5d6b7a">desplazamiento</text>
+  <rect id="U1.SR0" x="292" y="215" width="22" height="22" fill="#3b5b8c" fill-opacity="0.18" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="303" y="231" font-family="Arial" font-size="14" font-weight="bold" fill="#3b5b8c" text-anchor="middle">0</text>
+  <rect id="U1.SR1" x="317" y="215" width="22" height="22" fill="#1f9d55" fill-opacity="0.18" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="328" y="231" font-family="Arial" font-size="14" font-weight="bold" fill="#1f9d55" text-anchor="middle">1</text>
+  <rect id="U1.SR2" x="342" y="215" width="22" height="22" fill="#3b5b8c" fill-opacity="0.18" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="353" y="231" font-family="Arial" font-size="14" font-weight="bold" fill="#3b5b8c" text-anchor="middle">0</text>
+  <rect id="U1.SR3" x="367" y="215" width="22" height="22" fill="#3b5b8c" fill-opacity="0.18" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="378" y="231" font-family="Arial" font-size="14" font-weight="bold" fill="#3b5b8c" text-anchor="middle">0</text>
+  <rect id="U1.SR4" x="392" y="215" width="22" height="22" fill="#1f9d55" fill-opacity="0.18" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="403" y="231" font-family="Arial" font-size="14" font-weight="bold" fill="#1f9d55" text-anchor="middle">1</text>
+  <rect id="U1.SR5" x="417" y="215" width="22" height="22" fill="#1f9d55" fill-opacity="0.18" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="428" y="231" font-family="Arial" font-size="14" font-weight="bold" fill="#1f9d55" text-anchor="middle">1</text>
+  <rect id="U1.SR6" x="442" y="215" width="22" height="22" fill="#3b5b8c" fill-opacity="0.18" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="453" y="231" font-family="Arial" font-size="14" font-weight="bold" fill="#3b5b8c" text-anchor="middle">0</text>
+  <rect id="U1.SR7" x="467" y="215" width="22" height="22" fill="#1f9d55" fill-opacity="0.18" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="478" y="231" font-family="Arial" font-size="14" font-weight="bold" fill="#1f9d55" text-anchor="middle">1</text>
+  <text x="292" y="297" font-family="Arial" font-size="10" fill="#5d6b7a">almacen</text>
+  <rect id="U1.ST0" x="292" y="305" width="22" height="22" fill="#1f9d55" fill-opacity="0.18" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="303" y="321" font-family="Arial" font-size="14" font-weight="bold" fill="#1f9d55" text-anchor="middle">1</text>
+  <rect id="U1.ST1" x="317" y="305" width="22" height="22" fill="#3b5b8c" fill-opacity="0.18" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="328" y="321" font-family="Arial" font-size="14" font-weight="bold" fill="#3b5b8c" text-anchor="middle">0</text>
+  <rect id="U1.ST2" x="342" y="305" width="22" height="22" fill="#3b5b8c" fill-opacity="0.18" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="353" y="321" font-family="Arial" font-size="14" font-weight="bold" fill="#3b5b8c" text-anchor="middle">0</text>
+  <rect id="U1.ST3" x="367" y="305" width="22" height="22" fill="#1f9d55" fill-opacity="0.18" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="378" y="321" font-family="Arial" font-size="14" font-weight="bold" fill="#1f9d55" text-anchor="middle">1</text>
+  <rect id="U1.ST4" x="392" y="305" width="22" height="22" fill="#3b5b8c" fill-opacity="0.18" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="403" y="321" font-family="Arial" font-size="14" font-weight="bold" fill="#3b5b8c" text-anchor="middle">0</text>
+  <rect id="U1.ST5" x="417" y="305" width="22" height="22" fill="#1f9d55" fill-opacity="0.18" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="428" y="321" font-family="Arial" font-size="14" font-weight="bold" fill="#1f9d55" text-anchor="middle">1</text>
+  <rect id="U1.ST6" x="442" y="305" width="22" height="22" fill="#1f9d55" fill-opacity="0.18" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="453" y="321" font-family="Arial" font-size="14" font-weight="bold" fill="#1f9d55" text-anchor="middle">1</text>
+  <rect id="U1.ST7" x="467" y="305" width="22" height="22" fill="#3b5b8c" fill-opacity="0.18" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="478" y="321" font-family="Arial" font-size="14" font-weight="bold" fill="#3b5b8c" text-anchor="middle">0</text>
+  <text x="390" y="277" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="middle">RCLK ↑ copia</text>
+  <path d="M500 243 V299" fill="none" stroke="#5d6b7a" stroke-width="1.2"/>
+  <path d="M496 295 L504 295 L500 303 Z" fill="#5d6b7a"/>
+  <text x="575" y="545" font-family="Arial" font-size="10" fill="#5d6b7a">VCC</text>
+  <rect id="J1.16" x="605" y="537" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+  <text x="617" y="545" font-family="Arial" font-size="9" fill="#5d6b7a">16</text>
+  <text x="645" y="545" font-family="Arial" font-size="10" fill="#5d6b7a">GND</text>
+  <rect id="J1.8" x="675" y="537" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+  <text x="687" y="545" font-family="Arial" font-size="9" fill="#5d6b7a">8</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo2MDgxZDE2Zi02NmQyLTQyNjctYTY3ZC04NGRmMTdlMjM4MDEAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaN1lD2Em1FBSldhMrJw0NuAAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDpkMjY2MmM5Zi03ZTgxLTRlNWYtOWFjYy1lYjAwZjc2MTkwOWJscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNodBtju5VYtL88ZFHZKowEbQAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggcUgE4knYP4NfLoJoUl3Eji2H7/6NIYKU4skhj6/oLFikZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaNCZcrsyEbYYTlwoCddgwywAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIBf2NI3FSO1Ooh2k81RM4DEWYpk5D6f7anwlmWokDY27ZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GTbEZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjYwODFkMTZmLTY2ZDItNDI2Ny1hNjdkLTg0ZGYxN2UyMzgwMS9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjNlZDg1NzMwLThjNjMtNDU3ZS1hYTIwLWYyZjIxYzY0OWNkOXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCBxSATiSdg/g18ugmhSXcSOLYfv/o0hgpTiySGPr+gsWKJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggtQZzcbREkoZ+SPqb1fHQ+Iuich/9qe8hKsNsM6AEejyiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggT5UeTmWcnlEChUj/4XHBQMNEuHPbHoo/gkHp/Ye4i+R0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQPlWh6AjPVGvj4cAyP9lYKdvyFDML6ZIvThSDNjSQMvmJwyfHr5R0yrgVlSC6tDnFpyLWxFLwF/X+SaPrWS+DyU=</c2pa:manifest></metadata></svg>

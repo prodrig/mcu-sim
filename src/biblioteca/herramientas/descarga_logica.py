@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+# =============================================================================
+# descarga_logica.py — Baja a doc/refs/logica/ los documentos de la fase L0
+# de doc/analisis_logica_7400.md: los datasheets de TI de los que salen los
+# .datos de fuentes/ti/logica/ y la pagina de Electronics Notes de la que salio
+# la primera tabla. doc/refs/ no se versiona (.gitignore); el indice esta en
+# doc/fuentes.md §5.
+#
+#   python3 descarga_logica.py [CARPETA]     (por omision, ../../../doc/refs/logica)
+#
+# No sobrescribe lo que ya esta. Si un sitio rechaza la descarga, lo dice y
+# sigue con los demas.
+# =============================================================================
+import os
+import sys
+import urllib.request
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+DESTINO = sys.argv[1] if len(sys.argv) > 1 else os.path.normpath(
+    os.path.join(AQUI, "..", "..", "..", "doc", "refs", "logica"))
+
+TI = "https://www.ti.com/lit/ds/symlink/%s.pdf"
+DOCUMENTOS = [
+    ("sn74ls00.pdf", TI % "sn74ls00"),      # SDLS025D
+    ("sn74als00a.pdf", TI % "sn74als00a"),  # SDAS187A
+    ("sn74hc00.pdf", TI % "sn74hc00"),      # SCLS181H
+    ("sn74hct00.pdf", TI % "sn74hct00"),    # SCLS062F
+    ("sn74ac00.pdf", TI % "sn74ac00"),      # SCAS524G
+    ("sn74act00.pdf", TI % "sn74act00"),    # SCAS523F
+    ("sn74ahc00.pdf", TI % "sn74ahc00"),    # SCLS227M
+    ("sn74lvc00a.pdf", TI % "sn74lvc00a"),  # SCAS279U
+    ("electronics-notes_7400-families.html",
+     "https://www.electronics-notes.com/articles/electronic_components/"
+     "logic-ic-families-technologies/7400-series-families-technologies-summary.php"),
+]
+
+
+def main():
+    os.makedirs(DESTINO, exist_ok=True)
+    mal = 0
+    for nombre, url in DOCUMENTOS:
+        ruta = os.path.join(DESTINO, nombre)
+        if os.path.exists(ruta) and os.path.getsize(ruta) > 0:
+            print("ya esta   ", nombre)
+            continue
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (mcu-sim)"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                datos = r.read()
+        except Exception as e:  # noqa: BLE001 - se informa y se sigue
+            print("FALLA     ", nombre, "-", e)
+            mal += 1
+            continue
+        if nombre.endswith(".pdf") and not datos.startswith(b"%PDF"):
+            print("FALLA     ", nombre, "- no es un PDF (¿una pagina de aviso?)")
+            mal += 1
+            continue
+        with open(ruta, "wb") as fh:
+            fh.write(datos)
+        print("bajado    ", nombre, "(%d kB)" % (len(datos) // 1024))
+    print("en", DESTINO)
+    sys.exit(1 if mal else 0)
+
+
+if __name__ == "__main__":
+    main()
