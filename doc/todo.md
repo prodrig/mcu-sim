@@ -1305,7 +1305,13 @@ Del nivel C (L5, análisis §17): los tiempos de preparación y mantenimiento,
 la anchura mínima de un pulso, la corrección de estados del 4017 y el 75,
 107, 109, 175, 191, 193, 194, 299 y 4040.
 
-Y lo que es de otras fases: los raros (L6). El efecto
+Y lo que es de otras fases: L6 (análisis §18), los displays de 7 segmentos
+y los contadores BCD, en cuatro pasos: L6a, los contadores que solo son
+fichas (90, 390, 160, 162, 190, 192, 4518); L6b, la pieza `Display7`, las
+salidas de colector abierto de alta tensión y con pull-up y los
+decodificadores 47, 48, 49, 247, 248 y 4511; L6c, el 4543 con el LCD; L6d,
+la familia CD4000B (4026, 4033, 4510, 4029) y el display multiplexado. Y
+los demás raros (el 123, el 4046, los conmutadores analógicos). El efecto
 `nivel` en `mcu-sim-gui` (L3) está hecho, en su rama `logica` (análisis §15). Las placas
 de chip solo se versionan en HC.
 

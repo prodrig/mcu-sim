@@ -324,6 +324,16 @@ Las tablas de función de Nexperia (85, 151, 158, 245, 280, 541) son las que
 reproduce el oráculo de `make logica` (grupo 9). El 147 y el 148 (nombres de
 solo cifras en las entradas) y el 181 (la ALU) quedan para después.
 
+**Las del nivel D (L6, análisis §18), por bajar.** `descarga_logica.py
+--solo-L6` pide a `doc/refs/logica/funciones_L6/` las hojas de TI de los
+decodificadores de 7 segmentos (SN74LS47, con el 48 y el 49; SN74LS247, con
+el 248; CD74HC4511 y CD4511B; CD74HC4543 y CD4543B), de los contadores BCD
+(SN74LS90; CD74HC390; SN74HC160 y SN74HC162, o si no las hay, SN74LS160A y
+SN74LS162A; CD74HC190; CD74HC192; CD74HC4518, o la CD4518B; CD4510B;
+CD4029B; CD4026B, que trae también el 4033) y la del CD4001B, para la ficha
+de la familia CD4000B. Cuando una tiene alternativa, el guion se queda con
+la primera que baja.
+
 **Las funciones del nivel C (L5).** Se escribieron el 03-12-2026 con la
 «Pin description» de Nexperia de cada una, leída con la herramienta de
 lectura web, y sus tablas de función, que reproduce el oráculo del grupo 10

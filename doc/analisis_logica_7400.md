@@ -12,7 +12,8 @@ con el dibujo de su función, y su comprobación en `make gui-sistema` (C24).
 por salida, su bloque en el dibujo y sus tablas de verdad exhaustivas.
 **L5 hecha** (§17): el nivel C, 15 funciones secuenciales con biestables y
 cerrojos en la misma ficha, contra un oráculo con estado, y los estados
-falsos de un contador asíncrono. Desde §12, los retardos son dos —tPLH y
+falsos de un contador asíncrono. **L6, analizada** (§18): los displays de 7
+segmentos y los contadores BCD, en cuatro pasos. Desde §12, los retardos son dos —tPLH y
 tPHL— e interpolados en VCC; desde §14, cada pin de entrada puede llevar
 los suyos, con `<retardo>`. La muestra del análisis sigue en
 `doc/logica_7400/` (§6); el generador de verdad es
@@ -434,7 +435,7 @@ En `mcu-sim-gui` habría que documentarlo en su `doc/analisis-uso-ilustraciones.
 | L3 | En `mcu-sim-gui`: el efecto `nivel` y el «≈» | Píxeles, con muestras falsas; la prueba cruzada con un 7400 en un `<sistema>`. **Hecha** (§15) |
 | L4 | El nivel B: el evaluador de expresiones y sus fichas | Tablas de verdad, exhaustivas. **Hecha** (§16) |
 | L5 | El nivel C: las primitivas y los chips | Cada chip contra el cronograma de su hoja de datos; el 393 con un decodificador detrás, para ver los estados falsos. **Hecha** (§17), con las primitivas en la ficha y no en una clase por chip |
-| L6 | Del nivel D, lo que se pida: el 7447 o el 4511 con un display de 7 segmentos, el 123 con su R y su C | Pieza a pieza |
+| L6 | Del nivel D, lo que se pida: el 7447 o el 4511 con un display de 7 segmentos, el 123 con su R y su C | Pieza a pieza. **Analizada** para los displays de 7 segmentos y los contadores BCD (§18), en cuatro pasos, L6a a L6d |
 
 L1 a L3 ya dan algo que enseñar: puertas de cualquier familia, mezcladas, en
 un sistema con un MCU, con los bits sobre los hilos.
@@ -813,6 +814,84 @@ por salida en vez de puertas (§4.2).
 * **Lo que no hace**: los tiempos de preparación y de mantenimiento (setup,
   hold), la anchura mínima de un pulso, el retardo propio de cada función
   (el del 00) y la lógica que corrige un estado inválido del 4017.
+
+## 18. L6: los displays de 7 segmentos y los contadores BCD
+
+**03-12-2026. Análisis, sin código todavía.** Lo que más se monta en unas
+prácticas después de las puertas y los contadores es **contar y ver la
+cuenta en un display**. Casi toda la lógica que hace falta ya existe: un
+decodificador de 7 segmentos es una ecuación por segmento (el nivel B), y
+un contador BCD es una fila más del nivel C. Lo que no existe es lo que
+está **fuera de la lógica**: el display, unas salidas que la ficha
+eléctrica no tiene y una familia nueva.
+
+### 18.1 Los chips
+
+**Decodificadores y excitadores de 7 segmentos**
+
+| Chip | Hoja de TI | Qué hace | Lo nuevo para el simulador |
+| :--- | :--- | :--- | :--- |
+| 47 (y 46) | SN74LS47 (con el 48 y el 49) | BCD a 7 segmentos, salidas activas a nivel bajo, para ánodo común | Salida de **colector abierto** que aguanta más de VCC (15 V el 47, 30 V el 46) y absorbe la corriente de un segmento. LT (prueba), RBI y BI/RBO: el **apagado de los ceros a la izquierda** en cascada, una ecuación más. BI sirve además para regular el brillo con impulsos |
+| 48 | la misma | Para cátodo común | Salidas activas a nivel alto con un **pull-up interno** de unos kΩ: otro tipo de salida |
+| 49 | la misma | Colector abierto, con BI directo | |
+| 247, 248 | SN74LS247 | Iguales que el 47 y el 48 | El 6 y el 9 llevan **cola**: otra tabla |
+| 4511 | CD74HC4511 (y CD4511B) | Cerrojo y decodificador BCD a 7 segmentos | LE (cerrojo: el nivel C), BL, LT; del 10 al 15, apagado. Las salidas **dan** la corriente del segmento (cátodo común): en HC unos 10 mA; en la CD4511B, con bipolares, bastante más. Es el de las prácticas de hoy |
+| 4543 | CD74HC4543 (y CD4543B) | Cerrojo y decodificador para **LCD** | PH (fase): con la onda cuadrada del común en PH, cada segmento sale en fase o en contrafase, y el LCD ve alterna. Se prueba con el LCD de segmentos que ya hay (`lcd_fh1138p.h`), que mira tensiones |
+
+**Contadores BCD y de décadas**
+
+| Chip | Hoja de TI | Qué hace | Encaje |
+| :--- | :--- | :--- | :--- |
+| 90 | SN74LS90 (con el 92 y el 93) | Década asíncrona: un ÷2 y un ÷5 sueltos, R0 y R9 | Nivel C tal cual, en LS. QA a CKB cuenta en BCD; al revés, bi-quinario. Estados falsos, como el 393 |
+| 390 | CD74HC390 | Dos 90, por flanco de bajada | Nivel C. TI cambió los nombres en la revisión de 2022 (`2CLK A`, `2CLK B`, `2CLR`...): se toman los nuevos |
+| 160, 162 | SN74HC160/162 si TI los da; si no, SN74LS160A/162A | BCD síncronos, como el 161 y el 163 | Nivel C: el 161 y el 163 con la cuenta hasta 9 |
+| 190 | CD74HC190 | BCD arriba/abajo, un reloj, D/U, CTEN, carga asíncrona, RCO y MAX/MIN | Nivel C |
+| 192 | CD74HC192 | BCD arriba/abajo, dos relojes (UP, DOWN), carga asíncrona y MR; TCU y TCD bajan medio ciclo antes | Nivel C. Las salidas TCU y TCD dependen del reloj: una ecuación con la entrada de reloj, que el motor ya admite |
+| 4518 | CD74HC4518 o CD4518B | Doble BCD síncrono, con habilitación que sirve de reloj de bajada | Nivel C |
+| 4510, 4029 | CD4510B, CD4029B | BCD arriba/abajo con carga; el 4029, también binario | Nivel C, en la familia CD4000B |
+| 4026, 4033 | CD4026B (una hoja para los dos) | **Contador de décadas (Johnson, como el 4017) y su decodificador de 7 segmentos** en un chip; el 4026 con habilitación del display y la salida «c» sin puerta, el 4033 con RBI, LT y RBO | Nivel C (el Johnson del 4017) más las ecuaciones de los segmentos, en la familia CD4000B |
+
+Fuera, de momento: el 74C925/926 (cuatro décadas con display
+multiplexado: TI no los tiene), el TIL311 (display con decodificador) y los
+excitadores de LCD de varios dígitos.
+
+### 18.2 Lo que hay que hacer
+
+1. **Una pieza display de 7 segmentos LED** (`Display7`): siete segmentos y
+   el punto, cada uno un LED (la caída y la corriente del LED que ya hay),
+   en **ánodo común** o **cátodo común**, con un dibujo cuyo segmento se
+   enciende con la corriente que pasa (`efecto` de brillo, como el LED). Un
+   dígito por pieza; varios en una placa.
+2. **Tres salidas nuevas** en la ficha de una función: `salida="oc_alta"`
+   (colector abierto que tolera una tensión mayor que VCC, con su VOL a la
+   corriente de un segmento), `pullup="2k"` (la del 48) y `fuente="bipolar"`
+   (la del CD4511B: una salida a nivel alto que da decenas de mA con una
+   caída casi fija). Son de la función, como el colector abierto del 03.
+3. **La familia CD4000B**, de 3 a 18 V, con su ficha de L0 sacada de la
+   hoja del CD4001B: umbrales proporcionales a VDD (30 % y 70 %), salidas
+   mucho más débiles que HC, retardos de decenas a cientos de ns que bajan
+   con VDD. Es una fila más de `familias.modelo`, pero hay que transcribirla
+   y contrastarla como las ocho de L0.
+4. **El multiplexado** (un MCU que barre dígitos): el display tiene que
+   **integrar** la corriente de cada segmento en el tiempo (la persistencia
+   del ojo, unos 20 ms) para que la ventana pinte el brillo medio, y no lo
+   que haya en el instante de la muestra. El «≈» del efecto `nivel` no
+   sirve aquí.
+
+### 18.3 Por pasos
+
+| Paso | Qué | Se comprueba con |
+| :--- | :--- | :--- |
+| L6a | Los contadores que solo son fichas: 90 (LS), 390, 160, 162, 190, 192 y 4518 en HC | El oráculo del grupo 10, ampliado; un 390 con un decodificador detrás, como el 393 |
+| L6b | `Display7`, las salidas `oc_alta` y `pullup`, el 47, 48, 49, 247 y 248 (LS) y el 4511 (HC); una placa banco: 4518 → 4511 → display | Los 16 códigos en cada decodificador contra su tabla; LT, BI y el apagado de ceros en una cascada de cuatro dígitos; la corriente de cada segmento con su resistencia |
+| L6c | El 4543 con el LCD, en alterna | La tensión eficaz de cada segmento del LCD, encendido y apagado |
+| L6d | La familia CD4000B (L0 del CD4001B) y el 4026, 4033, 4510, 4029, 4511B y 4543B; `fuente="bipolar"`; el display multiplexado | Lo de L0 con la nueva familia; un contador de 4 dígitos con 4026; un MCU que multiplexa 4 dígitos y la ventana que los ve todos encendidos |
+
+**Los PDF**: `descarga_logica.py --solo-L6` baja las hojas de TI de §18.1 a
+`doc/refs/logica/funciones_L6/`; donde TI puede no tener la HC (el 160, el
+162, el 4518), prueba después la alternativa (`doc/fuentes.md` §5). El
+patillaje se transcribe del PDF desde el principio, sin pasar por las
+lecturas web.
 
 ## Fuentes
 
