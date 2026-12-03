@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  UN DISPLAY DE 7 SEGMENTOS ROJO con su conector de 9 pines (fase L6 de
+  doc/analisis_logica_7400.md). Es el dibujo de placas/display7_catodo_comun_rojo.xml
+  y de placas/display7_anodo_comun_rojo.xml: los dos son iguales por fuera.
+  Lo escribe placas/dibuja_display7.py: no se edita a mano.
+
+  Perfil de autor (mcu-sim-gui, doc/analisis-uso-ilustraciones.md §11): SVG 1.2
+  Tiny, milimetros -22,86 x 38 mm; una unidad es 0,1 mm-. Cada segmento, con el
+  id de su LED en la placa (A a G y DP): la ventana lo enciende con el efecto
+  brillo. El conector P1, con cada pin por su nombre (P1.a ... P1.COM).
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 228.6 380" width="22.9mm" height="38mm">
+  <rect x="1" y="1" width="226.6" height="378" rx="6" fill="#1e5631" stroke="#123b20" stroke-width="2"/>
+  <rect x="34" y="24" width="160" height="262" rx="4" fill="#202020" stroke="#101010" stroke-width="1.5"/>
+  <polygon id="A" points="66,50 74,42 154,42 162,50 154,58 74,58" fill="#b03a2e" stroke="#78281f" stroke-width="0.8"/>
+  <polygon id="B" points="164,52 172,60 172,145 164,153 156,145 156,60" fill="#b03a2e" stroke="#78281f" stroke-width="0.8"/>
+  <polygon id="C" points="164,157 172,165 172,250 164,258 156,250 156,165" fill="#b03a2e" stroke="#78281f" stroke-width="0.8"/>
+  <polygon id="D" points="66,260 74,252 154,252 162,260 154,268 74,268" fill="#b03a2e" stroke="#78281f" stroke-width="0.8"/>
+  <polygon id="E" points="64,157 72,165 72,250 64,258 56,250 56,165" fill="#b03a2e" stroke="#78281f" stroke-width="0.8"/>
+  <polygon id="F" points="64,52 72,60 72,145 64,153 56,145 56,60" fill="#b03a2e" stroke="#78281f" stroke-width="0.8"/>
+  <polygon id="G" points="66,155 74,147 154,147 162,155 154,163 74,163" fill="#b03a2e" stroke="#78281f" stroke-width="0.8"/>
+  <circle id="DP" cx="182" cy="260" r="8" fill="#b03a2e" stroke="#78281f" stroke-width="0.8"/>
+  <text x="114.3" y="306" font-family="Arial" font-size="9" font-weight="bold" fill="#e8f5e9" text-anchor="middle">7 SEG</text>
+  <g id="P1">
+    <rect x="1" y="318" width="226.6" height="25.4" fill="#1a252f" stroke="#2c3e50" stroke-width="1"/>
+    <rect id="P1.a" x="9.5" y="327.5" width="6.4" height="6.4" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="0.6"/>
+    <rect id="P1.b" x="34.9" y="327.5" width="6.4" height="6.4" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="0.6"/>
+    <rect id="P1.c" x="60.3" y="327.5" width="6.4" height="6.4" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="0.6"/>
+    <rect id="P1.d" x="85.7" y="327.5" width="6.4" height="6.4" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="0.6"/>
+    <rect id="P1.e" x="111.1" y="327.5" width="6.4" height="6.4" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="0.6"/>
+    <rect id="P1.f" x="136.5" y="327.5" width="6.4" height="6.4" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="0.6"/>
+    <rect id="P1.g" x="161.9" y="327.5" width="6.4" height="6.4" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="0.6"/>
+    <rect id="P1.DP" x="187.3" y="327.5" width="6.4" height="6.4" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="0.6"/>
+    <rect id="P1.COM" x="212.7" y="327.5" width="6.4" height="6.4" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="0.6"/>
+  </g>
+  <text x="12.7" y="360" font-family="Arial" font-size="7" fill="#e8f5e9" text-anchor="middle">a</text>
+  <text x="38.1" y="360" font-family="Arial" font-size="7" fill="#e8f5e9" text-anchor="middle">b</text>
+  <text x="63.5" y="360" font-family="Arial" font-size="7" fill="#e8f5e9" text-anchor="middle">c</text>
+  <text x="88.9" y="360" font-family="Arial" font-size="7" fill="#e8f5e9" text-anchor="middle">d</text>
+  <text x="114.3" y="360" font-family="Arial" font-size="7" fill="#e8f5e9" text-anchor="middle">e</text>
+  <text x="139.7" y="360" font-family="Arial" font-size="7" fill="#e8f5e9" text-anchor="middle">f</text>
+  <text x="165.1" y="360" font-family="Arial" font-size="7" fill="#e8f5e9" text-anchor="middle">g</text>
+  <text x="190.5" y="360" font-family="Arial" font-size="7" fill="#e8f5e9" text-anchor="middle">DP</text>
+  <text x="215.9" y="360" font-family="Arial" font-size="7" fill="#e8f5e9" text-anchor="middle">COM</text>
+</svg>

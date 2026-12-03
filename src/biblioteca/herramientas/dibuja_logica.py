@@ -20,7 +20,14 @@
 #                nivel bajo; las bidireccionales del 245, a los dos lados.
 #                Las del nivel C (fase L5), lo mismo, con el triángulo del
 #                reloj y, abajo, una CASILLA por bit del estado que se ve
-#                (U1.SR0 ... del 595).
+#                (U1.SR0 ... del 595). Las del nivel D (fase L6), el mismo
+#                bloque, con el rombo de las salidas abiertas (las a-g de un
+#                47) y las de pull-up (el BI/RBO).
+#
+# La familia de la placa es la de cada función (familia_placa= en
+# funciones.xml; por omisión HC): 74ls47.xml para los de TTL que solo hay en
+# LS, cd4026b.xml para los de la serie 4000B, que se nombran como en sus
+# hojas.
 #
 # Los ids del dibujo (§6.3), con el perfil de autor de mcu-sim-gui (SVG 1.2
 # Tiny, geometría como atributo, milímetros; una unidad es 0,1 mm):
@@ -36,6 +43,8 @@
 # `--comprueba` (en `make biblioteca-comprueba`) dice si están al día.
 #
 #   python3 dibuja_logica.py [--familias HC,LS] [--comprueba] [CARPETA]
+#
+# Con --familias, todas las funciones en esas familias (no se versionan).
 # =============================================================================
 import os
 import sys
@@ -44,7 +53,7 @@ import xml.dom.minidom as minidom
 AQUI = os.path.dirname(os.path.abspath(__file__))
 FUNCIONES = os.path.normpath(os.path.join(AQUI, "..", "fuentes", "ti", "logica", "funciones.xml"))
 SALIDA = os.path.normpath(os.path.join(AQUI, "..", "..", "placas", "logica"))
-FAMILIAS = ["HC"]          # las que se versionan; las demás, con --familias
+FAMILIAS = None            # las que se versionan: la de cada funcion; otras, con --familias
 
 TINTA = "#1d2733"
 PAPEL = "#fbfaf6"
@@ -232,7 +241,8 @@ def funciones():
                     continue
                 x = (e.getAttribute("nombre"), int(e.getAttribute("patilla")),
                      e.getAttribute("activa") == "baja", e.tagName == "salida",
-                     e.getAttribute("habilita") != "")
+                     e.getAttribute("habilita") != "" and not e.getAttribute("pullup"),
+                     e.getAttribute("abierta") == "si" or bool(e.getAttribute("pullup")))
                 if e.getAttribute("reloj") == "si":
                     relojes.add(x[0])
                 lado = e.getAttribute("lado") or ("izq" if e.tagName == "entrada" else "der")
@@ -242,7 +252,8 @@ def funciones():
                             gnd=int(fn.getAttribute("gnd")), hoja=fn.getAttribute("hoja"),
                             nc=[int(x) for x in fn.getAttribute("nc").split()],
                             abierta=False, schmitt=False, puertas=[], izq=izq, der=der,
-                            casillas=casillas, relojes=relojes))
+                            casillas=casillas, relojes=relojes,
+                            familia=fn.getAttribute("familia_placa") or "HC"))
             continue
         gs = []
         for g in fn.getElementsByTagName("puerta"):
@@ -256,13 +267,19 @@ def funciones():
                         gnd=int(fn.getAttribute("gnd")), hoja=fn.getAttribute("hoja"),
                         nc=[int(x) for x in fn.getAttribute("nc").split()],
                         abierta=fn.getAttribute("salida") == "oc",
-                        schmitt=fn.getAttribute("schmitt") == "si", puertas=gs))
+                        schmitt=fn.getAttribute("schmitt") == "si", puertas=gs,
+                        familia=fn.getAttribute("familia_placa") or "HC"))
     return out
+
+
+def nombre_chip(familia, ref):
+    """74HC00; en la serie 4000B, como en sus hojas: CD4511B."""
+    return ("CD%sB" % ref) if familia == "CD4000B" else ("74%s%s" % (familia, ref))
 
 
 def bloque(fun, familia):
     """El nivel B: un rectángulo con las señales a los lados."""
-    chip = "74%s%s" % (familia, fun["ref"])
+    chip = nombre_chip(familia, fun["ref"])
     izq, der = fun["izq"], fun["der"]
     cas = fun.get("casillas", [])
     filas = max(len(izq), len(der))
@@ -292,12 +309,14 @@ def bloque(fun, familia):
     def fila(i):
         return by + 40 + i * PASO + PASO / 2
 
-    for i, (nom, pat, baja, es_sal, tres) in enumerate(izq):
+    for i, (nom, pat, baja, es_sal, tres, ab) in enumerate(izq):
         y = fila(i)
         fin = bx - (11 if baja else 0)
         svg.hilo("U1.%s" % id_svg(nom), x0, y, fin, y)
         if baja:
             burbuja(svg, bx - 5.5, y)
+        if ab:
+            abierta(svg, bx + 12, y)
         if tres:
             svg.add('<path d="M%s %s h10 l-5 8 Z" fill="none" stroke="%s" stroke-width="1.2"/>'
                     % (f(bx + 6), f(y - 5), TINTA))
@@ -307,9 +326,9 @@ def bloque(fun, familia):
                     % (f(bx), f(y - 5), TINTA))
             svg.text(bx + 14, y + 4, nom, 11, TINTA)
         else:
-            svg.text(bx + (22 if tres else 6), y + 4, nom, 11, TINTA)
+            svg.text(bx + (22 if tres or ab else 6), y + 4, nom, 11, TINTA)
         svg.pin(pat, x0, y, "izq")
-    for i, (nom, pat, baja, es_sal, tres) in enumerate(der):
+    for i, (nom, pat, baja, es_sal, tres, ab) in enumerate(der):
         y = fila(i)
         ini = bx + BW + (11 if baja else 0)
         if baja:
@@ -320,6 +339,9 @@ def bloque(fun, familia):
             # El triángulo de una salida de tres estados (IEC: ▽), dentro
             svg.add('<path d="M%s %s h10 l-5 8 Z" fill="none" stroke="%s" stroke-width="1.2"/>'
                     % (f(bx + BW - 24 - 7 * len(nom)), f(y - 5), TINTA))
+        if ab:
+            # El rombo de una salida abierta (IEC), dentro
+            abierta(svg, bx + BW - 18 - 7 * len(nom), y)
         svg.pin(pat, bx + BW + L_HILO, y, "der")
     # Las casillas: U1.<nombre>, donde la ventana escribe el nivel de cada bit
     # del estado (§6.3), con su nombre encima
@@ -352,7 +374,7 @@ def id_svg(nombre):
 def dibujo(fun, familia):
     if "izq" in fun:
         return bloque(fun, familia)
-    chip = "74%s%s" % (familia, fun["ref"])
+    chip = nombre_chip(familia, fun["ref"])
     gs = fun["puertas"]
     cols = 2
     filas = (len(gs) + cols - 1) // cols
@@ -389,13 +411,13 @@ def dibujo(fun, familia):
 
 
 def placa(fun, familia):
-    chip = "74%s%s" % (familia, fun["ref"])
+    chip = nombre_chip(familia, fun["ref"])
     n = fun["patillas"]
     s = ['<?xml version="1.0" encoding="UTF-8"?>',
          "<!-- =========================================================================",
          "     %s: %s." % (chip, fun["titulo"]),
          "",
-         "     UNA PLACA POR CHIP (doc/analisis_logica_7400.md, fases L2 y L4): el conector J1",
+         "     UNA PLACA POR CHIP (doc/analisis_logica_7400.md, fases L2, L4 a L6): el conector J1",
          "     son las %d patillas del DIP, por su numero -J1.%d es VCC y J1.%d GND-, y la"
          % (n, fun["vcc"], fun["gnd"]),
          "     pieza Logica U1 esta soldada a ellas. No lleva alimentacion: se enchufa en",
@@ -424,10 +446,11 @@ def placa(fun, familia):
 
 
 def genera(familias):
+    """Sin familias, la de cada funcion (familia_placa: HC, LS o CD4000B)."""
     out = {}
     for fun in funciones():
-        for fam in familias:
-            base = ("74%s%s" % (fam, fun["ref"])).lower()
+        for fam in (familias or [fun["familia"]]):
+            base = nombre_chip(fam, fun["ref"]).lower()
             out[base + ".svg"] = dibujo(fun, fam)
             out[base + ".xml"] = placa(fun, fam)
     return out
@@ -460,7 +483,8 @@ def main():
     for nombre, texto in out.items():
         with open(os.path.join(carpeta, nombre), "w", encoding="utf-8", newline="\n") as fh:
             fh.write(texto)
-    print("%s: %d placas con su dibujo (%s)" % (carpeta, len(out) // 2, ", ".join(familias)))
+    print("%s: %d placas con su dibujo (%s)" % (carpeta, len(out) // 2,
+                                               ", ".join(familias) if familias else "la de cada funcion"))
 
 
 if __name__ == "__main__":

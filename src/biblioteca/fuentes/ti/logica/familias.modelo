@@ -11,6 +11,22 @@
 #   entrada R_ohm                (solo TTL: Thevenin a VCC - 0,7)
 #   tpd VCC tPLH tPHL            (una fila por VCC de la hoja; se interpola)
 
+familia CD4000B CMOS vcc 3 5 18 tolera NO     (de SCHS015C)
+  umbral 5 3.5 1.5
+  umbral 10 7 3
+  umbral 15 11 4
+  # a 5 V: VIH 3.50, VIL 1.50
+  salida baja 5 952   # VOL 0.40 V a IOL 0.42 mA
+  salida baja 10 455   # VOL 0.50 V a IOL 1.1 mA
+  salida baja 15 536   # VOL 1.50 V a IOL 2.8 mA
+  salida alta 5 1.92e+03   # VOH 2.50 V a IOH -1.3 mA
+  salida alta 10 455   # VOH 9.50 V a IOH -1.1 mA
+  salida alta 15 536   # VOH 13.50 V a IOH -2.8 mA
+  # entrada: CMOS: II 1u A, sin carga
+  tpd 5 125n 125n   # tPLH, tPHL; tip, CL 50 pF
+  tpd 10 60n 60n   # tPLH, tPHL; tip, CL 50 pF
+  tpd 15 45n 45n   # tPLH, tPHL; tip, CL 50 pF
+
 familia AC CMOS vcc 2 5 6 tolera NO     (de SCAS524G)
   umbral 3 2.1 0.9
   umbral 4.5 3.15 1.35

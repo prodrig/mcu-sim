@@ -52,10 +52,20 @@
 // simulado (la ventana muestrea a 60 Hz y no lo vería). Además `VCC`, en
 // voltios, y las alarmas `fuera_de_rango` y `sobretension`.
 //
+// LAS DEL NIVEL D (fase L6, §18): los decodificadores de 7 segmentos y los
+// contadores BCD son ecuaciones de los niveles B y C, y lo que añaden es la
+// SALIDA de cada patilla, cuando no es la de la familia (SalidaEspLogica y
+// ElectricaLogica, de logica_tabla.h): abierta (las a-g del 47), abierta con
+// su pull-up interno (las del 48, el BI/RBO, que se suelta a VCC por su R y
+// se lee: es de ida y vuelta) y la fuerza de la hoja en unas familias (las
+// salidas bipolares de la CD4511B: VDD - caida con su R). La serie 4000B es
+// una familia más (CD4000B, de la hoja de la CD4001B); su ref, como en las
+// hojas: CD4511B (parte_ref_logica, ref_logica).
+//
 // LO QUE NO HACE: el consumo (el chip no carga su VCC), la histéresis propia
-// de las Schmitt, la corriente de corto de una salida, la matriz de qué
-// función existe en qué familia (se puede pedir un 74LVC132 aunque no exista)
-// y todo lo que no son puertas (niveles B, C y D del análisis).
+// de las Schmitt, la corriente de corto de una salida y la matriz de qué
+// función existe en qué familia (se puede pedir un 74LVC132 aunque no exista).
+// Lo de los niveles B y C, en la ficha de la pieza (netlist_parts.h).
 // =============================================================================
 #ifndef STM32_PARTS_LOGICA_H
 #define STM32_PARTS_LOGICA_H
@@ -88,20 +98,64 @@ inline const FuncionLogica* busca_funcion_logica(const std::string& r) {
         if (r == kFuncionesLogica[i].ref) return &kFuncionesLogica[i];
     return nullptr;
 }
-// `74HC00` (o `SN74HC00`, `74hc00`) -> familia HC y función 00. false si no
-// es de la serie, o la familia o la función no están en la tabla.
+// `74HC00` (o `SN74HC00`, `CD74HC4017`, `74hc00`) -> familia HC y función
+// 00. La serie 4000B (fase L6) se escribe como en sus hojas: `CD4511B` (o
+// `CD4511BE`, `4511B`) -> familia CD4000B y función 4511. false si no es de
+// ninguna, o la familia o la función no están en la tabla.
 inline bool parte_ref_logica(const std::string& ref, const FamiliaLogica*& fam,
                              const FuncionLogica*& fun) {
+    fam = nullptr; fun = nullptr;
     std::string r;
     for (char ch : ref) r.push_back(char(std::toupper(static_cast<unsigned char>(ch))));
     if (r.rfind("SN", 0) == 0) r = r.substr(2);
-    if (r.rfind("74", 0) != 0) return false;
-    r = r.substr(2);
+    else if (r.rfind("CD", 0) == 0) r = r.substr(2);
+    if (r.rfind("74", 0) == 0) {
+        r = r.substr(2);
+        // La familia más larga que encaje (CD4000B también vale aquí: es
+        // como se nombra en las pruebas, «74» + familia + función)
+        // (con su función, si la hay; si no, la que encaje, para decir que
+        // la función no está)
+        size_t mejor = 0;
+        bool con_fun = false;
+        for (unsigned i = 0; i < kNFamiliasLogica; ++i) {
+            const std::string n = kFamiliasLogica[i].nombre;
+            if (r.rfind(n, 0) != 0) continue;
+            const bool f = busca_funcion_logica(r.substr(n.size())) != nullptr;
+            if ((f && !con_fun) || (f == con_fun && n.size() > mejor)) {
+                mejor = n.size(); con_fun = f; fam = &kFamiliasLogica[i];
+            }
+        }
+        if (!fam) {
+            size_t i = 0;
+            while (i < r.size() && std::isalpha(static_cast<unsigned char>(r[i]))) ++i;
+            fun = busca_funcion_logica(r.substr(i));
+            return false;
+        }
+        fun = busca_funcion_logica(r.substr(mejor));
+        return fam && fun;
+    }
+    // 4511B, 4511BE: la serie 4000B
     size_t i = 0;
-    while (i < r.size() && std::isalpha(static_cast<unsigned char>(r[i]))) ++i;
-    fam = busca_familia_logica(r.substr(0, i));
-    fun = busca_funcion_logica(r.substr(i));
+    while (i < r.size() && std::isdigit(static_cast<unsigned char>(r[i]))) ++i;
+    if (i < 4 || i >= r.size() || r[i] != 'B' || r[0] != '4') return false;
+    fam = busca_familia_logica("CD4000B");
+    fun = busca_funcion_logica(r.substr(0, i));
     return fam && fun;
+}
+// ¿Es abierta la salida p de la función f (solo tira a masa)? En `pullup`,
+// el pull-up que lleva por dentro (0: ninguno)
+inline bool salida_abierta_logica(const FuncionLogica& f, unsigned p, double* pullup = nullptr) {
+    bool ab = f.abierta;
+    double pu = 0.0;
+    for (unsigned k = 0; k < f.n_especiales; ++k)
+        if (f.especiales[k].pin == p) { ab = f.especiales[k].abierta; pu = f.especiales[k].pullup; }
+    if (pullup) *pullup = pu;
+    return ab;
+}
+// Al revés: «74HC00», o «CD4511B» en la familia CD4000B
+inline std::string ref_logica(const FamiliaLogica& fam, const FuncionLogica& fun) {
+    if (std::string(fam.nombre) == "CD4000B") return std::string("CD") + fun.ref + "B";
+    return std::string("74") + fam.nombre + fun.ref;
 }
 
 // La lista de lo que hay, para la ficha: «LS, ALS, HC...» y «00, 02, 03...»
@@ -257,6 +311,22 @@ public:
         for (unsigned k = 0; k < fun.n_ecuaciones; ++k) deps_.push_back(deps_ecuacion_logica(fun, k));
         drv_.assign(n + 1, -1);
         schmitt_.assign(n + 1, NX);
+        // Lo eléctrico de cada salida (L6): abierta, con pull-up, y la R y la
+        // caída de la hoja de la función en esta familia (< 0: la familia)
+        abierta_.assign(n + 1, fun.abierta);
+        pullup_.assign(n + 1, 0.0);
+        rb_.assign(n + 1, -1.0); ra_.assign(n + 1, -1.0); caida_.assign(n + 1, -1.0);
+        for (unsigned k = 0; k < fun.n_especiales; ++k) {
+            const SalidaEspLogica& x = fun.especiales[k];
+            if (x.pin <= n) { abierta_[x.pin] = x.abierta; pullup_[x.pin] = x.pullup; }
+        }
+        for (unsigned k = 0; k < fun.n_electricas; ++k) {
+            const ElectricaLogica& x = fun.electricas[k];
+            if (x.pin > n || !familia_en(x.familias, fam.nombre)) continue;
+            if (x.r_baja >= 0.f) rb_[x.pin] = x.r_baja;
+            if (x.r_alta >= 0.f) ra_[x.pin] = x.r_alta;
+            if (x.caida >= 0.f) caida_[x.pin] = x.caida;
+        }
         // Las patillas, con el nombre de la hoja. VCC y GND solo se leen; una
         // salida conduce; una entrada TTL conduce también (su carga); una
         // CMOS, solo se lee. Una bidireccional conduce, y se lee: en TTL, sin
@@ -316,6 +386,13 @@ public:
         SC_METHOD(aplica);
         sensitive << ev_aplica_;
         dont_initialize();
+    }
+
+    // ¿Está la familia f en la lista «LS HC» (o «*»)?
+    static bool familia_en(const char* lista, const char* f) {
+        const std::string l = std::string(" ") + lista + " ";
+        return l.find(" * ") != std::string::npos ||
+               l.find(std::string(" ") + f + " ") != std::string::npos;
     }
 
     // --- Lo que se consulta desde C++ -----------------------------------
@@ -526,8 +603,8 @@ private:
     // Lo que se ve en el nodo de una salida
     unsigned char lee_salida(unsigned p, double vgnd) const {
         if (!net_[p]) return aplicado_[p];
-        const bool suelta = aplicado_[p] == NZ || (fun_.abierta && aplicado_[p] == N1);
-        if (suelta && net_[p]->floating()) return NZ;
+        const bool suelta = aplicado_[p] == NZ || (abierta_[p] && aplicado_[p] == N1);
+        if (suelta && pullup_[p] <= 0.0 && net_[p]->floating()) return NZ;
         // Lo que el chip pone como X (a VCC/2) es X, aunque con los umbrales
         // de una familia «T» se leyera como un 1
         if (aplicado_[p] == NX) return NX;
@@ -567,6 +644,14 @@ private:
         encendido_ = conectada_ && vcc_ >= 0.5 * fam_.vcc_min;
         fuera_ = encendido_ && (vcc_ < fam_.vcc_min || vcc_ > fam_.vcc_max);
         calcula_umbrales(vcc_ > 0.0 ? vcc_ : fam_.vcc_nom);
+        // Un pull-up por dentro va con la alimentación: se vuelve a poner si
+        // cambia, en las patillas que están sueltas
+        if (vcc_ != vcc_pull_ || encendido_ != enc_pull_) {
+            vcc_pull_ = vcc_; enc_pull_ = encendido_;
+            for (unsigned p = 1; p <= n; ++p)
+                if (pullup_[p] > 0.0 && (aplicado_[p] == NZ || (abierta_[p] && aplicado_[p] == N1)))
+                    conduce(p);
+        }
 
         // La carga de las entradas TTL, que va con la alimentación
         if (fam_.ttl)
@@ -590,9 +675,9 @@ private:
         if (hay_sobretension_ && !sobretension_ && ++n_sobretension_ == 1) {
             char m[220];
             std::snprintf(m, sizeof m,
-                "%s (74%s%s): %.2f V en la entrada %s con VCC = %.2f V; la familia %s "
+                "%s (%s): %.2f V en la entrada %s con VCC = %.2f V; la familia %s "
                 "no lo admite (avisa una vez; luego, el observable sobretension)",
-                pieza().c_str(), fam_.nombre, fun_.ref, sobre_v_, fun_.nombre[sobre_pin_],
+                pieza().c_str(), ref_logica(fam_, fun_).c_str(), sobre_v_, fun_.nombre[sobre_pin_],
                 vcc_, fam_.nombre);
             SC_REPORT_WARNING("logica", m);
         }
@@ -780,21 +865,31 @@ private:
         if (drv_[p] < 0) return;
         analog_net_if* ng = net_[fun_.gnd];
         const double vgnd = ng ? ng->voltage() : 0.0;
-        const double rb = interpola(fam_.baja, fam_.n_baja, vcc_);
+        const double rb = rb_[p] >= 0.0 ? rb_[p] : interpola(fam_.baja, fam_.n_baja, vcc_);
+        // Suelta: con pull-up por dentro (el BI/RBO de un 47, las salidas de
+        // un 48), a VCC por él, si el chip tiene alimentación
+        auto suelta = [&]() {
+            if (pullup_[p] > 0.0 && encendido_)
+                net_[p]->set_drive(drv_[p], float(vgnd + vcc_), float(pullup_[p]));
+            else
+                net_[p]->set_hiz(drv_[p]);
+        };
         switch (aplicado_[p]) {
             case N0:
                 net_[p]->set_drive(drv_[p], float(vgnd), float(rb));
                 break;
-            case N1:
-                if (fun_.abierta) { net_[p]->set_hiz(drv_[p]); break; }
-                net_[p]->set_drive(drv_[p], float(vgnd + vcc_ - fam_.caida),
-                                   float(interpola(fam_.alta, fam_.n_alta, vcc_)));
+            case N1: {
+                if (abierta_[p]) { suelta(); break; }
+                const double ca = caida_[p] >= 0.0 ? caida_[p] : double(fam_.caida);
+                const double ra = ra_[p] >= 0.0 ? ra_[p] : interpola(fam_.alta, fam_.n_alta, vcc_);
+                net_[p]->set_drive(drv_[p], float(vgnd + vcc_ - ca), float(ra));
                 break;
+            }
             case NX:
                 net_[p]->set_drive(drv_[p], float(vgnd + vcc_ / 2.0), float(rb));
                 break;
             default:
-                net_[p]->set_hiz(drv_[p]);
+                suelta();
         }
     }
 
@@ -804,6 +899,8 @@ private:
     std::vector<analog_net_if*> net_;
     std::vector<bool> es_salida_, es_entrada_, pendiente_;
     std::vector<int>  drv_;
+    std::vector<bool> abierta_;                      // por patilla (L6)
+    std::vector<double> pullup_, rb_, ra_, caida_;  // por patilla (L6); < 0 / 0: no
     std::vector<unsigned> obs_;
     std::vector<unsigned char> nivel_, aplicado_, quiere_, schmitt_, niv_ant_;
     std::vector<RetardoPinLogica> ret_;       // los <retardo>, ordenados
@@ -817,7 +914,8 @@ private:
     std::vector<sc_core::sc_time> vence_;
     double vcc_ = 0.0, vih_ = 0.0, vil_ = 0.0, st_sube_ = 0.0, st_baja_ = 0.0;
     bool encendido_ = false, fuera_ = false, sobretension_ = false, hay_sobretension_ = false;
-    bool carga_ttl_ = false;
+    bool carga_ttl_ = false, enc_pull_ = false;
+    double vcc_pull_ = -1.0;
     float v_carga_ = 0.f;
     unsigned n_sobretension_ = 0, sobre_pin_ = 0;
     double sobre_v_ = 0.0;

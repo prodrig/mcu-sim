@@ -31,6 +31,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cmath>
+#include <cstring>
 #include <cstdio>
 #include <map>
 #include <memory>
@@ -104,14 +105,20 @@ struct Chip {
         pines_logica(*fun, ent, sal);
         for (unsigned p = 1; p <= n; ++p) {
             if (!nets[p] || de_fuera[p] || p == fun->vcc || p == fun->gnd) continue;
+            double pu = 0.0;
+            const bool abierta = salida_abierta_logica(*fun, p, &pu);
             if (ent[p]) f[p].reset(new Fuente_(nets[p]));
-            else if (sal[p] && pullups) f[p].reset(new Fuente_(nets[p], v, 10000.0));
+            else if (sal[p] && (pullups || (abierta && pu <= 0.0))) f[p].reset(new Fuente_(nets[p], v, 10000.0));
         }
         u.reset(new Logica(nombre, *fam, *fun, nets, op));
         vcc_v = v;
     }
     double vcc_v;
     void pon(unsigned p, int nivel) {        // 0, 1 o -1 (suelta)
+        if (p >= f.size() || !f[p]) {
+            std::fprintf(stderr, "%s: la patilla %u no tiene fuente\n", ref_logica(*fam, *fun).c_str(), p);
+            std::abort();
+        }
         if (nivel < 0) f[p]->suelta(); else f[p]->v(nivel ? vcc_v : 0.0);
     }
     unsigned char nivel(unsigned p) const { return u->nivel(fun->nombre[p]); }
@@ -129,7 +136,12 @@ struct Montaje {
     std::unique_ptr<Chip> ls_a, hc_b, hct_b, hc_tip, lvc_a, hc_c, lvc_d, hc33_d,
         hc_aire, ls_aire, hc_t, sr, hc_pot, hc_osc, hc14, ls03, ls_t, ac_t, ac_t2, hc_t3,
         r125, r_comodin, r_x, r_escala, r_sin_escala, r_pin_tpd, r_pieza, r_dos, b138, b244,
-        c74, c595, c393, c138;
+        c74, c595, c393, c138,
+        d47, d47_msd, d47_lsd, d4511b, d4511hc, d4543, d4033_msd, d4033_lsd, d90;
+    std::vector<std::unique_ptr<Led>> leds47;        // el display de ánodo común del 47
+    std::unique_ptr<Led> led4511b, led4511hc, led_mux;
+    analog_net_if *n_ca, *n_mux;
+    std::unique_ptr<Fuente_> f_ca, f_mux;
     std::vector<std::unique_ptr<Chip>> carga;   // las 20 entradas LS
     std::unique_ptr<Chip> ls_fan;
     analog_net_if *n_ls, *n_fan, *n_lvc, *n_bus;
@@ -257,6 +269,53 @@ static void monta() {
         M->c393.reset(new Chip("C393", "74HC393", 5.0, false, {}, {}, Fuera{{3, qa}, {4, qb}, {5, qc}}));
         M->c138.reset(new Chip("C138", "74AC138", 5.0, false, {}, {}, Fuera{{1, qa}, {2, qb}, {3, qc}}));
     }
+    // El nivel D (L6). Un 74LS47 con un display de ánodo común: el común a
+    // 5 V y cada segmento, con 330 ohm, en su salida (a-g: 13 12 11 10 9 15 14)
+    {
+        M->n_ca = nodo();
+        M->f_ca.reset(new Fuente_(M->n_ca, 5.0, 0.1));
+        Fuera fu;
+        const unsigned seg[7] = {13, 12, 11, 10, 9, 15, 14};
+        for (unsigned k = 0; k < 7; ++k) {
+            analog_net_if* n = nodo();
+            fu.push_back({seg[k], n});
+            M->leds47.emplace_back(new Led(("SEG" + std::string(1, char('a' + k))).c_str(), *M->n_ca, *n, 1.8, 330.0));
+        }
+        M->d47.reset(new Chip("D47", "74LS47", 5.0, false, {}, {}, fu));
+    }
+    // Dos 74LS47 en cascada: el BIRBO del de las decenas al RBI de las unidades
+    {
+        analog_net_if* nb = nodo();
+        M->d47_msd.reset(new Chip("D47M", "74LS47", 5.0, false, {}, {}, Fuera{{4, nb}}));
+        M->d47_lsd.reset(new Chip("D47L", "74LS47", 5.0, false, {}, {}, Fuera{{5, nb}}));
+    }
+    // La a de una CD4511B y la de un 74HC4511 (patilla 13), cada una con un
+    // LED rojo de 330 ohm a masa
+    {
+        analog_net_if* a1 = nodo();
+        analog_net_if* a2 = nodo();
+        M->d4511b.reset(new Chip("D4511B", "CD4511B", 5.0, false, {}, {}, Fuera{{13, a1}}));
+        M->d4511hc.reset(new Chip("D4511H", "74HC4511", 5.0, false, {}, {}, Fuera{{13, a2}}));
+        M->led4511b.reset(new Led("LEDB", *a1, true, 1.8, 330.0));
+        M->led4511hc.reset(new Led("LEDH", *a2, true, 1.8, 330.0));
+    }
+    M->d4543.reset(new Chip("D4543", "74HC4543", 5.0, false));
+    // Dos CD4033B: el RBO de las decenas (4) al RBI de las unidades (3)
+    {
+        analog_net_if* nr = nodo();
+        M->d4033_msd.reset(new Chip("D4033M", "CD4033B", 5.0, false, {}, {}, Fuera{{4, nr}}));
+        M->d4033_lsd.reset(new Chip("D4033L", "CD4033B", 5.0, false, {}, {}, Fuera{{3, nr}}));
+    }
+    // Un 74LS90 en BCD: QA (12) a CKB (1)
+    {
+        analog_net_if* q = nodo();
+        M->d90.reset(new Chip("D90", "74LS90", 5.0, false, {}, {}, Fuera{{12, q}, {1, q}}));
+    }
+    // Un LED con persistencia, encendido a ratos
+    M->n_mux = nodo();
+    M->f_mux.reset(new Fuente_(M->n_mux, 0.0, 1.0));
+    M->led_mux.reset(new Led("LEDMUX", *M->n_mux, true, 2.0, 330.0));
+    M->led_mux->set_persistencia(20e-3);
     // El nivel B, sueltos
     M->b138.reset(new Chip("B138", "74HC138", 5.0, false));
     M->b244.reset(new Chip("B244", "74HC244", 5.0, false));
@@ -296,6 +355,7 @@ SC_MODULE(Estimulo) {
         por_pin();
         nivel_b();
         nivel_c();
+        nivel_d();
         sc_core::sc_stop();
     }
 
@@ -328,7 +388,7 @@ SC_MODULE(Estimulo) {
                     }
             }
             if (!bien)
-                comprueba(false, std::string("74") + c.fam->nombre + c.fun->ref + fallo);
+                comprueba(false, ref_logica(*c.fam, *c.fun) + fallo);
         }
         char m[160];
         std::snprintf(m, sizeof m, "%u chips (%u familias x %u funciones), %u combinaciones: todas como la tabla",
@@ -426,6 +486,23 @@ SC_MODULE(Estimulo) {
         comprueba(cerca(medido, espera), m);
     }
 
+    // --- Las letras de los displays de 7 segmentos (L6), de las tablas de
+    // función de las hojas: los segmentos que lucen con cada cuenta, de 0 a 15
+    static const char* fuente7(const std::string& ref, int v) {
+        static const char* f47[16] = {"abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "cdefg", "abc",
+                                      "abcdefg", "abcfg", "deg", "cdg", "bfg", "adfg", "defg", ""};
+        static const char* f247[16] = {"abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "acdefg", "abc",
+                                       "abcdefg", "abcdfg", "deg", "cdg", "bfg", "adfg", "defg", ""};
+        const bool cola = ref == "247" || ref == "248" || ref == "4543" || ref == "4026" || ref == "4033";
+        const bool en_blanco = ref == "4511" || ref == "4543";
+        if (v < 0 || v > 15) return "";
+        if (en_blanco && v > 9) return "";
+        return cola ? f247[v] : f47[v];
+    }
+    static bool luce(const std::string& ref, int v, char s) {
+        return std::strchr(fuente7(ref, v), s) != nullptr;
+    }
+
     // --- El nivel B (fase L4): un oráculo por función, escrito aparte de las
     // ecuaciones de funciones.xml, para comprobarlas a ellas
     static int b(const std::map<std::string, int>& e, const std::string& n) { return e.at(n); }
@@ -491,6 +568,20 @@ SC_MODULE(Estimulo) {
             const int s = a + c + bit("CIN");
             for (int k = 0; k < 4; ++k) y["S" + std::to_string(k)] = (s >> k) & 1;
             y["COUT"] = s >> 4;
+        } else if (ref == "47" || ref == "247" || ref == "48" || ref == "248") {
+            // BIRBO con su pull-up y sin nadie fuera: el chip lo baja con RBI a
+            // 0, LT a 1 y la cuenta en 0 (y entonces se apaga)
+            const int v = bit("D") * 8 + bit("C") * 4 + bit("B") * 2 + bit("A");
+            const int birbo = bit("LT") && !bit("RBI") && v == 0 ? 0 : 1;
+            y["BIRBO"] = birbo;
+            const bool baja = ref == "47" || ref == "247";
+            for (char sg : std::string("abcdefg")) {
+                const bool on = birbo && (!bit("LT") || luce(ref, v, sg));
+                y[std::string(1, sg)] = baja ? !on : on;
+            }
+        } else if (ref == "49") {
+            const int v = bit("D") * 8 + bit("C") * 4 + bit("B") * 2 + bit("A");
+            for (char sg : std::string("abcdefg")) y[std::string(1, sg)] = bit("BI") && luce("49", v, sg);
         } else if (ref == "541") {
             for (int k = 1; k <= 8; ++k)
                 y["Y" + std::to_string(k)] = bit("OE1") || bit("OE2") ? 3 : bit("A" + std::to_string(k));
@@ -518,6 +609,9 @@ SC_MODULE(Estimulo) {
             const std::string ref = c.fun->ref;
             std::vector<bool> ent, sal;
             pines_logica(*c.fun, ent, sal);
+            // Dos retardos de la familia y algo: el 47 baja BIRBO y BIRBO apaga
+            // los segmentos (la CD4000B tarda 125 ns en cada uno)
+            const unsigned espera_b = 400;
             std::string fallo;
             auto mira = [&](const std::map<std::string, int>& e, const std::map<std::string, int>& y) {
                 for (const auto& o : y) {
@@ -563,17 +657,17 @@ SC_MODULE(Estimulo) {
                         c.pon(pins[k], v);
                         e[c.fun->nombre[pins[k]]] = v;
                     }
-                    wait(200, SC_NS);
+                    wait(espera_b, SC_NS);
                     ++combos;
                     mira(e, oraculo(ref, e));
                 }
             }
-            if (!fallo.empty()) comprueba(false, std::string("74") + c.fam->nombre + ref + fallo);
+            if (!fallo.empty()) comprueba(false, ref_logica(*c.fam, *c.fun) + fallo);
         }
         char m[200];
         std::snprintf(m, sizeof m, "%u chips del nivel B (%u familias), %u combinaciones: todas como el oraculo",
                       chips, kNFamiliasLogica, combos);
-        comprueba(g_mal == 0 && chips == 13 * kNFamiliasLogica, m);
+        comprueba(g_mal == 0 && chips == 18 * kNFamiliasLogica, m);
 
         // La X, en tres valores: un 0 en un * manda sobre ella
         Chip& d = *M->b138;
@@ -701,6 +795,138 @@ SC_MODULE(Estimulo) {
             for (int k = 0; k < 10; ++k) y["Q" + std::to_string(k)] = c < 0 ? -1 : c == k;
             y["TC"] = c < 0 ? -1 : c < 5;
         }
+        // --- El nivel D (fase L6): 7 segmentos y contadores BCD ---------
+        else if (ref == "4511" || ref == "4543") {
+            const bool l4511 = ref == "4511";
+            if (l4511 ? !v("LE") : v("LD")) for (int k = 0; k < 4; ++k) st[k] = v("D" + std::to_string(k));
+            const int c = cuenta(0, 4);
+            for (char sg : std::string("abcdefg")) {
+                int q;
+                if (l4511) q = !v("LT") ? 1 : !v("BL") ? 0 : c < 0 ? -1 : luce(ref, c, sg);
+                else {
+                    const int on = v("BI") ? 0 : c < 0 ? -1 : luce(ref, c, sg);
+                    q = on < 0 ? -1 : on ^ v("PH");
+                }
+                y[std::string(1, sg)] = q;
+            }
+        } else if (ref == "4026" || ref == "4033") {
+            const int ca = a.at("CLK") & !a.at("CLKINH"), ce = v("CLK") & !v("CLKINH");
+            int& c = st[0];
+            if (v("RST")) c = 0;
+            else if (ca == 0 && ce == 1 && c >= 0) c = (c + 1) % 10;
+            for (char sg : std::string("abcdefg")) {
+                int q;
+                if (ref == "4026") q = !v("DEI") ? 0 : c < 0 ? -1 : luce(ref, c, sg);
+                else q = v("LT") ? 1 : c < 0 ? -1 : (!v("RBI") && c == 0) ? 0 : luce(ref, c, sg);
+                y[std::string(1, sg)] = q;
+            }
+            y["CO"] = c < 0 ? -1 : c < 5;
+            if (ref == "4026") { y["DEO"] = v("DEI"); y["UCS"] = c < 0 ? -1 : luce(ref, c, 'c'); }
+            else y["RBO"] = v("RBI") ? 1 : c < 0 ? -1 : c != 0;
+        } else if (ref == "160" || ref == "162") {
+            // La cuenta de la hoja, con los estados invalidos del 160
+            static const int sig[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 11, 6, 13, 4, 15, 2};
+            const bool asin = ref == "160";
+            if (asin && !v("CLR")) pon_cuenta(0, 4, 0);
+            else if (sube("CLK")) {
+                if (!asin && !v("CLR")) pon_cuenta(0, 4, 0);
+                else if (!v("LOAD")) pon_cuenta(0, 4, v("A") | v("B") << 1 | v("C") << 2 | v("D") << 3);
+                else if (v("ENP") && v("ENT")) { const int c = cuenta(0, 4); pon_cuenta(0, 4, c < 0 ? -1 : sig[c]); }
+            }
+            y["QA"] = st[0]; y["QB"] = st[1]; y["QC"] = st[2]; y["QD"] = st[3];
+            const int c = cuenta(0, 4);
+            y["RCO"] = !v("ENT") ? 0 : c < 0 ? -1 : (c & 9) == 9;
+        } else if (ref == "4518") {
+            static const int sig[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 11, 6, 13, 4, 15, 2};
+            for (int g = 1; g <= 2; ++g) {
+                const std::string G = std::to_string(g);
+                const int b0 = 4 * g;
+                const int ra = a.at(G + "CP") | !a.at(G + "E"), re = v(G + "CP") | !v(G + "E");
+                if (v(G + "MR")) pon_cuenta(b0, 4, 0);
+                else if (ra == 0 && re == 1) { const int c = cuenta(b0, 4); pon_cuenta(b0, 4, c < 0 ? -1 : sig[c]); }
+                for (int k = 0; k < 4; ++k) y[G + "Q" + std::to_string(k)] = st[b0 + k];
+            }
+        } else if (ref == "190" || ref == "192") {
+            // Los estados invalidos, los de las figuras de las hojas
+            static const int up[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 9, 4, 9, 0, 9, 0};
+            static const int dn[16] = {9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 3, 4, 5, 6};
+            const bool l190 = ref == "190";
+            if (!l190 && v("MR")) pon_cuenta(0, 4, 0);
+            else if (l190 ? !v("LOAD") : !v("PL")) {
+                const char* d = l190 ? "ABCD" : nullptr;
+                int x = 0;
+                for (int k = 0; k < 4; ++k) x |= v(l190 ? std::string(1, d[k]) : "P" + std::to_string(k)) << k;
+                pon_cuenta(0, 4, x);
+            } else {
+                const int c = cuenta(0, 4);
+                int sube_ = -1;
+                if (l190) { if (sube("CLK") && !v("CTEN")) sube_ = !v("DU"); }
+                else if ((a.at("CPU") & a.at("CPD")) == 0 && (v("CPU") & v("CPD")) == 1)
+                    sube_ = a.at("CPU") != v("CPU");
+                if (sube_ >= 0) pon_cuenta(0, 4, c < 0 ? -1 : sube_ ? up[c] : dn[c]);
+            }
+            const int c = cuenta(0, 4);
+            if (l190) {
+                y["QA"] = st[0]; y["QB"] = st[1]; y["QC"] = st[2]; y["QD"] = st[3];
+                const int mm = c < 0 ? -1 : v("DU") ? c == 0 : c == 9;
+                y["MAXMIN"] = mm;
+                y["RCO"] = v("CLK") || v("CTEN") ? 1 : mm < 0 ? -1 : !mm;
+            } else {
+                for (int k = 0; k < 4; ++k) y["Q" + std::to_string(k)] = st[k];
+                y["TCU"] = v("CPU") ? 1 : c < 0 ? -1 : c != 9;
+                y["TCD"] = v("CPD") ? 1 : c < 0 ? -1 : c != 0;
+            }
+        } else if (ref == "4510" || ref == "4029") {
+            const bool l4510 = ref == "4510";
+            const bool bin = !l4510 && v("BD");
+            if (l4510 && v("RST")) pon_cuenta(0, 4, 0);
+            else if (v("PE")) {
+                int x = 0;
+                for (int k = 0; k < 4; ++k) x |= v((l4510 ? "P" : "JAM") + std::to_string(k + 1)) << k;
+                pon_cuenta(0, 4, x);
+            } else if (sube("CLK") && !v("CI")) {
+                const int c = cuenta(0, 4);
+                int n = -1;
+                if (c >= 0) {
+                    if (bin) n = v("UD") ? (c + 1) & 15 : (c + 15) & 15;
+                    else n = v("UD") ? (c < 9 ? c + 1 : 0) : (c >= 1 && c <= 9 ? c - 1 : 9);
+                }
+                pon_cuenta(0, 4, n);
+            }
+            const int c = cuenta(0, 4);
+            for (int k = 0; k < 4; ++k) y["Q" + std::to_string(k + 1)] = st[k];
+            const int tope = bin ? 15 : 9;
+            y["CO"] = v("CI") ? 1 : c < 0 ? -1 : !(v("UD") ? c == tope : c == 0);
+        } else if (ref == "90" || ref == "390") {
+            // Un divisor por 2 (QA) y uno por 5 (QB, QC, QD: 0, 1, 2, 3, 4)
+            auto div5 = [&](int b0) {
+                const int B = st[b0], C = st[b0 + 1], D = st[b0 + 2];
+                st[b0] = B < 0 || D < 0 ? -1 : (!B && !D);
+                st[b0 + 1] = B < 0 || C < 0 ? -1 : C ^ B;
+                st[b0 + 2] = B < 0 || C < 0 ? -1 : (B && C);
+            };
+            if (ref == "90") {
+                const bool r9 = v("R91") && v("R92"), r0 = v("R01") && v("R02");
+                if (r9) { st[0] = 1; st[1] = 0; st[2] = 0; st[3] = 1; }
+                else if (r0) pon_cuenta(0, 4, 0);
+                else {
+                    if (baja("CKA")) st[0] = neg(st[0]);
+                    if (baja("CKB")) div5(1);
+                }
+                y["QA"] = st[0]; y["QB"] = st[1]; y["QC"] = st[2]; y["QD"] = st[3];
+            } else {
+                for (int g = 1; g <= 2; ++g) {
+                    const std::string G = std::to_string(g);
+                    const int b0 = 4 * g;
+                    if (v(G + "CLR")) pon_cuenta(b0, 4, 0);
+                    else {
+                        if (baja(G + "CLKA")) st[b0] = neg(st[b0]);
+                        if (baja(G + "CLKB")) div5(b0 + 1);
+                    }
+                    for (int k = 0; k < 4; ++k) y[G + "Q" + char('A' + k)] = st[b0 + k];
+                }
+            }
+        }
     }
     // Los relojes de cada función, y lo que vale cada entrada asíncrona sin
     // hacer nada (casi siempre así, para que se vea contar)
@@ -711,11 +937,21 @@ SC_MODULE(Estimulo) {
         if (ref == "373" || ref == "573") return {"LE"};
         if (ref == "595") return {"SRCLK", "RCLK"};
         if (ref == "393") return {"1CLK", "2CLK"};
+        if (ref == "4511") return {"LE"};
+        if (ref == "4543") return {"LD"};
+        if (ref == "4026" || ref == "4033") return {"CLK", "CLKINH"};
+        if (ref == "4518") return {"1CP", "1E", "2CP", "2E"};
+        if (ref == "192") return {"CPU", "CPD"};
+        if (ref == "90") return {"CKA", "CKB"};
+        if (ref == "390") return {"1CLKA", "1CLKB", "2CLKA", "2CLKB"};
         return {"CLK"};
     }
     static int quieta(const std::string& ref, const std::string& n) {
-        if (ref == "393" && (n == "1CLR" || n == "2CLR")) return 0;
-        if (n == "MR") return 0;
+        if ((ref == "393" || ref == "390") && (n == "1CLR" || n == "2CLR")) return 0;
+        if (n == "MR" || n == "1MR" || n == "2MR" || n == "RST" || n == "PE" || n == "CI" || n == "CTEN") return 0;
+        if (n == "R01" || n == "R02" || n == "R91" || n == "R92" || (ref == "4543" && n == "BI")) return 0;
+        if (n == "LT" && ref == "4033") return 0;
+        if (n == "LT" || n == "BL" || n == "PL" || n == "DEI" || n == "RBI") return 1;
         if (n == "OE") return 0;
         if (n == "CLR" || n == "1CLR" || n == "2CLR" || n == "PRE" || n == "1PRE" || n == "2PRE" ||
             n == "SH_LD" || n == "LOAD" || n == "SRCLR") return 1;
@@ -739,7 +975,11 @@ SC_MODULE(Estimulo) {
             for (unsigned p = 1; p <= c.fun->patillas; ++p)
                 if (ent[p]) { const std::string n = c.fun->nombre[p]; const int q = quieta(ref, n); e[n] = q < 0 ? 0 : q; }
             for (const auto& x : e) c.pon(patilla(c, x.first), x.second);
-            wait(300, SC_NS);
+            // Lo que tarda en asentarse: seis retardos de la familia -las
+            // cuatro etapas de un 393 y la salida; la CD4000B tarda 125 ns en
+            // cada una-, y no menos de 300 ns
+            const unsigned espera_c = std::max(300u, unsigned(6e9 * c.u->tpd().to_seconds() + 0.5));
+            wait(espera_c, SC_NS);
             a = e;
             EstadoC S;
             std::string fallo;
@@ -758,12 +998,12 @@ SC_MODULE(Estimulo) {
                 }
                 for (const auto& x : e)
                     if (x.second != a[x.first]) c.pon(patilla(c, x.first), x.second);
-                wait(300, SC_NS);
+                wait(espera_c, SC_NS);
                 ++pasos;
                 std::map<std::string, int> y;
                 oraculo_c(ref, a, e, S, y);
                 // DEPURA=74HC112: la traza de ese chip, paso a paso (entradas | oraculo/chip)
-                if (getenv("DEPURA") && std::string("74") + c.fam->nombre + ref == getenv("DEPURA")) {
+                if (getenv("DEPURA") && ref_logica(*c.fam, *c.fun) == getenv("DEPURA")) {
                     std::printf("   paso %u:", paso);
                     for (const auto& x : e) std::printf(" %s=%d", x.first.c_str(), x.second);
                     std::printf(" |");
@@ -782,12 +1022,12 @@ SC_MODULE(Estimulo) {
                     }
                 }
             }
-            if (!fallo.empty()) comprueba(false, std::string("74") + c.fam->nombre + ref + fallo);
+            if (!fallo.empty()) comprueba(false, ref_logica(*c.fam, *c.fun) + fallo);
         }
         char m[220];
         std::snprintf(m, sizeof m, "%u chips del nivel C (%u familias), %u pasos, %u salidas comparadas: "
                       "todas como el oraculo", chips, kNFamiliasLogica, pasos, comparadas);
-        comprueba(g_mal == 0 && chips == 15 * kNFamiliasLogica, m);
+        comprueba(g_mal == 0 && chips == 28 * kNFamiliasLogica, m);
 
         // Al encender, un biestable no sabe lo que vale: X hasta fijarlo
         Chip& d = *M->c74;
@@ -830,6 +1070,149 @@ SC_MODULE(Estimulo) {
         comprueba(en3 && y2 && y0 && dec.nivel(11) == N0,
                   "74HC393 con un 74AC138 detras: de 3 a 4, Y2 e Y0 bajan un momento -los estados falsos 2 y "
                   "0 de la cascada- y se queda Y4");
+    }
+
+    // --- El nivel D (fase L6): con displays y en cascada --------------------
+    void nivel_d() {
+        grupo("11. El nivel D (L6): displays de 7 segmentos y contadores BCD");
+        char m[260];
+        // Un 74LS47 con un display de anodo comun: un 7 enciende a, b y c
+        Chip& d = *M->d47;
+        d.pon(3, 1); d.pon(5, 1);                       // LT y RBI, a 1
+        d.pon(7, 1); d.pon(1, 1); d.pon(2, 1); d.pon(6, 0);   // D C B A = 0111
+        wait(2, SC_US);
+        std::string vistos;
+        for (unsigned k = 0; k < 7; ++k) if (M->leds47[k]->on()) vistos += char('a' + k);
+        const double i_a = M->leds47[0]->current() * 1e3;
+        std::snprintf(m, sizeof m, "74LS47 con un display de anodo comun: el 7 enciende %s, con %.1f mA en la a "
+                      "(5 V - 1,8 V - VOL, entre 330 ohm)", vistos.c_str(), i_a);
+        comprueba(vistos == "abc" && i_a > 9.0 && i_a < 9.8, m);
+        d.pon(3, 0);                                     // LT a 0: todo
+        wait(2, SC_US);
+        vistos.clear();
+        for (unsigned k = 0; k < 7; ++k) if (M->leds47[k]->on()) vistos += char('a' + k);
+        comprueba(vistos == "abcdefg", "con LT a 0, la prueba de lamparas: los siete");
+        d.pon(3, 1);
+        d.f[4]->v(0.0, 1.0);                             // BI a 0 desde fuera
+        wait(2, SC_US);
+        bool ninguno = true;
+        for (auto& l : M->leds47) ninguno = ninguno && !l->on();
+        comprueba(ninguno, "con BI/RBO a 0 desde fuera (BI), ninguno");
+        d.f[4]->suelta();
+        wait(2, SC_US);
+        std::snprintf(m, sizeof m, "y suelto, su pull-up lo deja a %.2f V (un 1) y vuelve el 7", d.v(4));
+        comprueba(d.v(4) > 4.5 && M->leds47[0]->on() && !M->leds47[3]->on(), m);
+
+        // El apagado de los ceros a la izquierda: decenas y unidades a 0
+        Chip& hi = *M->d47_msd;
+        Chip& lo = *M->d47_lsd;
+        for (Chip* c : {&hi, &lo}) { c->pon(3, 1); c->pon(7, 0); c->pon(1, 0); c->pon(2, 0); c->pon(6, 0); }
+        hi.pon(5, 0);                                    // RBI de las decenas a 0
+        wait(2, SC_US);
+        auto todo_apagado = [](Chip& c) {
+            bool r = true;
+            for (unsigned p : {13u, 12u, 11u, 10u, 9u, 15u, 14u}) r = r && c.nivel(p) == N1;
+            return r;
+        };
+        comprueba(todo_apagado(hi) && hi.nivel(4) == N0 && todo_apagado(lo),
+                  "dos 74LS47 en cascada con 00: las decenas se apagan y bajan RBO, y las unidades tambien");
+        lo.pon(7, 1); lo.pon(2, 1);                      // unidades: 5
+        wait(2, SC_US);
+        comprueba(todo_apagado(hi) && lo.nivel(13) == N0 && lo.nivel(12) == N1,
+                  "con 05, las decenas siguen apagadas y las unidades dicen 5");
+        hi.pon(7, 1);                                    // decenas: 1
+        wait(2, SC_US);
+        comprueba(hi.nivel(12) == N0 && hi.nivel(11) == N0 && hi.nivel(13) == N1 && hi.nivel(4) == N1,
+                  "con 15, las decenas dicen 1 y sueltan RBO");
+
+        // Las salidas de la CD4511B dan la corriente con bipolares
+        for (Chip* c : {M->d4511b.get(), M->d4511hc.get()}) {
+            c->pon(3, 1); c->pon(4, 1); c->pon(5, 0);
+            c->pon(7, 0); c->pon(1, 0); c->pon(2, 0); c->pon(6, 0);   // 0: la a luce
+        }
+        wait(3, SC_US);
+        const double ib = M->led4511b->current() * 1e3, ih = M->led4511hc->current() * 1e3;
+        std::snprintf(m, sizeof m, "la a de una CD4511B con un LED de 330 ohm: %.2f V y %.1f mA (VDD - 1 V, 22,5 "
+                      "ohm); la de un 74HC4511, %.1f mA", M->d4511b->v(13), ib, ih);
+        comprueba(ib > 6.0 && ib < 6.5 && M->d4511b->v(13) > 3.8 && M->d4511b->v(13) < 4.0 && ih > 6.5, m);
+        Chip& c11 = *M->d4511b;
+        c11.pon(5, 1);                                   // LE a 1: guarda el 0
+        c11.pon(7, 1);                                   // y aunque D0 cambie...
+        wait(3, SC_US);
+        comprueba(c11.nivel(13) == N1 && c11.nivel(12) == N1 && c11.nivel(14) == N0,
+                  "CD4511B con LE a 1: guarda el 0 aunque cambie D0");
+
+        // El 4543 y su fase: con PH a 1, todas las salidas al reves
+        Chip& f = *M->d4543;
+        f.pon(1, 1); f.pon(7, 0); f.pon(6, 0);
+        f.pon(5, 1); f.pon(3, 0); f.pon(2, 0); f.pon(4, 0);   // 1: b y c
+        wait(1, SC_US);
+        const bool ph0 = f.nivel(9) == N0 && f.nivel(10) == N1 && f.nivel(11) == N1;
+        f.pon(6, 1);
+        wait(1, SC_US);
+        comprueba(ph0 && f.nivel(9) == N1 && f.nivel(10) == N0 && f.nivel(11) == N0,
+                  "74HC4543 con un 1: b y c a 1 con PH a 0, y todas al reves con PH a 1 (la contrafase de un LCD)");
+
+        // Dos CD4033B: los ceros a la izquierda, y la prueba de lamparas
+        Chip& m3 = *M->d4033_msd;
+        Chip& l3 = *M->d4033_lsd;
+        for (Chip* c : {&m3, &l3}) { c->pon(14, 0); c->pon(2, 0); c->pon(1, 0); c->pon(15, 1); }
+        m3.pon(3, 0);
+        wait(2, SC_US);
+        for (Chip* c : {&m3, &l3}) c->pon(15, 0);
+        wait(2, SC_US);
+        comprueba(m3.nivel(10) == N0 && m3.nivel(4) == N0 && l3.nivel(10) == N0 && l3.nivel(13) == N0,
+                  "dos CD4033B en 00 con el RBI de las decenas a 0: las dos apagadas, y RBO de las decenas a 0");
+        l3.pon(1, 1);                                    // unidades: 1
+        wait(2, SC_US);
+        comprueba(m3.nivel(10) == N0 && l3.nivel(12) == N1 && l3.nivel(13) == N1 && l3.nivel(10) == N0,
+                  "con 01, las decenas apagadas y las unidades dicen 1 (b y c)");
+        m3.pon(14, 1);
+        wait(2, SC_US);
+        comprueba(m3.nivel(10) == N1 && m3.nivel(7) == N1 && m3.nivel(4) == N0,
+                  "LT a 1 en las decenas: los siete encendidos");
+
+        // Un 74LS90 con QA a CKB cuenta en BCD
+        Chip& n = *M->d90;
+        n.pon(2, 1); n.pon(3, 1); n.pon(6, 0); n.pon(7, 0); n.pon(14, 1);
+        wait(1, SC_US);
+        n.pon(2, 0);
+        auto cuenta90 = [&]() {
+            const unsigned char q[4] = {n.nivel(12), n.nivel(9), n.nivel(8), n.nivel(11)};
+            int x = 0;
+            for (int k = 0; k < 4; ++k) { if (q[k] > 1) return -1; x |= q[k] << k; }
+            return x;
+        };
+        std::string seq;
+        for (int i = 0; i < 11; ++i) {
+            n.pon(14, 0); wait(1, SC_US); n.pon(14, 1); wait(1, SC_US);
+            seq += std::to_string(cuenta90());
+        }
+        std::snprintf(m, sizeof m, "74LS90 con QA a CKB: once flancos de bajada en CKA dan %s", seq.c_str());
+        comprueba(seq == "12345678901", m);
+        n.pon(6, 1); n.pon(7, 1);
+        wait(1, SC_US);
+        comprueba(cuenta90() == 9, "y con R9(1) y R9(2) a 1, el 9");
+        n.pon(6, 0); n.pon(7, 0);
+
+        // La persistencia del ojo: un LED encendido un cuarto de cada ms
+        Led& l = *M->led_mux;
+        double i_on = 0.0;
+        bool siempre = true;
+        for (int k = 0; k < 150; ++k) {
+            M->f_mux->v(5.0, 1.0);
+            wait(250, SC_US);
+            i_on = l.current();
+            M->f_mux->v(0.0, 1.0);
+            wait(750, SC_US);
+            if (k > 20) siempre = siempre && l.valor_observable(0) == 1.f;
+        }
+        const double visto = l.valor_observable(1) / 1e3;
+        std::snprintf(m, sizeof m, "un LED con persistencia de 20 ms, encendido 250 us de cada 1 ms: se ve encendido, "
+                      "con %.2f mA de los %.2f de cuando luce (un cuarto)", visto * 1e3, i_on * 1e3);
+        comprueba(siempre && i_on > 0.0 && std::fabs(visto / i_on - 0.25) < 0.04, m);
+        wait(100, SC_MS);
+        comprueba(l.valor_observable(0) == 0.f, "y apagado del todo, a los 100 ms se ve apagado");
     }
 
     void por_pin() {

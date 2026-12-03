@@ -979,6 +979,7 @@ que cambia la tensión del pin.
 | `vdd` | `3.3` | Tensión del extremo que **no** toca el pin. **Solo interviene con `a_vss="no"`**; con el ánodo al pin ese extremo es masa y `vdd` no se usa. Es lo que permite colgar el LED de una alimentación distinta de la del MCU |
 | `vf` | `2.0` | Tensión directa del diodo, en voltios. Un LED rojo ronda 1,8; uno azul o blanco, 3,0 |
 | `r` | `330` | Resistencia en serie, en ohmios. Es quien fija la corriente: con `vf`=2,0 y `r`=330 salen unos 3,4 mA |
+| `persistencia` | `0` | La persistencia del ojo, en ms (unos 20). Con 0, lo que se ve es lo de cada instante. Con más, la **media**: se ve encendido si luce más del 2 % del tiempo, y la corriente que deja ver es la de cuando luce por la fracción del tiempo que luce. Es lo que hace falta para un **display multiplexado**: cuatro dígitos barridos por un MCU se ven los cuatro encendidos, con un cuarto del brillo (fase L6 de `doc/analisis_logica_7400.md`) |
 
 **El caso del LED azul.** Con `vf`=3,0 sobre 3,3 V no queda margen para la
 resistencia: el LED apenas luce, y es un problema real de placa, no del modelo.
@@ -1040,7 +1041,11 @@ Dos cosas que conviene saber:
 El informe final dice entre qué nodos está cada uno y la tensión entre sus
 patillas: `LED B/D2 entre N/u0.PB6 y N/u0.PA9: encendido (3.22 V, 0.71 mA)`.
 `placas/barra8_*.xml` son las cuatro barras de ocho LEDs —ánodo o cátodo
-común, rojas o azules—; `placas/barra8_en_nucleo.xml`, una cableada a la
+común, rojas o azules—; `placas/display7_catodo_comun_rojo.xml` y
+`display7_anodo_comun_rojo.xml`, un **display de 7 segmentos**: ocho LED
+(`A`-`G` y `DP`, los ids de sus segmentos en el dibujo) de 330 Ω y 20 ms de
+persistencia, con el conector `P1` (`a`-`g`, `DP`, `COM`), que escribe
+`placas/dibuja_display7.py`; `placas/barra8_en_nucleo.xml`, una cableada a la
 Nucleo con el común en un pin; y `placas/nucleo_f446re_barra8ac_azul.xml`,
 la azul de ánodo común por los morpho, con el común a VDD.
 
@@ -3670,7 +3675,8 @@ cuenta con un pulso —en el pico, con uno, no ve nada— y lo dice.
 **un chip** —`U1`, un 74HC00—, como en un esquema: sus puertas se cablean por
 sus patillas, y no son piezas aparte. Dos ejes que no se mezclan:
 
-* **la familia** (LS, ALS, HC, HCT, AC, ACT, AHC, LVC) es la parte
+* **la familia** (LS, ALS, HC, HCT, AC, ACT, AHC, LVC y, desde L6, la
+  serie 4000B: CD4000B) es la parte
   eléctrica: los umbrales, la salida, la carga de una entrada TTL, si la
   entrada acepta más que VCC y el retardo. Sale de la hoja de TI del 00 de
   cada una (L0, `src/biblioteca/fuentes/ti/logica/*.datos`);
@@ -3687,7 +3693,13 @@ sus patillas, y no son piezas aparte. Dos ejes que no se mezclan:
   borrado), 373 y 573 (cerrojos de tres estados), 374 y 574 (registros de
   tres estados), 161 y 163 (contadores síncronos), 393 (contador asíncrono)
   y 4017 (contador Johnson de décadas)—: las mismas ecuaciones con
-  **estado**, biestables y cerrojos.
+  **estado**, biestables y cerrojos. Del **nivel D** (fase L6), los
+  displays de 7 segmentos y los contadores BCD —47, 247, 48, 248 y 49
+  (decodificadores TTL), 4511 y 4543 (cerrojo y decodificador, LED y LCD),
+  90, 390, 160, 162, 190, 192 y 4518 (contadores BCD), y de la serie 4000B
+  4026 y 4033 (contador de décadas con su decodificador), 4510 y 4029
+  (arriba/abajo con carga)—: lo de los niveles B y C, y la **salida de
+  cada patilla** cuando no es la de la familia (abajo).
 
 Las dos llegan a la pieza en `parts/logica_tabla.h`, que escribe
 `biblioteca/herramientas/genera_logica.py` (`make biblioteca-logica`;
@@ -3722,7 +3734,7 @@ las dos. Una de esas patillas, suelta y sin nadie que la conduzca, se ve Z.
 
 | Atributo | Omisión | Qué hace |
 | :--- | :--- | :--- |
-| `ref` | — | El chip: `74HC00`, `SN74LS04`, `74hct125`. O, por separado, `familia` y `funcion` |
+| `ref` | — | El chip: `74HC00`, `SN74LS04`, `74hct125`; los de la serie 4000B, como en sus hojas: `CD4511B` (o `4511B`, o `74CD4000B4511`). O, por separado, `familia` y `funcion` |
 | `umbral` | `garantizado` | `garantizado`: el VIL y el VIH de la hoja, y entre los dos X. `tipico`: un punto, VCC/2 en CMOS y 1,4 V en TTL y en las «T», sin X |
 | `tpd` | los de la familia | El retardo de cada puerta, en ns, el mismo para subir y para bajar. Sin él, los de la hoja: tPLH al subir y tPHL al bajar, interpolados en VCC. Inercial: un pulso más corto no pasa. Con 0, lógica ideal (un lazo necesita más de 0). Los `<retardo>` lo pisan pin a pin |
 
@@ -3807,6 +3819,7 @@ retardo, el típico con 50 pF salvo donde se dice):
 | ACT | 4,5–5,5 | 2,0 / 0,8 | 18,3 Ω | VCC, 30,8 Ω | — | no | 5,5 / 4 ns |
 | AHC | 2–5,5 | 3,50 / 1,50 | 55 Ω | VCC, 87,5 Ω | — | sí | 5,2 / 5,2 ns |
 | LVC | 1,65–3,6 | 2,0 / 0,8 (3,3 V) | 22,9 Ω | VCC, 33,3 Ω | — | sí | 3,5 / 3,5 ns |
+| CD4000B | 3–18 (5) | 3,5 / 1,5 | 952 Ω | VCC, 1,92 kΩ | — | no | 125 / 125 ns |
 
 Con eso salen solos los casos de un laboratorio: una LS no llega al VIH de un
 HC a 5 V (3,4 V contra 3,5 V: X) y sí al de un HCT; un LVC a 3,3 V tampoco
@@ -3832,8 +3845,22 @@ negada es `QN`; `SH/LD` y `CLK INH` del 165, `SH_LD` y `CLKINH`; las salidas
 0-9 del 4017, `Q0`-`Q9` (su `CP`, `CE` y `TC`, como en la hoja). El registro de desplazamiento del 595 (y el del 165) se ve:
 `SR0`-`SR7`, las casillas de su dibujo.
 
-**Una placa por chip** (fases L2, L4 y L5): `placas/logica/74hc00.xml` y las
-otras 43 funciones en HC son un `Conector` `J1` de 14, 16 o 20 patillas —las
+**Las salidas del nivel D**: una patilla puede llevar su propia salida, en
+`funciones.xml`. **Abierta** (las a-g del 47 y el 247, que absorben la
+corriente del segmento de un display de ánodo común: la resistencia la pone
+el display); **abierta con su pull-up interno** (las del 48 y el 248, 3,2
+kΩ, y el BI/RBO de los cuatro, que es de ida y vuelta: se lee como BI o
+tira a masa como RBO, para apagar los ceros a la izquierda en cascada); y
+**la fuerza de la hoja** en unas familias: la R a nivel bajo del 47 en LS
+(su VOL a 24 mA) o las salidas bipolares de la CD4511B, VDD − 1 V con 22,5
+Ω, que dan 6 mA a un segmento con 330 Ω. Los 47 a 49 y el 90 solo existen
+en LS; los 4026, 4033, 4510 y 4029, en la serie 4000B. Nombres: `BIRBO`
+(BI/RBO), `MAXMIN` del 190, `UCS` del 4026; en el 192, `CPU`, `CPD`, `TCU`
+y `TCD`, los de su hoja. Del 47, no se modela que la salida aguante 15 V.
+
+**Una placa por chip** (fases L2, L4 a L6): `placas/logica/74hc00.xml` y las
+otras 61 funciones, cada una en la familia en que se fabrica (`74ls47.xml`,
+`cd4026b.xml`; las demás en HC), son un `Conector` `J1` de 14, 16 o 20 patillas —las
 del DIP, por su número— con la `Logica` `U1` soldada a ellas, sin alimentación: se enchufan
 en un `<sistema>` con un `<hilo>` por patilla que se use. Su dibujo es el de
 la **función**: cada puerta con su símbolo o, en el nivel B, un bloque con
@@ -3844,7 +3871,10 @@ donde engancha una línea del sistema. Las genera
 `biblioteca/herramientas/dibuja_logica.py` desde `funciones.xml` (`make
 biblioteca-logica`, y `--familias HC,LS` para otras); otra familia es la
 misma placa con otro `ref=`. `placas/logica_banco.xml` es un ejemplo: el
-74HC00 con una fuente, dos pulsadores en 1A y 1B y un LED en 1Y.
+74HC00 con una fuente, dos pulsadores en 1A y 1B y un LED en 1Y; y
+`placas/logica_contador7.xml`, un 74HC4518 que cuenta pulsaciones, un
+74HC4511 y un display de cátodo común, con un condensador que da el reset
+al encender (el estado arranca en X).
 
 **La prueba:** `make logica` (`verif/prueba_logica.cpp`), un programa aparte
 que no toca `verif/invariantes.txt`: las tablas de verdad de las 16 funciones
@@ -3855,7 +3885,11 @@ los `<retardo>` y, del nivel B, las 13 funciones en las 8 familias con
 aparte de las ecuaciones, la X en tres valores y la Z de un 244; y del
 nivel C, las 15 funciones en las 8 familias, 300 pasos al azar cada una
 contra un oráculo con estado, la X al encender y los estados falsos de un
-393 con un decodificador detrás. Las placas de chip y el banco, en C24 de
+393 con un decodificador detrás; y del nivel D, los decodificadores por sus
+tablas y los contadores contra su oráculo, en las 9 familias, un 47 con un
+display de ánodo común, la cascada que apaga los ceros, la corriente de la
+CD4511B, la contrafase del 4543, un 90 contando y un LED multiplexado con
+persistencia. Las placas de chip y el banco, en C24 de
 `make gui-sistema`.
 
 ---

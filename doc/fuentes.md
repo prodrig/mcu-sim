@@ -324,16 +324,31 @@ Las tablas de función de Nexperia (85, 151, 158, 245, 280, 541) son las que
 reproduce el oráculo de `make logica` (grupo 9). El 147 y el 148 (nombres de
 solo cifras en las entradas) y el 181 (la ALU) quedan para después.
 
-**Las del nivel D (L6, análisis §18), por bajar.** `descarga_logica.py
---solo-L6` pide a `doc/refs/logica/funciones_L6/` las hojas de TI de los
-decodificadores de 7 segmentos (SN74LS47, con el 48 y el 49; SN74LS247, con
-el 248; CD74HC4511 y CD4511B; CD74HC4543 y CD4543B), de los contadores BCD
-(SN74LS90; CD74HC390; la de los 160 a 163, SDLS060, que se baja como
-`sn74ls161a.pdf` —el SN74HC160 y el HC162 ya no tienen hoja en TI, y el
-LS160A y el LS162A no tienen página propia—; CD74HC190; CD74HC192; CD74HC4518, o la CD4518B; CD4510B;
-CD4029B; CD4026B, que trae también el 4033) y la del CD4001B, para la ficha
-de la familia CD4000B. Cuando una tiene alternativa, el guion se queda con
-la primera que baja.
+**Las del nivel D (L6, análisis §18 y §19).** `descarga_logica.py
+--solo-L6` baja a `doc/refs/logica/funciones_L6/` las hojas de TI; el
+SN74HC160 y el HC162 ya no tienen hoja en TI, y el LS160A y el LS162A no
+tienen página propia: la de los 160 a 163 se baja como `sn74ls161a.pdf`.
+Cuando una tiene alternativa, el guion se queda con la primera que baja. El
+03-12-2026 se escribió **el patillaje y la tabla de cada función desde el
+PDF** —de la imagen de la página donde está escaneado—, sin pasar por las
+lecturas web.
+
+| Función | Hoja de TI | Nota |
+| :--- | :--- | :--- |
+| 47, 48, 49 | SN74LS47, SDLS111 (1988), escaneada | `BI/RBO` es `BIRBO`. El 49, de 14 patillas, con BI directo. VOL de las a-g a 24 mA (47), 6 mA (48) y 8 mA (49): la `r_baja` de cada uno en LS; el pull-up del 48, 2 kΩ nominal (3,19 kΩ de su IOH) |
+| 247, 248 | SN74LS247, SDLS083 (1988), escaneada | El patillaje del 47 y el 48; el 6 y el 9 con cola |
+| 4511 | CD74HC4511, SCHS279E (2022); CD4511B, SCHS072B (2003) | El mismo patillaje. La CD4511B, salidas bipolares: VOH 3,55 V a 20 mA y 5 V (−40 °C), de donde VDD − 1 V con 22,5 Ω |
+| 4543 | CD74HC4543, SCHS217B (2003); CD4543B, SCHS086D (2004) | `PH`, `BI`, `LD`; el LCD estático que lo mira queda pendiente |
+| 90 | SN74LS90, SDLS940A (1988) | `R0(1)`, `R0(2)`, `R9(1)`, `R9(2)` son `R01`, `R02`, `R91`, `R92`; VCC en la 5 y GND en la 10 |
+| 390 | CD74HC390, SCHS185E (2022) | Los nombres de la revisión de 2022: `1CLKA`, `1CLR`... |
+| 160, 162 | SN74LS161A, SDLS060 (1988), la de los 160 a 163 | El patillaje del 161, ya contrastado en HC |
+| 190 | CD74HC190, SCHS275E (2003) | `D/U` es `DU`; `MAX/MIN`, `MAXMIN` |
+| 192 | CD74HC192, SCHS163F (2003) | `CPU`, `CPD`, `PL`, `MR`, `TCU`, `TCD`, `P0`-`P3`, `Q0`-`Q3` |
+| 4518 | CD74HC4518, SCHS216D (2003) | `1CP`, `1E`, `1MR`, `1Q0`-`1Q3` |
+| 4510 | CD4510B, SCHS071B (2003) | `PE`, `CI`, `CO`, `UD`, `RST` |
+| 4029 | CD4029B, SCHS034C (2003) | Las «JAM» son `JAM1`-`JAM4`; `BD` (binario/década) |
+| 4026, 4033 | CD4026B, SCHS031B (2003), la de los dos | `CLOCK INHIBIT` es `CLKINH`; `DISPLAY ENABLE IN/OUT`, `DEI`/`DEO`; `UNGATED C-SEGMENT`, `UCS` |
+| CD4000B | CD4001B, SCHS015C (2003) | La ficha de la familia, `CD4001B.datos`: VDD 3-18 V; VIL/VIH 1,5/3,5 V a 5 V, 3/7 a 10 y 4/11 a 15; IOL 0,42 mA a 0,4 V y IOH −0,42 mA a 4,6 V (5 V); tpd típico 125 ns a 5 V, 60 a 10 y 45 a 15 |
 
 **Las funciones del nivel C (L5).** Se escribieron el 03-12-2026 con la
 «Pin description» de Nexperia de cada una, leída con la herramienta de

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- =========================================================================
+     UN DISPLAY DE 7 SEGMENTOS ROJO DE CATODO COMUN, con su resistencia de
+     330 ohm por segmento (fase L6 de doc/analisis_logica_7400.md, §18)
+
+     Ocho LED -a a g y el punto- con el catodo comun en P1.COM, como las
+     barras de ocho LED (placas/barra8_*.xml): cada uno, con las dos patillas
+     a la vista. El conector P1, de 9 pines con nombre:
+
+         P1.a .. P1.g, P1.DP   el anodo de cada segmento
+         P1.COM                el catodo comun
+
+     Se usa con el comun a masa y cada segmento a un 1 que de corriente -un 4511, un 48-:
+     luce con su pin ALTO.
+
+     LA RESISTENCIA de 330 ohm es la `r` de cada LED: la red de resistencias
+     que se pone entre el decodificador y el display. vf = 1.8 (rojo).
+     LA PERSISTENCIA de 20 ms: multiplexado, el segmento se ve encendido con
+     el brillo de la media, como lo ve el ojo (`./build/mcu-sim --help Led`).
+
+     Lo escribe placas/dibuja_display7.py: no se edita a mano.
+     ========================================================================= -->
+<placa nombre="display7-catodo-comun-rojo" ilustracion="display7_rojo.svg">
+  <componente tipo="Conector" id="P1" filas="1" columnas="9"
+              nombres="a b c d e f g DP COM"/>
+
+  <!-- El comun: los ocho LED lo conducen a la vez, y es a proposito. Y cada
+       segmento: el LED es una carga (vf y r), y lo conduce tambien el chip
+       que lo enciende, un 4511 o un 47 -->
+  <nodo id="P1.COM" bus="si"/>
+  <nodo id="P1.a" bus="si"/>
+  <nodo id="P1.b" bus="si"/>
+  <nodo id="P1.c" bus="si"/>
+  <nodo id="P1.d" bus="si"/>
+  <nodo id="P1.e" bus="si"/>
+  <nodo id="P1.f" bus="si"/>
+  <nodo id="P1.g" bus="si"/>
+  <nodo id="P1.DP" bus="si"/>
+
+  <componente tipo="Led" id="A" vf="1.8" r="330" persistencia="20">
+    <pin nombre="anodo" nodo="P1.a"/>
+    <pin nombre="catodo" nodo="P1.COM"/>
+  </componente>
+  <componente tipo="Led" id="B" vf="1.8" r="330" persistencia="20">
+    <pin nombre="anodo" nodo="P1.b"/>
+    <pin nombre="catodo" nodo="P1.COM"/>
+  </componente>
+  <componente tipo="Led" id="C" vf="1.8" r="330" persistencia="20">
+    <pin nombre="anodo" nodo="P1.c"/>
+    <pin nombre="catodo" nodo="P1.COM"/>
+  </componente>
+  <componente tipo="Led" id="D" vf="1.8" r="330" persistencia="20">
+    <pin nombre="anodo" nodo="P1.d"/>
+    <pin nombre="catodo" nodo="P1.COM"/>
+  </componente>
+  <componente tipo="Led" id="E" vf="1.8" r="330" persistencia="20">
+    <pin nombre="anodo" nodo="P1.e"/>
+    <pin nombre="catodo" nodo="P1.COM"/>
+  </componente>
+  <componente tipo="Led" id="F" vf="1.8" r="330" persistencia="20">
+    <pin nombre="anodo" nodo="P1.f"/>
+    <pin nombre="catodo" nodo="P1.COM"/>
+  </componente>
+  <componente tipo="Led" id="G" vf="1.8" r="330" persistencia="20">
+    <pin nombre="anodo" nodo="P1.g"/>
+    <pin nombre="catodo" nodo="P1.COM"/>
+  </componente>
+  <componente tipo="Led" id="DP" vf="1.8" r="330" persistencia="20">
+    <pin nombre="anodo" nodo="P1.DP"/>
+    <pin nombre="catodo" nodo="P1.COM"/>
+  </componente>
+</placa>

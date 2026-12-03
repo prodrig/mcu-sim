@@ -512,6 +512,28 @@ SC_MODULE(Led), public ExtPart {
 
     bool   on()      const { return on_; }
     double current() const { return std::fabs(double(pin_current())); }
+
+    // LA PERSISTENCIA DEL OJO (fase L6, el display multiplexado): con
+    // `tau` > 0 (s), lo que se VE es la media de lo que luce en los últimos
+    // tau: un LED que se enciende un cuarto del tiempo, a 1 kHz, se ve
+    // encendido y con un cuarto de su corriente, y no parpadea al ritmo al
+    // que la ventana lo muestrea. Una media exponencial, con la constante
+    // tau. Con 0 (por omisión), lo de cada instante. Solo cambia lo que se
+    // observa; on() y current() siguen siendo lo de ahora.
+    void set_persistencia(double tau) { tau_ = tau > 0.0 ? tau : 0.0; }
+    double persistencia() const { return tau_; }
+    // La fracción del tiempo que luce, vista con la persistencia (0 a 1)
+    double ciclo() const {
+        if (tau_ <= 0.0) return on_ ? 1.0 : 0.0;
+        const double dt = sc_core::sc_time_stamp().to_seconds() - t_ciclo_;
+        const double k = std::exp(-std::max(0.0, dt) / tau_);
+        return ciclo_ * k + (on_ ? 1.0 : 0.0) * (1.0 - k);
+    }
+    // La corriente media que se ve: la de cuando luce por el ciclo
+    double current_vista() const {
+        if (tau_ <= 0.0) return current();
+        return (on_ ? current() : i_on_) * ciclo();
+    }
     // true: las dos patillas a la vista (el segundo constructor)
     bool   dos_patillas() const { return nk_ != nullptr; }
     // La tensión que se ve: la del pin, o con las dos patillas, la del ánodo
@@ -541,6 +563,11 @@ SC_MODULE(Led), public ExtPart {
         return             {"corriente", "mA", 0.f, 25.f, false};
     }
     float valor_observable(unsigned i) const override {
+        if (tau_ > 0.0) {
+            // Se ve encendido si luce más de un 2 % del tiempo
+            if (i == 0) return ciclo() > 0.02 ? 1.f : 0.f;
+            return float(current_vista() * 1000.0);
+        }
         if (i == 0) return on_ ? 1.f : 0.f;
         return float(current() * 1000.0);
     }
@@ -548,6 +575,12 @@ private:
     void run() {
         hiz();
         for (;;) {
+            // La media de lo que lució hasta ahora, antes de cambiarlo
+            const bool antes = on_;
+            if (tau_ > 0.0) {
+                ciclo_ = ciclo();
+                t_ciclo_ = sc_core::sc_time_stamp().to_seconds();
+            }
             // Se evalua ANTES de esperar, no despues. Parece un detalle de
             // estilo y no lo es: esperar primero solo funciona si el nodo se
             // mueve, y hay montajes donde no se mueve nunca -un LED sujeto por
@@ -564,6 +597,10 @@ private:
                 else      hiz();
                 on_ = cond;
             }
+            // La corriente de cuando luce, para la persistencia: la de un
+            // despertar en el que lucía y sigue luciendo (en el que se
+            // enciende, el nodo aún no ve la rama; en el que se apaga, ya no)
+            if (tau_ > 0.0 && antes && on_) i_on_ = current();
             if (nk_) wait(net_->value_changed_event() | nk_->value_changed_event() |
                           evento_conexion());
             else     wait(net_->value_changed_event() | evento_conexion());
@@ -597,6 +634,7 @@ private:
 
     bool to_vss_; double vf_, r_, vdd_;
     bool on_ = false;
+    double tau_ = 0.0, ciclo_ = 0.0, t_ciclo_ = 0.0, i_on_ = 0.0;   // la persistencia
     // Con las dos patillas: el nodo del cátodo, su driver y la r aplicada en
     // cada lado -la que el nodo tiene contada en su conductancia-
     analog_net_if* nk_ = nullptr;

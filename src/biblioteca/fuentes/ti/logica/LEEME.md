@@ -12,8 +12,9 @@ Fase L0 de `doc/analisis_logica_7400.md` (§3.1).
 | `SN74ACT00.datos` | ACT | SCAS523F |
 | `SN74AHC00.datos` | AHC | SCLS227M |
 | `SN74LVC00A.datos` | LVC | SCAS279U |
+| `CD4001B.datos` | CD4000B (la serie 4000B, fase L6) | SCHS015C |
 | `familias.modelo` | todas | lo escribe `herramientas/deriva_familias.py`: **no se edita a mano** |
-| `funciones.xml` | — | las funciones del nivel A (L1): sus puertas y su patillaje, de la hoja HC de cada una; y las del nivel B (L4) y C (L5): una ecuación por salida, con biestables y cerrojos en el C, con el patillaje de la hoja de TI o, donde su texto no lo da limpio, de la de Nexperia (`doc/fuentes.md` §5). Se edita a mano |
+| `funciones.xml` | — | las funciones del nivel A (L1): sus puertas y su patillaje, de la hoja HC de cada una; y las del nivel B (L4) y C (L5): una ecuación por salida, con biestables y cerrojos en el C; y las del nivel D (L6): las mismas, con la salida de cada patilla cuando no es la de la familia (`abierta=`, `pullup=`, `<electrica>`) y la familia de su placa (`familia_placa=`), con el patillaje de la hoja de TI o, donde su texto no lo da limpio, de la de Nexperia (`doc/fuentes.md` §5). Se edita a mano |
 
 De los `.datos` y `funciones.xml` sale `src/parts/logica_tabla.h`, la tabla
 de la pieza `Logica`: la escribe `herramientas/genera_logica.py` (`make

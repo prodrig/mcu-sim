@@ -12,8 +12,11 @@ con el dibujo de su función, y su comprobación en `make gui-sistema` (C24).
 por salida, su bloque en el dibujo y sus tablas de verdad exhaustivas.
 **L5 hecha** (§17): el nivel C, 15 funciones secuenciales con biestables y
 cerrojos en la misma ficha, contra un oráculo con estado, y los estados
-falsos de un contador asíncrono. **L6, analizada** (§18): los displays de 7
-segmentos y los contadores BCD, en cuatro pasos. Desde §12, los retardos son dos —tPLH y
+falsos de un contador asíncrono. **L6 hecha** (§18 el análisis, §19 lo
+hecho): los displays de 7 segmentos y los contadores BCD, 18 funciones más
+(62), la familia CD4000B (la novena), las salidas abiertas y de pull-up de
+cada patilla, el display de 7 segmentos como placa de ocho LED y la
+persistencia del LED para el multiplexado. Desde §12, los retardos son dos —tPLH y
 tPHL— e interpolados en VCC; desde §14, cada pin de entrada puede llevar
 los suyos, con `<retardo>`. La muestra del análisis sigue en
 `doc/logica_7400/` (§6); el generador de verdad es
@@ -435,7 +438,7 @@ En `mcu-sim-gui` habría que documentarlo en su `doc/analisis-uso-ilustraciones.
 | L3 | En `mcu-sim-gui`: el efecto `nivel` y el «≈» | Píxeles, con muestras falsas; la prueba cruzada con un 7400 en un `<sistema>`. **Hecha** (§15) |
 | L4 | El nivel B: el evaluador de expresiones y sus fichas | Tablas de verdad, exhaustivas. **Hecha** (§16) |
 | L5 | El nivel C: las primitivas y los chips | Cada chip contra el cronograma de su hoja de datos; el 393 con un decodificador detrás, para ver los estados falsos. **Hecha** (§17), con las primitivas en la ficha y no en una clase por chip |
-| L6 | Del nivel D, lo que se pida: el 7447 o el 4511 con un display de 7 segmentos, el 123 con su R y su C | Pieza a pieza. **Analizada** para los displays de 7 segmentos y los contadores BCD (§18), en cuatro pasos, L6a a L6d |
+| L6 | Del nivel D, lo que se pida: el 7447 o el 4511 con un display de 7 segmentos, el 123 con su R y su C | Pieza a pieza. Para los displays de 7 segmentos y los contadores BCD, analizada en §18 y **hecha** (§19), salvo el LCD estático del 4543 |
 
 L1 a L3 ya dan algo que enseñar: puertas de cualquier familia, mezcladas, en
 un sistema con un MCU, con los bits sobre los hilos.
@@ -817,7 +820,9 @@ por salida en vez de puertas (§4.2).
 
 ## 18. L6: los displays de 7 segmentos y los contadores BCD
 
-**03-12-2026. Análisis, sin código todavía.** Lo que más se monta en unas
+**03-12-2026. El análisis; lo hecho, en §19**, que cambia dos decisiones
+de §18.2: el display es una placa y no una pieza, y las salidas nuevas son
+atributos de cada patilla. Lo que más se monta en unas
 prácticas después de las puertas y los contadores es **contar y ver la
 cuenta en un display**. Casi toda la lógica que hace falta ya existe: un
 decodificador de 7 segmentos es una ecuación por segmento (el nivel B), y
@@ -892,6 +897,72 @@ excitadores de LCD de varios dígitos.
 prueba después la alternativa (`doc/fuentes.md` §5). El
 patillaje se transcribe del PDF desde el principio, sin pasar por las
 lecturas web.
+
+## 19. Lo hecho en L6
+
+**03-12-2026.** Los cuatro pasos de §18.3 en uno, con dos cambios de §18.2.
+
+* **Las funciones**, 18 (62 en total), con el patillaje y la tabla de
+  cada PDF de `doc/refs/logica/funciones_L6/` (los escaneados, por la
+  imagen): los decodificadores **47, 247, 48, 248 y 49** (LS), **4511** y
+  **4543** (HC y CD4000B); los contadores **90** (LS), **390, 160, 162, 190,
+  192 y 4518** (HC); y en la serie 4000B, **4026, 4033, 4510 y 4029**. El 6
+  y el 9 sin cola en los 47/48/49 y el 4511, con cola en los 247/248; del
+  10 al 15, los símbolos raros de la hoja del 47 y apagado en el 4511. El
+  BI/RBO de los 47 y 48 es de ida y vuelta: se lee (BI) o tira a masa (RBO,
+  con LT a 1, RBI a 0 y la cuenta a 0). El 192 guarda la dirección de la
+  cuenta en un cerrojo (`DIR`): sus dos relojes son uno, `CPU * CPD`. El
+  4026 y el 4033 son el Johnson del 4017 con su decodificador.
+* **Un nivel D sin código propio**: es el B y el C. Lo que añade es la
+  SALIDA de cada patilla, en `funciones.xml`: `<salida abierta="si">` (las
+  a-g del 47, que absorben la corriente del segmento),
+  `<salida pullup="3190">` (abierta con su pull-up interno: las del 48, el
+  BI/RBO) y `<electrica familias="CD4000B" salidas="a b .." caida="1.0"
+  r_alta="22.5"/>`, lo de la hoja de ESA función en esas familias: la
+  fuerza de las salidas de un 47 en LS (`r_baja`, de su VOL a 24 mA) o las
+  bipolares de la CD4511B (VDD − 1 V con 22,5 Ω). Es lo que §18.2 llamaba
+  `oc_alta`, `pullup` y `fuente="bipolar"`, pero por patilla y no por
+  función. Lo que no se modela del 47: que la salida aguante 15 V (la
+  sobretensión se mira en las entradas).
+* **La familia CD4000B**, la novena, de la hoja de la CD4001B (SCHS015C):
+  de 3 a 18 V, umbrales del 30 y el 70 % de VDD, salidas de casi 1 kΩ a
+  nivel bajo y 2 kΩ a nivel alto a 5 V, y 125 ns de retardo a 5 V. Sus
+  refs, como en las hojas: `CD4511B` (o `4511B`, o `74CD4000B4511`). Una
+  función de la serie 4000B puede pedirse en otra familia, como todas.
+* **La placa de cada chip**, en la familia en la que se fabrica
+  (`familia_placa=` de la función; por omisión HC): `74ls47.xml` y
+  `cd4026b.xml` junto a `74hc4511.xml`. El dibujo, el bloque de L4 con el
+  rombo de las salidas abiertas y de pull-up.
+* **El display de 7 segmentos, una PLACA y no una pieza** (otra decisión
+  que §18.2): ocho `Led` de dos patillas, como las barras de ocho LED, en
+  `placas/display7_catodo_comun_rojo.xml` y `display7_anodo_comun_rojo.xml`,
+  con un dibujo (`display7_rojo.svg`) cuyos segmentos tienen el id de su
+  LED: la ventana los enciende con el efecto `brillo` que ya tenía, sin
+  saber que es un display. Cada segmento lleva su resistencia de 330 Ω. Los
+  escribe `placas/dibuja_display7.py`.
+* **La persistencia**, en el `Led` y no en el display: `persistencia="20"`
+  (ms) hace que lo que se VE sea la media de lo que luce, una media móvil
+  exponencial del tiempo encendido: se ve encendido si luce más del 2 %, y
+  la corriente que se ve es la de cuando luce por la fracción del tiempo.
+  Un display multiplexado se ve con todos los dígitos encendidos, con un
+  cuarto del brillo si son cuatro.
+* **El banco**: `placas/logica_contador7.xml`, un 74HC4518 que cuenta las
+  pulsaciones, un 74HC4511 y el display. Con un condensador que da el reset
+  al encender: la cuenta arranca en X, como en un chip de verdad.
+* **La prueba**: el grupo 9 de `make logica` lleva los decodificadores
+  nuevos por sus tablas exhaustivas (162 chips, 151 344 combinaciones), y el
+  10 los contadores contra su oráculo (252 chips). El grupo 11, nuevo: un
+  74LS47 con un display de ánodo común (la corriente de la a, LT, BI, el
+  pull-up de BI/RBO), dos 47 en cascada apagando los ceros, la a de una
+  CD4511B y de un 74HC4511 con su LED, el cerrojo del 4511, la contrafase
+  del 4543, dos CD4033B en cascada, un 74LS90 contando en BCD y con R9, y un
+  LED con persistencia multiplexado. 108 comprobaciones. En `make
+  gui-sistema` (C24): las placas en su familia, el display y el banco, que
+  arranca diciendo 0.
+* **Lo que queda**: el **LCD estático** que el 4543 excitaría en alterna
+  (§18.3, L6c). El LCD que hay (`lcd_fh1138p.h`) es de cuatro comunes
+  multiplexados y no sirve; el 4543 está y su contrafase se prueba, pero el
+  display que la mira, no. Tampoco el 46 ni el 74C925.
 
 ## Fuentes
 

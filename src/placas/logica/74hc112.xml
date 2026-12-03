@@ -2,7 +2,7 @@
 <!-- =========================================================================
      74HC112: 2 x biestable JK por flanco de bajada, con puesta a 1 y a 0.
 
-     UNA PLACA POR CHIP (doc/analisis_logica_7400.md, fases L2 y L4): el conector J1
+     UNA PLACA POR CHIP (doc/analisis_logica_7400.md, fases L2, L4 a L6): el conector J1
      son las 16 patillas del DIP, por su numero -J1.16 es VCC y J1.8 GND-, y la
      pieza Logica U1 esta soldada a ellas. No lleva alimentacion: se enchufa en
      un <sistema>, con un <hilo> de cada patilla que se use. El dibujo,

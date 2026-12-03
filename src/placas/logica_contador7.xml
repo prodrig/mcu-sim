@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- =========================================================================
+     UN CONTADOR CON SU DISPLAY: un 74HC4518 que cuenta las pulsaciones, un
+     74HC4511 que decodifica la cuenta y un display de 7 segmentos de catodo
+     comun, sin MCU (fase L6 de doc/analisis_logica_7400.md, §18).
+
+     Los chips son placas aparte (placas/logica/74hc4518.xml y 74hc4511.xml,
+     cada una con el dibujo de su funcion) y el display tambien
+     (placas/display7_catodo_comun_rojo.xml, ocho LED con su resistencia).
+     El banco los alimenta y los cablea:
+
+         B/ck   a C/J1.1    1CP del 4518: el pulsador SC, con 10 kohm a masa
+         B/vcc  a C/J1.2    1E a 1: cuenta en la subida de 1CP
+         B/mr   a C/J1.7    1MR: el pulsador SR pone la cuenta a 0; y el
+                            condensador CR, al encender (abajo)
+         C/J1.3-6 a D/J1.7, 1, 2, 6    1Q0-1Q3 a D0-D3 del 4511
+         D/J1.3, 4 a B/vcc  LT y BL a 1; D/J1.5 a B/masa: LE a 0, transparente
+         D/J1.13 ... a S/P1.a ...      las salidas a-g a los segmentos
+         S/P1.COM a B/masa  el catodo comun
+
+     Cada pulsacion de SC suma uno, del 0 al 9 y vuelta al 0; SR lo pone a 0.
+
+     EL RESET AL ENCENDER: un chip de verdad arranca con la cuenta en
+     cualquier estado, y el modelo la arranca en X (el 4511 da X en los siete
+     segmentos). CR, 1 uF cargado a 5 V entre 1MR y masa, se descarga por los
+     10 kohm de RR en unos 10 ms: 1MR empieza a 1 y la cuenta, a 0.
+     El segundo contador del 4518 no se usa: sus entradas, a masa.
+
+         ./build/mcu-sim placas/logica_contador7.xml 20
+     ========================================================================= -->
+<sistema nombre="logica-contador7">
+  <placa id="C" fichero="logica/74hc4518.xml"/>
+  <placa id="D" fichero="logica/74hc4511.xml"/>
+  <placa id="S" fichero="display7_catodo_comun_rojo.xml"/>
+  <placa id="B" nombre="banco">
+    <nodo id="vcc" bus="si"/>
+    <nodo id="masa" bus="si"/>
+    <nodo id="ck" bus="si"/>
+    <nodo id="mr" bus="si"/>
+    <componente tipo="Fuente" id="F1" v="5"><pin nombre="pin" nodo="vcc"/></componente>
+    <componente tipo="Gnd" id="G1"><pin nombre="pin" nodo="masa"/></componente>
+    <componente tipo="Button" id="SC" v_cerrado="5" rebote="no"><pin nombre="pin" nodo="ck"/></componente>
+    <componente tipo="Rpull" id="RC" v="0" r="10000"><pin nombre="a" nodo="ck"/></componente>
+    <componente tipo="Button" id="SR" v_cerrado="5" rebote="no"><pin nombre="pin" nodo="mr"/></componente>
+    <componente tipo="Rpull" id="RR" v="0" r="10000"><pin nombre="a" nodo="mr"/></componente>
+    <componente tipo="Condensador" id="CR" c_uf="1" v_max="16" v_inicial="5"><pin nombre="mas" nodo="mr"/><pin nombre="menos" nodo="masa"/></componente>
+  </placa>
+  <!-- La alimentacion -->
+  <hilo a="B/vcc" b="C/J1.16"/>
+  <hilo a="B/masa" b="C/J1.8"/>
+  <hilo a="B/vcc" b="D/J1.16"/>
+  <hilo a="B/masa" b="D/J1.8"/>
+  <!-- El 4518: 1CP, 1E y 1MR; el segundo contador, a masa -->
+  <hilo a="B/ck" b="C/J1.1"/>
+  <hilo a="B/vcc" b="C/J1.2"/>
+  <hilo a="B/mr" b="C/J1.7"/>
+  <hilo a="B/masa" b="C/J1.9"/>
+  <hilo a="B/masa" b="C/J1.10"/>
+  <hilo a="B/masa" b="C/J1.15"/>
+  <!-- La cuenta, 1Q0-1Q3, a D0-D3 del 4511 -->
+  <hilo a="C/J1.3" b="D/J1.7"/>
+  <hilo a="C/J1.4" b="D/J1.1"/>
+  <hilo a="C/J1.5" b="D/J1.2"/>
+  <hilo a="C/J1.6" b="D/J1.6"/>
+  <!-- LT y BL a 1, LE a 0 -->
+  <hilo a="B/vcc" b="D/J1.3"/>
+  <hilo a="B/vcc" b="D/J1.4"/>
+  <hilo a="B/masa" b="D/J1.5"/>
+  <!-- Las salidas a-g a los segmentos, y el comun a masa -->
+  <hilo a="D/J1.13" b="S/P1.a"/>
+  <hilo a="D/J1.12" b="S/P1.b"/>
+  <hilo a="D/J1.11" b="S/P1.c"/>
+  <hilo a="D/J1.10" b="S/P1.d"/>
+  <hilo a="D/J1.9" b="S/P1.e"/>
+  <hilo a="D/J1.15" b="S/P1.f"/>
+  <hilo a="D/J1.14" b="S/P1.g"/>
+  <hilo a="S/P1.COM" b="B/masa"/>
+</sistema>

@@ -195,6 +195,7 @@ def funciones():
             usado[int(p)] = "NC"
         nivel = f.getAttribute("nivel") or "A"
         puertas, ecuaciones, internas = [], [], []
+        especiales, electricas = [], []
         if nivel in ("B", "C"):
             # Las patillas y las internas, con su operando: la patilla, o
             # patillas + 1 + k
@@ -255,6 +256,20 @@ def funciones():
                     err.append("%s: %s: el estado es del nivel C" % (ref, nm))
                 obs = e.getAttribute("observable") == "si"
                 if t == "salida":
+                    # Lo electrico de la salida, de la FUNCION (L6): abierta (solo
+                    # tira a masa) y con pull-up por dentro, en ohmios
+                    ab = e.getAttribute("abierta")
+                    pu = e.getAttribute("pullup")
+                    if ab not in ("", "si", "no"):
+                        err.append("%s: %s: abierta es si o no" % (ref, nm))
+                    if ab == "si" or pu:
+                        try:
+                            pr = float(pu) if pu else 0.0
+                        except ValueError:
+                            pr = -1.0
+                        if pr < 0 or (pu and pr <= 0):
+                            err.append("%s: %s: pullup son ohmios, mas que 0" % (ref, nm))
+                        especiales.append((int(e.getAttribute("patilla")), ab == "si", max(pr, 0.0)))
                     ecuaciones.append(dict(dest=int(e.getAttribute("patilla")), val=val, hab=hab,
                                            bidir=e.getAttribute("bidir") == "si", tipo=0, rel=[], bor=[],
                                            pon=[], obs=False))
@@ -271,6 +286,29 @@ def funciones():
                                        bor=bor, pon=pon_, obs=obs))
             if n + len(internas) >= 250:
                 err.append("%s: demasiadas patillas e internas" % ref)
+            # <electrica familias salidas r_baja r_alta caida>: lo de la hoja de
+            # ESA funcion en esas familias (el 47 en LS absorbe 24 mA con 0,5 V)
+            pat = {s_.getAttribute("nombre"): int(s_.getAttribute("patilla"))
+                   for s_ in f.getElementsByTagName("salida")}
+            for el in f.getElementsByTagName("electrica"):
+                fams = el.getAttribute("familias")
+                if not fams:
+                    err.append("%s: <electrica> sin familias=" % ref)
+                vals = []
+                for k_ in ("r_baja", "r_alta", "caida"):
+                    t_ = el.getAttribute(k_)
+                    try:
+                        vals.append(float(t_) if t_ else -1.0)
+                    except ValueError:
+                        err.append("%s: <electrica> %s=%s no es un numero" % (ref, k_, t_))
+                        vals.append(-1.0)
+                if all(v < 0 for v in vals):
+                    err.append("%s: <electrica> sin r_baja, r_alta ni caida" % ref)
+                for nm_ in el.getAttribute("salidas").split():
+                    if nm_ not in pat:
+                        err.append("%s: <electrica>: %s no es una salida" % (ref, nm_))
+                        continue
+                    electricas.append((fams, pat[nm_], vals[0], vals[1], vals[2]))
         for g in f.getElementsByTagName("puerta"):
             tipo = g.getAttribute("tipo")
             if tipo not in TIPOS:
@@ -298,7 +336,8 @@ def funciones():
         out.append(dict(ref=ref, titulo=f.getAttribute("titulo"), hoja=f.getAttribute("hoja"),
                         n=n, vcc=vcc, gnd=gnd, nombres=nombres,
                         oc=f.getAttribute("salida") == "oc", schmitt=f.getAttribute("schmitt") == "si",
-                        puertas=puertas, ecuaciones=ecuaciones, internas=internas))
+                        puertas=puertas, ecuaciones=ecuaciones, internas=internas,
+                        especiales=especiales, electricas=electricas))
     return out, err
 
 
@@ -375,6 +414,13 @@ def genera():
     w("    bool observable;           // un estado que se ve: la casilla U1.<nombre>")
     w("};")
     w("")
+    w("// Lo electrico de una salida que es de la FUNCION (fase L6): abierta -solo")
+    w("// tira a masa- y con pull-up por dentro (ohmios; 0, sin el). Y lo de la")
+    w("// hoja de esa funcion en unas familias (\"LS\", \"LS HC\", \"*\"): la R a")
+    w("// nivel bajo y a nivel alto y la caida del alto (< 0: la de la familia)")
+    w("struct SalidaEspLogica { unsigned char pin; bool abierta; float pullup; };")
+    w("struct ElectricaLogica { const char* familias; unsigned char pin; float r_baja, r_alta, caida; };")
+    w("")
     w("struct FuncionLogica {")
     w("    const char* ref;           // \"00\"")
     w("    const char* titulo;")
@@ -388,6 +434,9 @@ def genera():
     w("    // Nivel B: las ecuaciones, en orden -las internas antes de usarse-")
     w("    const EcuacionLogica* ecuaciones; unsigned n_ecuaciones; unsigned n_internas;")
     w("    const char* const* internas;  // sus nombres, para los que se ven")
+    w("    // Nivel D (fase L6): lo electrico de algunas salidas")
+    w("    const SalidaEspLogica* especiales; unsigned n_especiales;")
+    w("    const ElectricaLogica* electricas; unsigned n_electricas;")
     w("};")
     w("")
     for F in fams:
@@ -452,15 +501,24 @@ def genera():
                           "%s, %d" % arr("pon", "Pon"), "true" if E["obs"] else "false"]
                 w("    {%s}," % ", ".join(partes))
             w("};")
+        if F["especiales"]:
+            w("inline const SalidaEspLogica kEsp%s[] = {%s};" % (r, ", ".join(
+                "{%d, %s, %s}" % (p, "true" if a else "false", c(pu)) for p, a, pu in F["especiales"])))
+        if F["electricas"]:
+            w("inline const ElectricaLogica kEle%s[] = {%s};" % (r, ", ".join(
+                "{\"%s\", %d, %s, %s, %s}" % (fa, p, c(a), c(b_), c(d_))
+                for fa, p, a, b_, d_ in F["electricas"])))
     w("")
     w("inline const FuncionLogica kFuncionesLogica[] = {")
     for F in funcs:
         r = F["ref"]
-        w("    {\"%s\", \"%s\", \"%s\", %d, kNom%s, %d, %d, %s, %s, %s, %d, %s, %d, %d, %s}," % (
+        w("    {\"%s\", \"%s\", \"%s\", %d, kNom%s, %d, %d, %s, %s, %s, %d, %s, %d, %d, %s, %s, %d, %s, %d}," % (
             r, F["titulo"], F["hoja"], F["n"], r, F["vcc"], F["gnd"], "true" if F["oc"] else "false",
             "true" if F["schmitt"] else "false", ("kPue%s" % r) if F["puertas"] else "nullptr",
             len(F["puertas"]), ("kEcu%s" % r) if F["ecuaciones"] else "nullptr",
-            len(F["ecuaciones"]), len(F["internas"]), ("kInt%s" % r) if F["internas"] else "nullptr"))
+            len(F["ecuaciones"]), len(F["internas"]), ("kInt%s" % r) if F["internas"] else "nullptr",
+            ("kEsp%s" % r) if F["especiales"] else "nullptr", len(F["especiales"]),
+            ("kEle%s" % r) if F["electricas"] else "nullptr", len(F["electricas"])))
     w("};")
     w("inline constexpr unsigned kNFuncionesLogica = %d;" % len(funcs))
     w("")

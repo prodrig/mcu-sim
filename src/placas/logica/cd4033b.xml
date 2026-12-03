@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- =========================================================================
+     CD4033B: Contador de decadas con decodificador de 7 segmentos y apagado de ceros.
+
+     UNA PLACA POR CHIP (doc/analisis_logica_7400.md, fases L2, L4 a L6): el conector J1
+     son las 16 patillas del DIP, por su numero -J1.16 es VCC y J1.8 GND-, y la
+     pieza Logica U1 esta soldada a ellas. No lleva alimentacion: se enchufa en
+     un <sistema>, con un <hilo> de cada patilla que se use. El dibujo,
+     cd4033b.svg, es el de la funcion: cada patilla con senal, U1.<nombre>, y la
+     punta de cada hilo, J1.<n>. Otra familia es la misma placa con otro ref=.
+
+     Lo escribe biblioteca/herramientas/dibuja_logica.py: no se edita a mano.
+     ========================================================================= -->
+<placa nombre="cd4033b">
+  <componente tipo="Conector" id="J1" filas="1" columnas="16"/>
+  <componente tipo="Logica" id="U1" ref="CD4033B">
+    <pin nombre="1" nodo="J1.1"/>   <!-- CLK -->
+    <pin nombre="2" nodo="J1.2"/>   <!-- CLKINH -->
+    <pin nombre="3" nodo="J1.3"/>   <!-- RBI -->
+    <pin nombre="4" nodo="J1.4"/>   <!-- RBO -->
+    <pin nombre="5" nodo="J1.5"/>   <!-- CO -->
+    <pin nombre="6" nodo="J1.6"/>   <!-- f -->
+    <pin nombre="7" nodo="J1.7"/>   <!-- g -->
+    <pin nombre="8" nodo="J1.8"/>   <!-- GND -->
+    <pin nombre="9" nodo="J1.9"/>   <!-- d -->
+    <pin nombre="10" nodo="J1.10"/> <!-- a -->
+    <pin nombre="11" nodo="J1.11"/> <!-- e -->
+    <pin nombre="12" nodo="J1.12"/> <!-- b -->
+    <pin nombre="13" nodo="J1.13"/> <!-- c -->
+    <pin nombre="14" nodo="J1.14"/> <!-- LT -->
+    <pin nombre="15" nodo="J1.15"/> <!-- RST -->
+    <pin nombre="16" nodo="J1.16"/> <!-- VCC -->
+  </componente>
+</placa>

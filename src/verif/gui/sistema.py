@@ -1361,11 +1361,11 @@ def c18_acodado(sim, cp):
 PLACAS_TI = ("msp_exp432p401r", "msp_exp432e401y", "boostxl_edumkii")
 
 
-def piezas_sin_dibujo(nombre, carpeta="placas"):
+def piezas_sin_dibujo(nombre, carpeta="placas", svg=None):
     """Las piezas visibles y los pines de conector del XML que el SVG no tiene.
     Con expresiones regulares y no con ElementTree: los comentarios de las
     placas llevan `--valida`, que un analizador estricto rechaza"""
-    with open(os.path.join(SRC, carpeta, nombre + ".svg"), encoding="utf-8") as f:
+    with open(os.path.join(SRC, carpeta, svg or nombre + ".svg"), encoding="utf-8") as f:
         ids = set(re.findall(r'id="([^"]+)"', f.read()))
     with open(os.path.join(SRC, carpeta, nombre + ".xml"), encoding="utf-8") as f:
         x = re.sub(r"<!--.*?-->", "", f.read(), flags=re.S)
@@ -1633,7 +1633,7 @@ def c23_msp430(sim, cp):
 # C24
 # ---------------------------------------------------------------------------
 def c24_logica(sim, cp):
-    grupo("C24 Los chips de la serie 7400: una placa por chip, con el dibujo de su funcion (L2, L4 y L5)")
+    grupo("C24 Los chips de la serie 7400: una placa por chip, con el dibujo de su funcion (L2, L4 a L6)")
     carpeta = os.path.join(SRC, "placas", "logica")
     rc = subprocess.run([sys.executable, os.path.join(SRC, "biblioteca", "herramientas", "dibuja_logica.py"),
                          "--comprueba"], capture_output=True, text=True)
@@ -1663,7 +1663,8 @@ def c24_logica(sim, cp):
             mal_ids.append("%s: %s" % (n, f))
         with open(os.path.join(carpeta, n + ".svg"), encoding="utf-8") as fh:
             ids = set(re.findall(r'id="([^"]+)"', fh.read()))
-        ref = re.sub(r"^74[a-z]+", "", n)
+        # 74hc00, 74ls47 y, la serie 4000B (L6), cd4026b
+        ref = re.sub(r"^cd(\d+)b$", r"\1", re.sub(r"^74[a-z]+", "", n))
         # (lo que no vale en un id se cambia, como en la ventana: QH' es QHp)
         falta = [s for s in senales.get(ref, ["?"]) if "U1.%s" % s.replace("'", "p") not in ids]
         if falta:
@@ -1686,6 +1687,31 @@ def c24_logica(sim, cp):
     check(len(obs) == 15 and obs[0] == ("1A", "nivel") and ("1Y", "nivel") in obs and
           [o[0] for o in obs[-3:]] == ["VCC", "fuera_de_rango", "sobretension"],
           "en el catalogo, U/U1 deja ver sus 12 patillas con unidad nivel, VCC y las dos alarmas")
+    # L6: la familia de cada placa (familia_placa=) y el display de 7 segmentos
+    check(os.path.exists(os.path.join(carpeta, "74ls47.xml")) and
+          os.path.exists(os.path.join(carpeta, "cd4026b.xml")) and
+          not os.path.exists(os.path.join(carpeta, "74hc47.xml")),
+          "L6: el 47 solo en LS (74ls47.xml) y los de la serie 4000B como en sus hojas (cd4026b.xml)")
+    rc = subprocess.run([sys.executable, os.path.join(SRC, "placas", "dibuja_display7.py"), "--comprueba"],
+                        capture_output=True, text=True)
+    check(rc.returncode == 0, "el display de 7 segmentos esta al dia (dibuja_display7.py --comprueba) %s"
+          % (rc.stdout + rc.stderr).strip())
+    for comun in ("catodo", "anodo"):
+        rc, out, err = corre(sim, ["placas/display7_%s_comun_rojo.xml" % comun, "--valida"])
+        check(rc == 0 and "SIN MCU, 9 componentes" in out and "0 avisos" in out and
+              "dibujo: display7_rojo.svg (" in out,
+              "placas/display7_%s_comun_rojo.xml: ocho LED y P1, sin un aviso, con su dibujo" % comun)
+    f = piezas_sin_dibujo("display7_catodo_comun_rojo", svg="display7_rojo.svg")
+    check(not f, "display7_rojo.svg: cada segmento (A-G, DP) y cada pin de P1, con su id (faltan: %s)" % f)
+    rc, out, err = corre(sim, ["placas/logica_contador7.xml", "--valida"])
+    check(rc == 0 and "4 placas: C (74hc4518), D (74hc4511), S (display7-catodo-comun-rojo), B (banco)" in out
+          and "0 avisos" in out,
+          "placas/logica_contador7.xml: el 4518, el 4511 y el display, sin un aviso")
+    rc, out, err = corre(sim, ["placas/logica_contador7.xml", "--ms=40"])
+    segs = dict(re.findall(r"LED S/([A-G]) entre \S+ y \S+: (encendido|apagado)", out))
+    check(rc == 0 and segs == {"A": "encendido", "B": "encendido", "C": "encendido", "D": "encendido",
+                               "E": "encendido", "F": "encendido", "G": "apagado"},
+          "y simulando: el reset al encender (CR) pone la cuenta a 0, y el display dice 0 (%s)" % segs)
 
 
 def main():

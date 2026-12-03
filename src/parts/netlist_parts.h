@@ -124,6 +124,12 @@ REGISTRA_PARTE(Led,
       .atr("r", "330",
            "Resistencia en serie, en ohmios. Es quien fija la corriente: con "
            "vf=2,0 y r=330 salen unos 3,4 mA.")
+      .atr("persistencia", "0",
+           "La persistencia del ojo, en ms: lo que se VE es la media de lo que "
+           "luce en ese tiempo. Con 20, un segmento de un display multiplexado "
+           "que luce un cuarto del tiempo se ve encendido, con un cuarto de su "
+           "corriente, en vez de parpadear al ritmo al que la ventana lo "
+           "muestrea. Con 0, lo de cada instante. Solo cambia lo que se observa.")
       .nota("EL CASO DEL LED AZUL. Con vf=3,0 sobre 3,3 V no queda margen para "
             "la resistencia y el LED apenas luce; es un problema real de "
             "placa, no del modelo. La solucion de siempre es colgarlo de los "
@@ -168,13 +174,17 @@ REGISTRA_PARTE(Led,
                          "' no se usa; quitalo").c_str());
                     return nullptr;
                 }
-            return new Led(d.id.c_str(), n[d.nodo_de("anodo")], n[d.nodo_de("catodo")],
-                           d.num("vf", 2.0), d.num("r", 330.0));
+            Led* l = new Led(d.id.c_str(), n[d.nodo_de("anodo")], n[d.nodo_de("catodo")],
+                             d.num("vf", 2.0), d.num("r", 330.0));
+            l->set_persistencia(d.num("persistencia", 0.0) * 1e-3);
+            return l;
         }
         const char* term = tiene_c ? "catodo" : "anodo";
-        return new Led(d.id.c_str(), n[d.nodo_de(term)], d.si("a_vss", true),
-                       d.num("vf", 2.0), d.num("r", 330.0), d.num("vdd", 3.3),
-                       term);
+        Led* l = new Led(d.id.c_str(), n[d.nodo_de(term)], d.si("a_vss", true),
+                         d.num("vf", 2.0), d.num("r", 330.0), d.num("vdd", 3.3),
+                         term);
+        l->set_persistencia(d.num("persistencia", 0.0) * 1e-3);
+        return l;
     });
 
 REGISTRA_PARTE(RGBLed,
@@ -2722,8 +2732,9 @@ REGISTRA_PARTE(Logica,
            "entrada CMOS al aire es X, y una TTL, 1.")
       .atr("ref", "(o familia y funcion)",
            "El chip: 74HC00, SN74LS04, 74hct125... La familia y la funcion, "
-           "juntas.")
-      .atr("familia", "(la de ref)", "La familia por separado: LS, HC, LVC...")
+           "juntas. La serie 4000B, como en sus hojas: CD4511B, 4511B o "
+           "74CD4000B4511.")
+      .atr("familia", "(la de ref)", "La familia por separado: LS, HC, LVC, CD4000B...")
       .atr("funcion", "(la de ref)", "La funcion por separado: 00, 04, 125...")
       .atr("umbral", "garantizado",
            "garantizado: los VIL y VIH de la hoja, y entre los dos X. tipico: "
@@ -2765,6 +2776,15 @@ REGISTRA_PARTE(Logica,
             "un contador asincrono (393) cambian una tras otra, con el retardo de la "
             "familia: entre medias se ven los estados falsos. El registro de "
             "desplazamiento del 595 deja ver sus bits, SR0 a SR7.")
+      .nota("Las de 7 segmentos y los contadores BCD (nivel D, fase L6: 47, 247, 48, "
+            "248, 49, 4511, 4543, 4026, 4033, 90, 390, 160, 162, 190, 192, 4518, 4510, "
+            "4029): la salida de cada patilla puede no ser la de la familia. ABIERTA "
+            "(las a-g del 47 y el 247, que absorben la corriente del segmento: "
+            "necesitan la resistencia del display), con su PULL-UP INTERNO (las del 48 "
+            "y el 248, el BI/RBO, que es de ida y vuelta: se lee o tira a masa) o con "
+            "la fuerza de la hoja (las del 4511 de la serie 4000B, bipolares: VDD - 1 V "
+            "con 22,5 ohm). Los 47 a 49 y el 90 solo se fabrican en LS; los 4026, "
+            "4033, 4510 y 4029, en la serie 4000B (CD4026B...).")
       .nota("Lo que no hace: el consumo, la histeresis propia de las Schmitt (usa "
             "VIL y VIH de la familia), el retardo propio de cada funcion (usa el "
             "del 00) y la lista de que funcion existe en que familia: deja pedir un "
