@@ -1,8 +1,12 @@
-# SN74AC00 (CMOS avanzado): datasheet de TI SCAS524G.
-# TRANSCRITA A MANO de una lectura del PDF hecha sin copia en doc/refs/logica:
-# pendiente de contrastar (doc/fuentes.md §5). Dudoso: la tabla de VIH sale
-# desordenada en la lectura (3,15 en 4,5 V encaja con 0,7 VCC); y la portada
-# dice que las entradas aceptan 6 V, mientras que VI recomendada es 0..VCC.
+# SN74AC00 (CMOS avanzado): datasheet de TI SCAS524G (4.1, 4.2, 4.4 a 4.6 y la
+# figura 5-1). Columnas del SNx4 (-40 a 85 C). Transcrita a mano y CONTRASTADA
+# con el PDF (doc/refs/logica/sn74ac00.pdf) el 03-12-2026.
+# VIH: en 4.2, la columna del SN74 da 1,15 V a 4,5 V y 1,85 V a 5,5 V, por
+# debajo del VIL de las mismas filas (1,35 y 1,65): errata. Se toman los de la
+# columna del SN54, 3,15 y 3,85 V, que son el 0,7 VCC de las demas familias.
+# «Inputs accept voltages to 6V» (portada) es la VCC maxima: VI recomendada es
+# 0..VCC y su maximo absoluto, VCC + 0,5 V. No tolera.
+# tpd: el mayor de tPLH y tPHL (tPLH en las dos tablas). CL = 50 pF, RL = 500.
 documento SCAS524G
 revision G 2025-04
 familia AC
@@ -19,5 +23,5 @@ baja 5.5 24m 0.44
 alta 3 -12m 2.46
 alta 4.5 -24m 3.76
 alta 5.5 -24m 4.76
-tpd 3.3 ? 5.5n 10n            # tPHL tip 5,5 (25 C); tPLH max 10
-tpd 5 ? 6n 8.5n               # tPLH tip 6 (25 C); CL: la lectura no lo da
+tpd 3.3 50p 7n 10n
+tpd 5 50p 6n 8.5n

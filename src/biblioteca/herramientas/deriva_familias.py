@@ -149,14 +149,15 @@ def tolera(d):
 
 
 # -- Retardo ---------------------------------------------------------------
-# El típico a la VCC nominal (o a la más cercana), con la menor CL que dé el
-# datasheet. Sin típico, el máximo, y se dice.
+# El típico a la VCC nominal (o a la más cercana), con CL = 50 pF si la hoja
+# la da —es la carga de casi todas, y así se comparan— y si no, con la que
+# dé. Sin típico, el máximo, y se dice.
 def retardo(d):
     vnom = float(d["vcc"][1])
     filas = [(float(v[0]), v[1], num(v[2]), num(v[3])) for v in d["tpd"]]
     c = min({f[0] for f in filas}, key=lambda x: abs(x - vnom))
     cand = [f for f in filas if f[0] == c]
-    cand.sort(key=lambda f: num(f[1]) if f[1] != "?" else 1.0)
+    cand.sort(key=lambda f: abs(num(f[1]) - 50e-12) if f[1] != "?" else 1.0)
     vcc, cl, tip, mx = cand[0]
     cl_txt = "CL ?" if cl == "?" else "CL %g pF" % (num(cl) * 1e12)
     if tip is not None:
@@ -172,8 +173,8 @@ def genera():
     out = ["# familias.modelo: la ficha de MODELO de cada familia, para la pieza `Logica` (L1).",
            "# La escribe biblioteca/herramientas/deriva_familias.py desde los .datos; no se edita a mano.",
            "# Las reglas: doc/analisis_logica_7400.md §3.1. Todo es el PEOR caso garantizado,",
-           "# salvo el retardo (el tipico). Los .datos estan transcritos a mano y PENDIENTES de",
-           "# contrastar con el PDF (doc/fuentes.md §5): esta ficha hereda esa condicion.",
+           "# salvo el retardo (el tipico). Los .datos estan transcritos a mano y contrastados",
+           "# con los PDF de doc/refs/logica (doc/fuentes.md §5).",
            "#",
            "# familia F TECNOLOGIA vcc MIN NOM MAX tolera SI|NO     (de DOCUMENTO)",
            "#   umbral VCC VIH VIL           (* = fijo; si no, por filas, interpolando)",

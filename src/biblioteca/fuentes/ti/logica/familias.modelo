@@ -1,8 +1,8 @@
 # familias.modelo: la ficha de MODELO de cada familia, para la pieza `Logica` (L1).
 # La escribe biblioteca/herramientas/deriva_familias.py desde los .datos; no se edita a mano.
 # Las reglas: doc/analisis_logica_7400.md §3.1. Todo es el PEOR caso garantizado,
-# salvo el retardo (el tipico). Los .datos estan transcritos a mano y PENDIENTES de
-# contrastar con el PDF (doc/fuentes.md §5): esta ficha hereda esa condicion.
+# salvo el retardo (el tipico). Los .datos estan transcritos a mano y contrastados
+# con los PDF de doc/refs/logica (doc/fuentes.md §5).
 #
 # familia F TECNOLOGIA vcc MIN NOM MAX tolera SI|NO     (de DOCUMENTO)
 #   umbral VCC VIH VIL           (* = fijo; si no, por filas, interpolando)
@@ -23,7 +23,7 @@ familia AC CMOS vcc 2 5 6 tolera NO     (de SCAS524G)
   salida alta 4.5 30.8   # VOH 3.76 V a IOH -24 mA
   salida alta 5.5 30.8   # VOH 4.76 V a IOH -24 mA
   # entrada: CMOS: II 1u A, sin carga
-  tpd 6n   # tip a 5 V, CL ?
+  tpd 6n   # tip a 5 V, CL 50 pF
 
 familia ACT CMOS vcc 4.5 5 5.5 tolera NO     (de SCAS523F)
   umbral * 2 0.8
@@ -33,19 +33,19 @@ familia ACT CMOS vcc 4.5 5 5.5 tolera NO     (de SCAS523F)
   salida alta 4.5 30.8   # VOH 3.76 V a IOH -24 mA
   salida alta 5.5 30.8   # VOH 4.76 V a IOH -24 mA
   # entrada: CMOS: II 1u A, sin carga
-  tpd 5.5n   # tip a 5 V, CL ?
+  tpd 5.5n   # tip a 5 V, CL 50 pF
 
 familia AHC CMOS vcc 2 5 5.5 tolera SI     (de SCLS227M)
   umbral 2 1.5 0.5
   umbral 3 2.1 0.9
   umbral 5.5 3.85 1.65
   # a 5 V: VIH 3.50, VIL 1.50
-  salida baja 3 125   # VOL 0.50 V a IOL 4 mA
-  salida baja 4.5 62.5   # VOL 0.50 V a IOL 8 mA
+  salida baja 3 110   # VOL 0.44 V a IOL 4 mA
+  salida baja 4.5 55   # VOL 0.44 V a IOL 8 mA
   salida alta 3 130   # VOH 2.48 V a IOH -4 mA
   salida alta 4.5 87.5   # VOH 3.80 V a IOH -8 mA
   # entrada: CMOS: II 1u A, sin carga
-  tpd 3.7n   # tip a 5 V, CL 15 pF
+  tpd 5.2n   # tip a 5 V, CL 50 pF
 
 familia ALS TTL vcc 4.5 5 5.5 tolera SI     (de SDAS187A)
   umbral * 2 0.8
@@ -66,12 +66,12 @@ familia HC CMOS vcc 2 5 6 tolera NO     (de SCLS181H)
   salida alta 4.5 165   # VOH 3.84 V a IOH -4 mA
   salida alta 6 127   # VOH 5.34 V a IOH -5.2 mA
   # entrada: CMOS: II 1u A, sin carga
-  tpd 9n   # tip a 4.5 V, CL ?
+  tpd 9n   # tip a 4.5 V, CL 50 pF
 
 familia HCT CMOS vcc 4.5 5 5.5 tolera NO     (de SCLS062F)
   umbral * 2 0.8
   # a 5 V: VIH 2.00, VIL 0.80
-  salida baja 4.5 82.5   # VOL 0.33 V a IOL 4 mA
+  salida baja 5.5 82.5   # VOL 0.33 V a IOL 4 mA
   salida alta 4.5 165   # VOH 3.84 V a IOH -4 mA
   # entrada: CMOS: II 1u A, sin carga
   tpd 11n   # tip a 4.5 V, CL 50 pF
@@ -101,4 +101,4 @@ familia LVC CMOS vcc 1.65 3.3 3.6 tolera SI     (de SCAS279U)
   salida alta 2.7 41.7   # VOH 2.20 V a IOH -12 mA
   salida alta 3 33.3   # VOH 2.20 V a IOH -24 mA
   # entrada: CMOS: II 5u A, sin carga
-  tpd 4.3n   # SIN TIPICO: max a 3.3 V, CL ?
+  tpd 3.5n   # tip a 3.3 V, CL 50 pF

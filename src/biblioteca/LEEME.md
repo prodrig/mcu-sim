@@ -46,8 +46,8 @@ La fase L0 de `doc/analisis_logica_7400.md` (§3.1). A diferencia de lo demás,
 
 * `SN74xx00.datos`: las características eléctricas del datasheet de TI del
   00 de cada familia (LS, ALS, HC, HCT, AC, ACT, AHC, LVC), **transcritas a
-  mano** y pendientes de contrastar con el PDF (`doc/fuentes.md` §5). Se
-  editan a mano, citando la tabla.
+  mano** y contrastadas con el PDF (`doc/fuentes.md` §5). Se editan a mano,
+  citando la tabla.
 * `familias.modelo`: lo que la pieza necesita —umbrales, el Thevenin de la
   salida, la carga de la entrada, si tolera más que VCC, el retardo—. **No se
   edita a mano**:

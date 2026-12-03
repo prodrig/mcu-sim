@@ -253,17 +253,31 @@ familia sale del datasheet de TI de **su 00**. De ahí se transcribieron los
 | LVC | SCAS279U, SN74LVC00A | U, julio de 2024 | `sn74lvc00a.pdf` | [ti.com](https://www.ti.com/lit/ds/symlink/sn74lvc00a.pdf) |
 | — | Electronics Notes, *7400 Series Logic Families: Technologies Summary* | la de diciembre de 2026 | `electronics-notes_7400-families.html` | [electronics-notes.com](https://www.electronics-notes.com/articles/electronic_components/logic-ic-families-technologies/7400-series-families-technologies-summary.php) |
 
-**Las copias, pendientes.** La red de este entorno rechaza `ti.com` y
-`electronics-notes.com` (como `st.com` en §3), así que los PDF se leyeron con
-la herramienta de lectura web y **no se pudieron guardar**. En
-`doc/refs/logica/lecturas.md` queda lo que se leyó de cada uno, con sus
-dudas. Para bajarlos:
+**Las copias están en disco desde el 03-12-2026.** La red de donde se hizo
+L0 rechaza `ti.com` y `electronics-notes.com` (como `st.com` en §3); se bajan
+con
 
     python3 src/biblioteca/herramientas/descarga_logica.py
 
-Cuando estén, los `.datos` se contrastan fila a fila contra el PDF y se quita
-de cada uno la nota «pendiente de contrastar». Lo dudoso está en la cabecera
-de cada `.datos`: la unidad de II en el HC00 (la lectura da µA; en el HCT00
-son nA), la tabla de VIH del AC00 (desordenada en la lectura), la CL de las
-tablas de retardo que no la dicen (HC, AC, ACT, LVC) y las columnas de
-temperatura del LVC00A, asignadas por posición.
+Los `.datos` se transcribieron primero de una lectura de cada PDF y después
+se **contrastaron fila a fila con las copias**. Cambiaron cinco datos —el
+tpd típico del AC a 3,3 V, el VOL del AHC, los tpd típicos del LVC, la VCC de
+la fila de VOL del HCT y la CL de cuatro tablas de retardo— y las dudas se
+resolvieron así:
+
+| Documento | Duda | Lo que dice el PDF | Se toma |
+| :--- | :--- | :--- | :--- |
+| SDLS025D (LS) | «SN7LS400» en las filas de VIL e IOL | Errata del PDF | La fila es del SN74LS00 |
+| SDAS187A (ALS) | VIK e IO sin columna | −1,2 V y −20 mA son del SN54; −1,5 V y −30 mA, del SN74 | Lo del SN74. Sin tpd típico: el máximo |
+| SCLS181H (HC) | Unidad de II | La tabla 6.5 dice «±0.1 ±100 ±1000 µA» | **nA**: con VI = 0 esa corriente sale de VCC, y la ICC máxima de la misma tabla es 20 µA. El HCT00 da nA |
+| SCLS181H (HC) | CL del retardo | Ni la tabla ni la figura 7-1 la dan; la sección de aplicación garantiza la hoja con 50 pF o menos | 50 pF |
+| SCLS062F (HCT) | — | VOL se da a VCC = 5,5 V, no a 4,5 V | Se transcribe a 5,5 V |
+| SCAS524G (AC) | VIH desordenado | La columna del SN74 da 1,15 y 1,85 V a 4,5 y 5,5 V, por debajo del VIL: errata | 3,15 y 3,85 V, los de la columna del SN54 |
+| SCAS524G (AC) | ¿Tolera 6 V? | «Inputs accept voltages to 6V» es la VCC máxima; VI recomendada, 0..VCC | No tolera |
+| SCAS524G (AC) | tpd típico a 3,3 V | tPLH 7 ns y tPHL 5,5 ns; la lectura había dado el segundo | 7 ns, el mayor. CL = 50 pF (figura 5-1) |
+| SCAS523F (ACT) | «IOH» en las filas de VOL; CL | Errata del PDF; CL = 50 pF en la figura 5-1 | IOL; 50 pF |
+| SCLS227M (AHC) | Unidad de IOH/IOL a 2 V; «IOH» en VOL | −50 y 50 en una tabla en mA: son µA, como las filas de VOH y VOL | µA. VOL, de la columna de −40 a 85 °C (0,44 V; la lectura había dado la de 125 °C) |
+| SCAS279U (LVC) | Columnas de temperatura; tpd típico | Las columnas estaban bien asignadas; la tabla 5.9 **sí** da típicos | Los típicos (3,5 ns a 3,3 V). CL: 30 pF a 1,8 y 2,5 V, 50 pF a 2,7 y 3,3 V |
+| Electronics Notes | Las cifras de la ALS | Las mismas que las de la AS, y no las de su datasheet: la ALS de TI tiene IOL de 8 mA, IOH de −0,4 mA y tpd máximo de 11 ns | Las del datasheet. La página también da a la HCT una IOL de 8 mA (TI: 4 mA) y llama «TTL» a los niveles de la AHC, que son CMOS (los de la AHCT sí son TTL) |
+
+`doc/refs/logica/lecturas.md` guarda lo que se leyó antes de tener las copias.

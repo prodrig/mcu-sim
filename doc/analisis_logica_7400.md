@@ -1,11 +1,10 @@
 # Los chips lógicos de la serie 7400, TTL y CMOS
 
 **Estado:** las decisiones de §9, tomadas con las recomendaciones
-(03-12-2026); se trabaja en la rama `logica`. **L0 hecha** (§3.1), con una
-condición: los datos están transcritos a mano de una lectura de los
-datasheets, porque la red de este entorno no deja bajar los PDF de `ti.com`;
-falta contrastarlos con las copias (`doc/fuentes.md` §5). Hay una muestra de
-los dibujos, y el guion que los genera, en `doc/logica_7400/` (§6).
+(03-12-2026); se trabaja en la rama `logica`. **L0 hecha** (§3.1): la
+ficha eléctrica de ocho familias, transcrita de los datasheets de TI y
+contrastada con sus PDF (`doc/fuentes.md` §5). Lo siguiente es L1. Hay una
+muestra de los dibujos, y el guion que los genera, en `doc/logica_7400/` (§6).
 
 ## 1. La pregunta
 
@@ -77,8 +76,10 @@ la alimentación, el retardo y la corriente de salida. Resumida:
 
 **No basta para simular.** La página no da los umbrales (VIL/VIH), ni
 VOL/VOH, ni la corriente de entrada, ni qué entradas toleran 5 V más allá de
-una nota; y da a la 74AS y a la 74ALS **las mismas cifras**, que hay que
-contrastar (la ALS es la de bajo consumo). La ficha de verdad sale de las
+una nota; y da a la 74AS y a la 74ALS **las mismas cifras**. Contrastada con
+los datasheets de TI (§3.1), la fila de la ALS no es la suya (su IOL es de
+8 mA, no de 20, y su tpd máximo de 11 ns), la HCT tiene una IOL de 4 mA y no
+de 8, y los niveles de la AHC son CMOS, no TTL (los TTL son los de la AHCT). La ficha de verdad sale de las
 hojas de datos (fase L0), con estas columnas:
 
 | Campo | Para qué | De dónde |
@@ -110,13 +111,12 @@ de fichero, como el resto de la biblioteca:
   características eléctricas del datasheet de TI del **00 de cada familia**
   (el 00 es el que existe en todas, y la parte eléctrica es de la familia,
   no de la función), fila a fila, con su condición de prueba y el documento
-  y la revisión. **Transcrita a mano**, no extraída: la red rechaza `ti.com`,
-  así que se leyó cada PDF a través de la herramienta de lectura web y se
-  copiaron las filas. Lo dudoso de la lectura está anotado en cada fichero:
-  la unidad de II del HC00, la tabla de VIH del AC00 (desordenada), la CL de
-  las tablas de retardo que no la dicen. Cuando estén los PDF en
-  `doc/refs/logica/` (`biblioteca/herramientas/descarga_logica.py`), se
-  contrastan fila a fila.
+  y la revisión. **Transcrita a mano**, no extraída, y **contrastada fila a
+  fila** con los PDF de `doc/refs/logica/`
+  (`biblioteca/herramientas/descarga_logica.py` los baja). Los PDF traen
+  erratas —una unidad equivocada en el HC00, un VIH por debajo del VIL en el
+  AC00, filas con el nombre cambiado—: cada `.datos` dice en su cabecera cuál
+  y qué se toma, y `doc/fuentes.md` §5 las reúne.
 * **La ficha de modelo**, `fuentes/ti/logica/familias.modelo`, que **no se
   edita a mano**: la escribe `biblioteca/herramientas/deriva_familias.py` a
   partir de los `.datos` (`--comprueba` dice si está al día). Es lo que leerá
@@ -135,7 +135,7 @@ rango de temperatura del SN74, salvo el retardo:
 | Entrada TTL | {VCC − 0,7, R}, con R = (VCC − 0,7 − 0,4)/\|IIL\|: da IIL a 0,4 V. Reproduce el fan-out y deja a 1 una entrada al aire. A nivel alto saca corriente cuando la de verdad mete IIH (20 µA): el error cae del lado del 1 y no cambia el nivel |
 | Entrada CMOS | Sin carga (II, de microamperios) |
 | Tolera | Si el máximo de VI es una tensión fija y no «VCC»: AHC y LVC (5,5 V), LS y ALS (7 V) |
-| Retardo | El típico a la VCC nominal (o la más cercana), con la menor CL; sin típico (ALS, LVC), el máximo, y se dice |
+| Retardo | El típico (el mayor de tPLH y tPHL) a la VCC nominal, o a la más cercana, con CL = 50 pF si la hoja la da; sin típico (solo la ALS), el máximo, y se dice |
 
 **El resultado**, a la VCC nominal:
 
@@ -147,8 +147,8 @@ rango de temperatura del SN74, salvo el retardo:
 | HCT | SCLS062F | 4,5–5,5 | 2,0 / 0,8 | 82,5 Ω | VCC, 165 Ω | — | no | 11 ns (4,5 V) |
 | AC | SCAS524G | 2–6 | 3,50 / 1,50 | 18,3 Ω | VCC, 30,8 Ω | — | no | 6 ns |
 | ACT | SCAS523F | 4,5–5,5 | 2,0 / 0,8 | 18,3 Ω | VCC, 30,8 Ω | — | no | 5,5 ns |
-| AHC | SCLS227M | 2–5,5 | 3,50 / 1,50 | 62,5 Ω (4,5 V) | VCC, 87,5 Ω (4,5 V) | — | sí | 3,7 ns |
-| LVC | SCAS279U | 1,65–3,6 | 2,0 / 0,8 (3,3 V) | 22,9 Ω (3 V) | VCC, 33,3 Ω (3 V) | — | sí | 4,3 ns (máx.) |
+| AHC | SCLS227M | 2–5,5 | 3,50 / 1,50 | 55 Ω (4,5 V) | VCC, 87,5 Ω (4,5 V) | — | sí | 5,2 ns |
+| LVC | SCAS279U | 1,65–3,6 | 2,0 / 0,8 (3,3 V) | 22,9 Ω (3 V) | VCC, 33,3 Ω (3 V) | — | sí | 3,5 ns |
 
 (En HC, las R a 5 V son interpolaciones entre las filas de 4,5 y 6 V; las
 demás, las de la fila. `familias.modelo` lleva todas las filas.)
@@ -416,7 +416,7 @@ En `mcu-sim-gui` habría que documentarlo en su `doc/analisis-uso-ilustraciones.
 
 | | Qué | Se comprueba con |
 | :--- | :--- | :--- |
-| L0 | La ficha de las familias contra las hojas de datos (umbrales, VOL/VOH, IIL, tolerancia a 5 V, tpd), empezando por las ocho de un laboratorio: LS, ALS, HC, HCT, AC, ACT, AHC y LVC. Las fuentes, en `doc/fuentes.md` | Una tabla revisada. **Hecha** (§3.1), transcrita a mano; falta contrastarla con los PDF |
+| L0 | La ficha de las familias contra las hojas de datos (umbrales, VOL/VOH, IIL, tolerancia a 5 V, tpd), empezando por las ocho de un laboratorio: LS, ALS, HC, HCT, AC, ACT, AHC y LVC. Las fuentes, en `doc/fuentes.md` | Una tabla revisada. **Hecha** (§3.1), transcrita a mano y contrastada con los PDF |
 | L1 | La pieza `Logica` con el nivel A: puertas, colector abierto, Schmitt y tri-estado (125, 126); la parte eléctrica de la familia; el retardo inercial; el observable `nivel` | Las tablas de verdad, exhaustivas; LS → HC falla y LS → HCT no; LVC con 5 V; entrada al aire; el SR de dos NAND |
 | L2 | `dibuja_logica.py` en la biblioteca, desde las fichas; una placa por chip; el grupo de `make gui-sistema` que comprueba que cada terminal y cada bit interno tienen su elemento | Los dibujos del nivel A, completos |
 | L3 | En `mcu-sim-gui`: el efecto `nivel` y el «≈» | Píxeles, con muestras falsas; la prueba cruzada con un 7400 en un `<sistema>` |
