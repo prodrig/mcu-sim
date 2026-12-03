@@ -11,7 +11,7 @@
     </grupo>
   </terminales>
   <atributo nombre="bitrate" omision="500000">Velocidad en bits por segundo. TIENE QUE COINCIDIR CON LA DEL bxCAN o no habra mas que errores de bit.</atributo>
-  <referencia nombre="hilo">El id del CanWire, declarado antes.</referencia>
+  <referencia nombre="hilo" tipo="CanWire">El id del CanWire, declarado antes.</referencia>
   <ejemplo>&lt;componente tipo=&quot;CanNode&quot; id=&quot;otro&quot; bitrate=&quot;500e3&quot;&gt;
   &lt;pin nombre=&quot;bus&quot; nodo=&quot;n_can&quot;/&gt;
   &lt;ref nombre=&quot;hilo&quot; componente=&quot;bus1&quot;/&gt;

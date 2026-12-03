@@ -19,7 +19,7 @@
     </grupo>
   </terminales>
   <atributo nombre="vdd" omision="3.3">Tension de la logica del transceptor.</atributo>
-  <referencia nombre="hilo">El id del CanWire. TIENE QUE ESTAR DECLARADO ANTES: los componentes se construyen en el orden del fichero, y una referencia hacia delante se rechaza al validar.</referencia>
+  <referencia nombre="hilo" tipo="CanWire">El id del CanWire. TIENE QUE ESTAR DECLARADO ANTES: los componentes se construyen en el orden del fichero, y una referencia hacia delante se rechaza al validar.</referencia>
   <nota>TIENE DOS INTERRUPTORES DISTINTOS, y conviene no confundirlos: conectada=&quot;no&quot; es no soldarlo a la placa; set_standby(false) desde C++ es el modo de bajo consumo, en el que deja de gobernar el hilo pero sigue escuchando.</nota>
   <ejemplo>&lt;componente tipo=&quot;CanTransceiver&quot; id=&quot;U2&quot;&gt;
   &lt;pin nombre=&quot;txd&quot; nodo=&quot;PD1&quot;/&gt;

@@ -44,7 +44,7 @@
 //     </terminales>
 //     <atributo nombre="vf" omision="2.0">...</atributo>
 //     <atributo nombre="puente" obligatorio="si">...</atributo>
-//     <referencia nombre="hilo">...</referencia>
+//     <referencia nombre="hilo" tipo="CanWire">...</referencia>
 //     <hijo nombre="retardo" cuando="opcional, varios">...</hijo>
 //     <nota>...</nota>
 //     <ejemplo>...</ejemplo>
@@ -368,8 +368,11 @@ inline std::string pieza_xml(const std::string& tipo, const Ayuda& a, std::strin
         else                                x += " omision=\"" + esc(f.apostilla) + "\"";
         x += ">" + esc(f.texto) + "</atributo>\n";
     }
+    // tipo=: el de la pieza a la que apunta, si la ficha lo dice
     for (const Ayuda::Fila& f : a.refs())
-        x += "  <referencia nombre=\"" + esc(f.nombre) + "\">" + esc(f.texto) + "</referencia>\n";
+        x += "  <referencia nombre=\"" + esc(f.nombre) + "\"" +
+             (f.tipo.empty() ? std::string() : " tipo=\"" + esc(f.tipo) + "\"") + ">" +
+             esc(f.texto) + "</referencia>\n";
     // Los otros elementos que admite dentro del <componente> (los <retardo>
     // de una Logica): un editor de placas tiene que saber que existen
     for (const Ayuda::Fila& f : a.hijos())

@@ -13,7 +13,7 @@
   </terminales>
   <atributo nombre="altura_mm" omision="20">La posicion del carro Z con la fresa tocando la placa.</atributo>
   <atributo nombre="puesta" omision="si">si: la placa esta en la mesa al arrancar.</atributo>
-  <referencia nombre="carro">El Carro Z, declarado antes.</referencia>
+  <referencia nombre="carro" tipo="Carro">El Carro Z, declarado antes.</referencia>
   <nota>Deja ver `toca`; su mando es `puesta`.</nota>
   <ejemplo>&lt;componente tipo=&quot;Sonda&quot; id=&quot;PRB&quot; altura_mm=&quot;20&quot;&gt;
   &lt;ref nombre=&quot;carro&quot; componente=&quot;CZ&quot;/&gt;

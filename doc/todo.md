@@ -1283,8 +1283,9 @@ Lo que la pieza no hace todavía, del nivel A:
   **retardo propio de cada función**: todas usan el del 00 de su familia.
   Desde el análisis §14, el usuario puede darlos pin a pin con `<retardo>`
   (con `escala_vcc`), pero no vienen de la biblioteca;
-* `mcu-sim-build` (en `mcu-sim-gui`) no conserva los `<retardo>` de una
-  placa al guardarla;
+* (hecho en la rama `logica` de `mcu-sim-gui`: `mcu-sim-build` conserva y
+  edita los `<retardo>`, y también las `<ref>`, `<transmision>`,
+  `<ilustracion>` y `<vista3d>` de una placa; `doc/analisis_build.md` §3.6);
 * la **matriz de qué función existe en qué familia**: deja pedir un 74LVC132;
 * las funciones de las que no se transcribió la hoja: 01, 07, 09, 12, 21, 30
   y 266.

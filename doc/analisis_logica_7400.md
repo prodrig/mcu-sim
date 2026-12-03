@@ -658,10 +658,13 @@ una familia nueva, solo en tiempos.
   un `tphl` que lo pisa, el `tpd=` de la pieza como respaldo y dos entradas a
   la vez; el grupo 7, un 74HC125 con `<retardo>` desde el XML y diez errores.
   78 comprobaciones.
-* **Lo que falta**: `mcu-sim-build` (en `mcu-sim-gui`) no sabe de elementos
-  hijos de un `<componente>` que no sean `<pin>` y `<ref>`; una placa con
-  `<retardo>` la simula `mcu-sim`, pero el editor de placas todavía no los
-  conserva al guardar.
+* **En `mcu-sim-build`** (rama `logica` de `mcu-sim-gui`): los `<retardo>`
+  se conservan al reabrir y reconstruir, se exportan tal cual y se editan en
+  el panel de propiedades. Con ellos, también las `<ref>` (con el **tipo** de
+  lo referido en la ficha: `Ayuda::ref(nombre, texto, "Carro")` y
+  `<referencia tipo>`), las `<transmision>`, la `<ilustracion>` y la
+  `<vista3d>`, para poder editar la `fresadora_3020`
+  (`doc/analisis_build.md` §3.6).
 
 ## Fuentes
 

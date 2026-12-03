@@ -28,7 +28,7 @@
   </terminales>
   <atributo nombre="ejes_a" omision="x,y,z">Los ejes del acelerometro como ejes de la placa.</atributo>
   <atributo nombre="ejes_m" omision="x,y,z">Los del magnetometro.</atributo>
-  <referencia nombre="postura">La Postura de la placa, declarada antes. Sin ella, plana.</referencia>
+  <referencia nombre="postura" tipo="Postura">La Postura de la placa, declarada antes. Sin ella, plana.</referencia>
   <nota>WHO_AM_I_A = 0x33, en 0x0F del acelerometro: su hoja de datos no lo cuenta, pero esta, y el BSP de ST distingue con el las dos revisiones.</nota>
   <ejemplo>&lt;componente tipo=&quot;Lsm303dlhc&quot; id=&quot;U3&quot; ejes_a=&quot;y,-x,z&quot; ejes_m=&quot;y,-x,z&quot;&gt;
   &lt;pin nombre=&quot;scl&quot; nodo=&quot;PB6&quot;/&gt;

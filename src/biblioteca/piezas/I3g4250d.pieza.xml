@@ -31,7 +31,7 @@
     </grupo>
   </terminales>
   <atributo nombre="ejes" omision="x,y,z">Sus ejes como ejes de la placa, con signo: &quot;y,-x,z&quot;.</atributo>
-  <referencia nombre="postura">La Postura de la placa, declarada antes. Sin ella, quieta.</referencia>
+  <referencia nombre="postura" tipo="Postura">La Postura de la placa, declarada antes. Sin ella, quieta.</referencia>
   <ejemplo>&lt;componente tipo=&quot;I3g4250d&quot; id=&quot;U5&quot; ejes=&quot;x,y,z&quot;&gt;
   &lt;pin nombre=&quot;spc&quot; nodo=&quot;PA5&quot;/&gt;
   &lt;pin nombre=&quot;sdi&quot; nodo=&quot;PA7&quot;/&gt;

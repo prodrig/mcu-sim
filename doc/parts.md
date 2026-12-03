@@ -384,6 +384,12 @@ solo el punto eléctrico:
 orden en que aparecen en el fichero, así que **lo referido va antes que quien lo
 refiere**. Una referencia hacia delante se rechaza al validar, con ese mensaje.
 
+**El tipo de lo referido.** La ficha de cada pieza dice, con cada referencia, el
+tipo de la pieza a la que apunta: `--help CanTransceiver` lo enseña como
+«`hilo (un CanWire)`», y `--exporta-piezas` como `<referencia nombre="hilo"
+tipo="CanWire">`, que es lo que usa `mcu-sim-build` para ofrecer solo las piezas
+de ese tipo.
+
 **Otros elementos dentro.** Además de `<pin>` y `<ref>`, un `<componente>`
 puede llevar los elementos que su ficha declara (`Ayuda::hijo`, la sección
 «OTROS ELEMENTOS» de `--help`): hoy solo `<retardo>`, de la `Logica` (§4.27).

@@ -1459,7 +1459,7 @@ REGISTRA_PARTE(FinalCarrera,
                "</componente>")
       .pin("com", "obligatorio", "El comun.")
       .pin("no, nc", "uno o los dos", "El normalmente abierto y el normalmente cerrado.")
-      .ref("carro", "El Carro que lo pisa, declarado antes.")
+      .ref("carro", "El Carro que lo pisa, declarado antes.", "Carro")
       .atr("posicion_mm", "1", "Donde se pisa, en la posicion del carro.")
       .atr("lado", "min", "min: pisado por debajo; max: por encima.")
       .atr("histeresis_mm", "0.02", "Lo que hay que volver para soltarlo.")
@@ -1498,7 +1498,7 @@ REGISTRA_PARTE(Sonda,
                "  <pin nombre=\"placa\" nodo=\"PROBE\"/> <pin nombre=\"fresa\" nodo=\"GND\"/>\n"
                "</componente>")
       .pin("placa, fresa", "obligatorios", "Las dos pinzas.")
-      .ref("carro", "El Carro Z, declarado antes.")
+      .ref("carro", "El Carro Z, declarado antes.", "Carro")
       .atr("altura_mm", "20", "La posicion del carro Z con la fresa tocando la placa.")
       .atr("puesta", "si", "si: la placa esta en la mesa al arrancar.")
       .nota("Deja ver `toca`; su mando es `puesta`.")
@@ -1576,7 +1576,7 @@ REGISTRA_PARTE(Cotas,
                "  <ref nombre=\"z\" componente=\"CZ\"/>\n"
                "</componente>")
       .sin_terminales("No va a ningun nodo: lee la posicion de los carros.")
-      .ref("x, y, z", "Los tres Carro, declarados antes. Alguno puede faltar.")
+      .ref("x, y, z", "Los tres Carro, declarados antes. Alguno puede faltar.", "Carro")
       .nota("Deja ver `x`, `y` y `z`, en mm.")
       .cpp("cota(k)."),
     [](const Instancia& d, NodeMap&, Netlist& red) -> ExtPartBase* {
@@ -1615,10 +1615,10 @@ REGISTRA_PARTE(Pieza,
                "  <ref nombre=\"z\" componente=\"CZ\"/>\n"
                "</componente>")
       .sin_terminales("No va a ningun nodo: la mueven los carros.")
-      .ref("x, y, z", "Los tres Carro, declarados antes.")
+      .ref("x, y, z", "Los tres Carro, declarados antes.", "Carro")
       .ref("cabezal", "(opcional) El MotorCC que hace girar la fresa: el corte lo frena. En un "
                       "<sistema>, de otra placa: <ref pieza=\"M/PZA\" nombre=\"cabezal\" "
-                      "componente=\"C/MOTOR\"/>.")
+                      "componente=\"C/MOTOR\"/>.", "MotorCC")
       .atr("material", "mdf", "mdf, madera, metacrilato o aluminio: su color y su k_c1.1.")
       .atr("largo_mm, ancho_mm", "100, 60", "En X y en Y.")
       .atr("espesor_mm", "12", "En Z.")
@@ -3744,7 +3744,7 @@ REGISTRA_PARTE(CanTransceiver,
       .ref("hilo",
            "El id del CanWire. TIENE QUE ESTAR DECLARADO ANTES: los "
            "componentes se construyen en el orden del fichero, y una "
-           "referencia hacia delante se rechaza al validar.")
+           "referencia hacia delante se rechaza al validar.", "CanWire")
       .atr("vdd", "3.3", "Tension de la logica del transceptor.")
       .nota("TIENE DOS INTERRUPTORES DISTINTOS, y conviene no confundirlos: "
             "conectada=\"no\" es no soldarlo a la placa; set_standby(false) "
@@ -3775,7 +3775,7 @@ REGISTRA_PARTE(CanNode,
                "  <ref nombre=\"hilo\" componente=\"bus1\"/>\n"
                "</componente>")
       .pin("bus", "obligatorio", "El nodo del hilo.")
-      .ref("hilo", "El id del CanWire, declarado antes.")
+      .ref("hilo", "El id del CanWire, declarado antes.", "CanWire")
       .atr("bitrate", "500000",
            "Velocidad en bits por segundo. TIENE QUE COINCIDIR CON LA DEL "
            "bxCAN o no habra mas que errores de bit.")
@@ -3897,7 +3897,7 @@ REGISTRA_PARTE(Postura,
       .pin("cs", "obligatorio", "La seleccion, activa baja.")                                 \
       .pin("int1", "opcional", "INT1.")                                                       \
       .pin("drdy", "opcional", "DRDY/INT2.")                                                  \
-      .ref("postura", "La Postura de la placa, declarada antes. Sin ella, quieta.")           \
+      .ref("postura", "La Postura de la placa, declarada antes. Sin ella, quieta.", "Postura") \
       .atr("ejes", "x,y,z", "Sus ejes como ejes de la placa, con signo: \"y,-x,z\".")
 
 REGISTRA_PARTE(L3gd20,
@@ -3943,7 +3943,7 @@ REGISTRA_PARTE(I3g4250d,
       .pin("int1", "opcional", "INT1 del acelerometro.")                                      \
       .pin("int2", "opcional", "INT2 del acelerometro.")                                      \
       .pin("drdy", "opcional", "El dato listo del magnetometro.")                             \
-      .ref("postura", "La Postura de la placa, declarada antes. Sin ella, plana.")            \
+      .ref("postura", "La Postura de la placa, declarada antes. Sin ella, plana.", "Postura") \
       .atr("ejes_a", "x,y,z", "Los ejes del acelerometro como ejes de la placa.")             \
       .atr("ejes_m", "x,y,z", "Los del magnetometro.")
 

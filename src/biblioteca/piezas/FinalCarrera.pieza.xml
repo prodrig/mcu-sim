@@ -18,7 +18,7 @@
   <atributo nombre="posicion_mm" omision="1">Donde se pisa, en la posicion del carro.</atributo>
   <atributo nombre="lado" omision="min">min: pisado por debajo; max: por encima.</atributo>
   <atributo nombre="histeresis_mm" omision="0.02">Lo que hay que volver para soltarlo.</atributo>
-  <referencia nombre="carro">El Carro que lo pisa, declarado antes.</referencia>
+  <referencia nombre="carro" tipo="Carro">El Carro que lo pisa, declarado antes.</referencia>
   <nota>Deja ver la alarma `pisado`.</nota>
   <ejemplo>&lt;componente tipo=&quot;FinalCarrera&quot; id=&quot;FX&quot; posicion_mm=&quot;1&quot; lado=&quot;min&quot;&gt;
   &lt;ref nombre=&quot;carro&quot; componente=&quot;CX&quot;/&gt;
