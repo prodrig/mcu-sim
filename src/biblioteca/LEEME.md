@@ -60,6 +60,8 @@ python3 herramientas/deriva_familias.py              # lo regenera
 python3 herramientas/deriva_familias.py --comprueba  # ¿está al día?
 python3 herramientas/genera_logica.py                # parts/logica_tabla.h (make biblioteca-logica)
 python3 herramientas/genera_logica.py --comprueba    # ¿está al día? (en make biblioteca-comprueba)
+python3 herramientas/dibuja_logica.py                # una placa por chip, en placas/logica (L2)
+python3 herramientas/dibuja_logica.py --comprueba    # ¿están al día? (también en biblioteca-comprueba)
 python3 herramientas/descarga_logica.py              # los PDF, a doc/refs/logica
 ```
 

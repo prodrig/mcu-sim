@@ -3732,10 +3732,23 @@ propia de las Schmitt, la corriente de cortocircuito de una salida, la lista
 de qué función existe en qué familia, y todo lo que no es una puerta: los
 decodificadores, multiplexores, registros y contadores son las fases L4 y L5.
 
+**Una placa por chip** (fase L2): `placas/logica/74hc00.xml` y las otras 15
+funciones en HC son un `Conector` `J1` de 14 patillas —las del DIP, por su
+número— con la `Logica` `U1` soldada a ellas, sin alimentación: se enchufan
+en un `<sistema>` con un `<hilo>` por patilla que se use. Su dibujo es el de
+la **función**: cada puerta con su símbolo, el hilo `U1.<patilla>` de cada
+señal —donde la ventana pintará el nivel— y la punta `J1.<n>` de cada hilo,
+donde engancha una línea del sistema. Las genera
+`biblioteca/herramientas/dibuja_logica.py` desde `funciones.xml` (`make
+biblioteca-logica`, y `--familias HC,LS` para otras); otra familia es la
+misma placa con otro `ref=`. `placas/logica_banco.xml` es un ejemplo: el
+74HC00 con una fuente, dos pulsadores en 1A y 1B y un LED en 1Y.
+
 **La prueba:** `make logica` (`verif/prueba_logica.cpp`), un programa aparte
 que no toca `verif/invariantes.txt`: las tablas de verdad de las 16 funciones
 en las 8 familias, los casos de arriba, el retardo inercial, el biestable de
-dos NAND, la alimentación, lo que se observa y la placa en XML.
+dos NAND, la alimentación, lo que se observa y la placa en XML. Las placas
+de chip y el banco, en C24 de `make gui-sistema`.
 
 ---
 

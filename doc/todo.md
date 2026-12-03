@@ -1265,10 +1265,13 @@ secuencia) se documenta (consumo); ADC67 no aplica.
 ### P-21 — Los chips lógicos de la serie 7400: la pieza `Logica`
 
 **Analizado en `doc/analisis_logica_7400.md`**, con siete fases (L0-L6), en
-la rama `logica`. **Estado (2026-12-03): L0 y L1 hechas**: la ficha eléctrica
-de ocho familias (LS, ALS, HC, HCT, AC, ACT, AHC, LVC), contrastada con los
-datasheets de TI, y la pieza con las 16 funciones de puertas (`doc/parts.md`
-§4.27, `make logica`).
+la rama `logica`. **Estado (2026-12-03): L0, L1 y L2 hechas**: la ficha
+eléctrica de ocho familias (LS, ALS, HC, HCT, AC, ACT, AHC, LVC), contrastada
+con los datasheets de TI; la pieza con las 16 funciones de puertas
+(`doc/parts.md` §4.27, `make logica`); y una placa por chip en
+`placas/logica/`, con el dibujo de su función (C24 de `make gui-sistema`,
+208 → **216**). Ningún invariante se mueve: `make logica` es un programa
+aparte, y `test407` sigue en 2196 con su resto al picosegundo.
 
 Lo que la pieza no hace todavía, del nivel A:
 
@@ -1280,8 +1283,9 @@ Lo que la pieza no hace todavía, del nivel A:
 * las funciones de las que no se transcribió la hoja: 01, 07, 09, 12, 21, 30
   y 266.
 
-Y lo que es de otras fases: los dibujos y la placa por chip (L2), el efecto
-`nivel` en `mcu-sim-gui` (L3), los niveles B y C (L4, L5) y los raros (L6).
+Y lo que es de otras fases: el efecto `nivel` en `mcu-sim-gui` (L3), los
+niveles B y C con su dibujo de bloque (L4, L5) y los raros (L6). Las placas
+de chip solo se versionan en HC.
 
 ---
 

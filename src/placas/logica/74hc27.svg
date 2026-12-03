@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  74HC27: 3 x NOR de 3 entradas. Dibujo de la FUNCION, no del encapsulado (doc/analisis_logica_7400.md,
+  fase L2). Lo escribe biblioteca/herramientas/dibuja_logica.py desde funciones.xml:
+  no se edita a mano. U1 es la pieza; U1.<patilla>, el hilo de cada patilla con
+  senal; J1.<n>, la patilla n del DIP: donde engancha una linea del sistema.
+  Patillaje de la hoja SN74HC27 de TI.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 468" width="72mm" height="46.8mm">
+  <rect x="0" y="0" width="720" height="468" fill="#fbfaf6"/>
+  <text x="30" y="42" font-family="Arial" font-size="22" font-weight="bold" fill="#1d2733">74HC27</text>
+  <text x="30" y="64" font-family="Arial" font-size="13" fill="#5d6b7a">3 x NOR de 3 entradas</text>
+  <rect id="U1" x="14" y="80" width="692" height="362" rx="8" fill="none" stroke="#5d6b7a" stroke-width="1.2" stroke-dasharray="6,4"/>
+  <path d="M130 105 Q166 105 190 157 Q166 209 130 209 Q146 157 130 105 Z" fill="#ffffff" stroke="#1d2733" stroke-width="2.5"/>
+  <rect id="U1.1A" x="60" y="129.5" width="76" height="3" fill="#8a96a3"/>
+  <text x="62" y="145" font-family="Arial" font-size="10" fill="#5d6b7a">1A</text>
+  <text x="52" y="135" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">1</text>
+  <rect id="U1.1B" x="60" y="155.5" width="78" height="3" fill="#8a96a3"/>
+  <text x="62" y="171" font-family="Arial" font-size="10" fill="#5d6b7a">1B</text>
+  <text x="52" y="161" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">2</text>
+  <rect id="U1.1C" x="60" y="181.5" width="76" height="3" fill="#8a96a3"/>
+  <text x="62" y="197" font-family="Arial" font-size="10" fill="#5d6b7a">1C</text>
+  <text x="52" y="187" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">13</text>
+  <circle cx="195.5" cy="157" r="5.5" fill="#ffffff" stroke="#1d2733" stroke-width="2.2"/>
+  <rect id="U1.1Y" x="201" y="155.5" width="70" height="3" fill="#8a96a3"/>
+  <text x="269" y="171" font-family="Arial" font-size="10" fill="#5d6b7a" text-anchor="end">1Y</text>
+  <text x="279" y="161" font-family="Arial" font-size="9" fill="#5d6b7a">12</text>
+  <path d="M460 105 Q496 105 520 157 Q496 209 460 209 Q476 157 460 105 Z" fill="#ffffff" stroke="#1d2733" stroke-width="2.5"/>
+  <rect id="U1.2A" x="390" y="129.5" width="76" height="3" fill="#8a96a3"/>
+  <text x="392" y="145" font-family="Arial" font-size="10" fill="#5d6b7a">2A</text>
+  <text x="382" y="135" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">3</text>
+  <rect id="U1.2B" x="390" y="155.5" width="78" height="3" fill="#8a96a3"/>
+  <text x="392" y="171" font-family="Arial" font-size="10" fill="#5d6b7a">2B</text>
+  <text x="382" y="161" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">4</text>
+  <rect id="U1.2C" x="390" y="181.5" width="76" height="3" fill="#8a96a3"/>
+  <text x="392" y="197" font-family="Arial" font-size="10" fill="#5d6b7a">2C</text>
+  <text x="382" y="187" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">5</text>
+  <circle cx="525.5" cy="157" r="5.5" fill="#ffffff" stroke="#1d2733" stroke-width="2.2"/>
+  <rect id="U1.2Y" x="531" y="155.5" width="70" height="3" fill="#8a96a3"/>
+  <text x="599" y="171" font-family="Arial" font-size="10" fill="#5d6b7a" text-anchor="end">2Y</text>
+  <text x="609" y="161" font-family="Arial" font-size="9" fill="#5d6b7a">6</text>
+  <path d="M130 269 Q166 269 190 321 Q166 373 130 373 Q146 321 130 269 Z" fill="#ffffff" stroke="#1d2733" stroke-width="2.5"/>
+  <rect id="U1.3A" x="60" y="293.5" width="76" height="3" fill="#8a96a3"/>
+  <text x="62" y="309" font-family="Arial" font-size="10" fill="#5d6b7a">3A</text>
+  <text x="52" y="299" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">9</text>
+  <rect id="U1.3B" x="60" y="319.5" width="78" height="3" fill="#8a96a3"/>
+  <text x="62" y="335" font-family="Arial" font-size="10" fill="#5d6b7a">3B</text>
+  <text x="52" y="325" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">10</text>
+  <rect id="U1.3C" x="60" y="345.5" width="76" height="3" fill="#8a96a3"/>
+  <text x="62" y="361" font-family="Arial" font-size="10" fill="#5d6b7a">3C</text>
+  <text x="52" y="351" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">11</text>
+  <circle cx="195.5" cy="321" r="5.5" fill="#ffffff" stroke="#1d2733" stroke-width="2.2"/>
+  <rect id="U1.3Y" x="201" y="319.5" width="70" height="3" fill="#8a96a3"/>
+  <text x="269" y="335" font-family="Arial" font-size="10" fill="#5d6b7a" text-anchor="end">3Y</text>
+  <text x="279" y="325" font-family="Arial" font-size="9" fill="#5d6b7a">8</text>
+  <text x="545" y="438" font-family="Arial" font-size="10" fill="#5d6b7a">VCC</text>
+  <text x="587" y="438" font-family="Arial" font-size="9" fill="#5d6b7a">14</text>
+  <text x="615" y="438" font-family="Arial" font-size="10" fill="#5d6b7a">GND</text>
+  <text x="657" y="438" font-family="Arial" font-size="9" fill="#5d6b7a">7</text>
+  <g id="J1">
+    <rect id="J1.1" x="56" y="127" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.2" x="56" y="153" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.13" x="56" y="179" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.12" x="267" y="153" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.3" x="386" y="127" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.4" x="386" y="153" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.5" x="386" y="179" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.6" x="597" y="153" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.9" x="56" y="291" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.10" x="56" y="317" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.11" x="56" y="343" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.8" x="267" y="317" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.14" x="575" y="430" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.7" x="645" y="430" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+  </g>
+</svg>

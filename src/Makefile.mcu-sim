@@ -413,6 +413,7 @@ biblioteca-comprueba: $(MCUSIM) exporta-mcu-comprueba
 	 { echo "biblioteca/mcus NO esta al dia: make biblioteca-mcus"; exit 1; }
 	$(PYTHON) biblioteca/herramientas/deriva_familias.py --comprueba
 	$(PYTHON) biblioteca/herramientas/genera_logica.py --comprueba
+	$(PYTHON) biblioteca/herramientas/dibuja_logica.py --comprueba
 
 # LO QUE EL MODELO SABE DE LOS PINES DE CADA MCU (fase B2 del mismo analisis):
 # `mcu-sim --exporta-mcu TIPO` de los 65, cada uno en
@@ -435,7 +436,7 @@ exporta-mcu-comprueba: $(MCUSIM)
 # acaba en src/build/, que git no ve. Es lo mismo que llevan los paquetes del
 # CI.
 #   make datos B=/c/build/mcu-sim
-DATOS := $(wildcard placas/*.xml placas/*.svg) \
+DATOS := $(wildcard placas/*.xml placas/*.svg placas/logica/*.xml placas/logica/*.svg) \
          $(wildcard verif/fw/*.bin verif/fw/*/*.bin) \
          $(wildcard verif/fw/*/LICENSE*) \
          biblioteca/LEEME.md \
@@ -938,12 +939,14 @@ logica: $(LOGICAP)
 	$(LOGICAP)
 
 # La tabla de la pieza (parts/logica_tabla.h), desde biblioteca/fuentes/ti/
-# logica: los .datos de las familias y funciones.xml. Se versiona, como
-# parts/perfiles_conector.h; `biblioteca-comprueba` mira que este al dia.
+# logica: los .datos de las familias y funciones.xml; y (L2) una placa por
+# chip con su dibujo, en placas/logica. Se versionan, como
+# parts/perfiles_conector.h; `biblioteca-comprueba` mira que esten al dia.
 #   make biblioteca-logica
 biblioteca-logica:
 	$(PYTHON) biblioteca/herramientas/deriva_familias.py
 	$(PYTHON) biblioteca/herramientas/genera_logica.py
+	$(PYTHON) biblioteca/herramientas/dibuja_logica.py
 
 # LA INTEROPERABILIDAD DEL PUENTE UART (fase D6 de doc/analisis_puente_serie.md
 # §10): el `mcu-sim` de verdad, con `placas/vcp_rfc2217.xml` y `vcp_demo`,

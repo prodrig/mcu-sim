@@ -5,8 +5,11 @@
 ficha eléctrica de ocho familias, transcrita de los datasheets de TI y
 contrastada con sus PDF (`doc/fuentes.md` §5). **L1 hecha** (§10): la pieza
 `Logica` con las 16 funciones del nivel A en las 8 familias, y su prueba,
-`make logica`. Hay una muestra de los dibujos, y el guion que los genera, en
-`doc/logica_7400/` (§6).
+`make logica`. **L2 hecha** (§11): una placa por chip en `placas/logica/`,
+con el dibujo de su función, y su comprobación en `make gui-sistema` (C24). Lo
+siguiente es L3, en `mcu-sim-gui`. La muestra del análisis sigue en
+`doc/logica_7400/` (§6); el generador de verdad es
+`src/biblioteca/herramientas/dibuja_logica.py`.
 
 ## 1. La pregunta
 
@@ -420,7 +423,7 @@ En `mcu-sim-gui` habría que documentarlo en su `doc/analisis-uso-ilustraciones.
 | :--- | :--- | :--- |
 | L0 | La ficha de las familias contra las hojas de datos (umbrales, VOL/VOH, IIL, tolerancia a 5 V, tpd), empezando por las ocho de un laboratorio: LS, ALS, HC, HCT, AC, ACT, AHC y LVC. Las fuentes, en `doc/fuentes.md` | Una tabla revisada. **Hecha** (§3.1), transcrita a mano y contrastada con los PDF |
 | L1 | La pieza `Logica` con el nivel A: puertas, colector abierto, Schmitt y tri-estado (125, 126); la parte eléctrica de la familia; el retardo inercial; el observable `nivel` | Las tablas de verdad, exhaustivas; LS → HC falla y LS → HCT no; LVC con 5 V; entrada al aire; el SR de dos NAND. **Hecha** (§10) |
-| L2 | `dibuja_logica.py` en la biblioteca, desde las fichas; una placa por chip; el grupo de `make gui-sistema` que comprueba que cada terminal y cada bit interno tienen su elemento | Los dibujos del nivel A, completos |
+| L2 | `dibuja_logica.py` en la biblioteca, desde las fichas; una placa por chip; el grupo de `make gui-sistema` que comprueba que cada terminal y cada bit interno tienen su elemento | Los dibujos del nivel A, completos. **Hecha** (§11) |
 | L3 | En `mcu-sim-gui`: el efecto `nivel` y el «≈» | Píxeles, con muestras falsas; la prueba cruzada con un 7400 en un `<sistema>` |
 | L4 | El nivel B: el evaluador de expresiones y sus fichas | Tablas de verdad, exhaustivas |
 | L5 | El nivel C: las primitivas y los chips | Cada chip contra el cronograma de su hoja de datos; el 393 con un decodificador detrás, para ver los estados falsos |
@@ -491,6 +494,35 @@ el XML de una placa por chip (L2) suelde las patillas del DIP por número.
 función existe en qué familia (hoy se puede pedir un 74LVC132), el 01, 07,
 09, 12, 21, 30 y 266 (no se transcribieron sus hojas) y el consumo del chip
 en su VCC.
+
+## 11. Lo hecho en L2
+
+**03-12-2026.** Una placa por chip, con el dibujo de su función, como
+proponían §6.3 y §6.4.
+
+| Qué | Dónde |
+| :--- | :--- |
+| El generador | `src/biblioteca/herramientas/dibuja_logica.py`: lee `funciones.xml` y escribe, por función y familia, la placa y su dibujo. Por omisión, la familia HC; `--familias HC,LS` para otras. `--comprueba` dice si lo versionado está al día |
+| Las placas | `src/placas/logica/74hc00.xml` … `74hc132.xml`, 16, cada una con su `.svg`. **Generadas**, y versionadas: `make biblioteca-logica` las rehace y `make biblioteca-comprueba` las mira |
+| Un ejemplo | `src/placas/logica_banco.xml`: el 74HC00 en un `<sistema>` con una fuente de 5 V, dos pulsadores en 1A y 1B, un LED en 1Y y las otras entradas a masa |
+| La comprobación | C24 de `make gui-sistema`: al día con `funciones.xml`, una placa por función, cada una valida sin un aviso y con su dibujo, cada dibujo con `U1`, `J1`, las 14 `J1.n` y el `U1.<patilla>` de cada señal; el banco valida, enciende su LED, y el catálogo de la ventana da los 15 observables del chip |
+
+**La placa** es un `Conector` `J1` de 14 patillas —por su número: un nombre
+de pin de conector tiene que empezar por letra, y `1A` no— y la `Logica`
+`U1` soldada a sus nodos, `J1.1` … `J1.14`. Las NC no se sueldan, pero sí
+salen en el conector y en el dibujo. No lleva alimentación: un chip suelto no
+la tiene, y quien lo monte la pone, como en `logica_banco.xml`.
+
+**El dibujo** es el de la muestra de §6, con lo que le faltaba: la entrada
+de habilitación de los 125 y 126, por arriba, con su burbuja si es activa a
+nivel bajo; las patillas NC y las de alimentación, abajo, para que el
+conector esté entero; y el conector como grupo, `J1`, con sus patillas
+dentro. Lo que la ventana pintará sobre `U1.<patilla>` es la fase L3.
+
+**Lo que no hace:** las placas de otras familias no se versionan (se generan
+con `--familias`, o cambiando el `ref=`; el dibujo solo cambia de rótulo); el
+dibujo de bloque para los niveles B y C (el del 595 de la muestra de §6) llega
+con L4 y L5.
 
 ## Fuentes
 

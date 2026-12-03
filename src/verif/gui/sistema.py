@@ -80,6 +80,12 @@
 #       visible y cada pin de sus tiras, con su id; y en T_PLACA, los pines
 #       de las tiras van a nodos como GPIO8, sin nada de la forma Pxn.
 #
+#   C24 los chips de la serie 7400 (L2 de doc/analisis_logica_7400.md): una
+#       placa por chip en placas/logica, al dia con funciones.xml, cada una
+#       valida, con su dibujo, sus patillas J1.n y el hilo U1.<patilla> de
+#       cada senal; y placas/logica_banco.xml, el 74HC00 con su banco, que
+#       enciende un LED y deja ver sus niveles en el catalogo.
+#
 #   make -f Makefile.mcu-sim gui-sistema
 #   python3 verif/gui/sistema.py [--sim build/mcu-sim]
 #
@@ -1355,13 +1361,13 @@ def c18_acodado(sim, cp):
 PLACAS_TI = ("msp_exp432p401r", "msp_exp432e401y", "boostxl_edumkii")
 
 
-def piezas_sin_dibujo(nombre):
+def piezas_sin_dibujo(nombre, carpeta="placas"):
     """Las piezas visibles y los pines de conector del XML que el SVG no tiene.
     Con expresiones regulares y no con ElementTree: los comentarios de las
     placas llevan `--valida`, que un analizador estricto rechaza"""
-    with open(os.path.join(SRC, "placas", nombre + ".svg"), encoding="utf-8") as f:
+    with open(os.path.join(SRC, carpeta, nombre + ".svg"), encoding="utf-8") as f:
         ids = set(re.findall(r'id="([^"]+)"', f.read()))
-    with open(os.path.join(SRC, "placas", nombre + ".xml"), encoding="utf-8") as f:
+    with open(os.path.join(SRC, carpeta, nombre + ".xml"), encoding="utf-8") as f:
         x = re.sub(r"<!--.*?-->", "", f.read(), flags=re.S)
     falta = []
     for tipo, id_, attrs in re.findall(r'<componente\s+tipo="(\w+)"\s+id="([^"]+)"([^>]*)>', x):
@@ -1623,6 +1629,62 @@ def c23_msp430(sim, cp):
           "placas/msp432_programa_g2553.xml (la P401R programa a la G2ET por SBW) valida")
 
 
+# ---------------------------------------------------------------------------
+# C24
+# ---------------------------------------------------------------------------
+def c24_logica(sim, cp):
+    grupo("C24 Los chips de la serie 7400: una placa por chip, con el dibujo de su funcion (L2)")
+    carpeta = os.path.join(SRC, "placas", "logica")
+    rc = subprocess.run([sys.executable, os.path.join(SRC, "biblioteca", "herramientas", "dibuja_logica.py"),
+                         "--comprueba"], capture_output=True, text=True)
+    check(rc.returncode == 0, "placas/logica esta al dia con funciones.xml (dibuja_logica.py --comprueba) %s"
+          % (rc.stdout + rc.stderr).strip())
+    fun = ET.parse(os.path.join(SRC, "biblioteca", "fuentes", "ti", "logica", "funciones.xml")).getroot()
+    senales = {}
+    for f in fun.findall("funcion"):
+        n = []
+        for g in f.findall("puerta"):
+            n += [x.split(":")[0] for x in g.get("entradas").split()] + [g.get("salida").split(":")[0]]
+            if g.get("oe"):
+                n.append(g.get("oe").split(":")[0])
+        senales[f.get("ref")] = n
+    placas = sorted(x[:-4] for x in os.listdir(carpeta) if x.endswith(".xml"))
+    check(len(placas) == len(senales), "una placa por funcion: %d" % len(placas))
+    mal_valida, mal_ids, mal_hilos = [], [], []
+    for n in placas:
+        rc, out, err = corre(sim, ["placas/logica/%s.xml" % n, "--valida"])
+        if not (rc == 0 and ("placa '%s': SIN MCU, 2 componentes" % n) in out and "0 avisos" in out
+                and ("dibujo: %s.svg (" % n) in out):
+            mal_valida.append(n)
+        f = piezas_sin_dibujo(n, os.path.join("placas", "logica"))
+        if f:
+            mal_ids.append("%s: %s" % (n, f))
+        with open(os.path.join(carpeta, n + ".svg"), encoding="utf-8") as fh:
+            ids = set(re.findall(r'id="([^"]+)"', fh.read()))
+        ref = re.sub(r"^74[a-z]+", "", n)
+        falta = [s for s in senales.get(ref, ["?"]) if "U1.%s" % s not in ids]
+        if falta:
+            mal_hilos.append("%s: %s" % (n, falta))
+    check(not mal_valida, "cada placa valida sin un aviso, SIN MCU, con su dibujo (fallan: %s)" % mal_valida)
+    check(not mal_ids, "cada dibujo tiene U1, J1 y las 14 patillas J1.n (faltan: %s)" % mal_ids)
+    check(not mal_hilos, "y el hilo U1.<patilla> de cada patilla con senal, donde la ventana pintara "
+          "su nivel (faltan: %s)" % mal_hilos)
+    # El banco: el 74HC00 alimentado, con dos pulsadores y un LED
+    rc, out, err = corre(sim, ["placas/logica_banco.xml", "--valida"])
+    check(rc == 0 and "sistema 'logica-banco': 2 placas: U (74hc00), B (banco)" in out and
+          "0 avisos" in out and "dibujo U: 74hc00.svg (" in out,
+          "placas/logica_banco.xml: el chip y su banco, sin un aviso, con el dibujo del chip")
+    rc, out, err = corre(sim, ["placas/logica_banco.xml", "--ms=20"])
+    check(rc == 0 and "LED B/LD1 en B/y: encendido" in out,
+          "y simulando: con 1A y 1B a 0, la NAND da 1 y el LED se enciende")
+    placa, cat = catalogo_de(sim, ["placas/logica_banco.xml"])
+    pz = [x for x in ET.fromstring(cat).iter("pieza") if x.get("id") == "U/U1"] if cat else []
+    obs = [(o.get("nombre"), o.get("unidad")) for o in pz[0].findall("observable")] if pz else []
+    check(len(obs) == 15 and obs[0] == ("1A", "nivel") and ("1Y", "nivel") in obs and
+          [o[0] for o in obs[-3:]] == ["VCC", "fuera_de_rango", "sobretension"],
+          "en el catalogo, U/U1 deja ver sus 12 patillas con unidad nivel, VCC y las dos alarmas")
+
+
 def main():
     a = argparse.ArgumentParser(description="conectores y sistemas de placas")
     exe = "build/mcu-sim.exe" if os.name == "nt" else "build/mcu-sim"
@@ -1657,6 +1719,7 @@ def main():
         c21_motores(sim, cp)
         c22_esp(sim, cp)
         c23_msp430(sim, cp)
+        c24_logica(sim, cp)
     finally:
         cp.borra()
     return ventana.resumen("SISTEMA")
