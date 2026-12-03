@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 # =============================================================================
-# descarga_logica.py — Baja a doc/refs/logica/ los documentos de la fase L0
-# de doc/analisis_logica_7400.md: los datasheets de TI de los que salen los
-# .datos de fuentes/ti/logica/, las hojas HC de las funciones del nivel A (el
-# patillaje de funciones.xml, en funciones/) y la pagina de Electronics Notes
-# de la que salio la primera tabla. doc/refs/ no se versiona (.gitignore); el indice esta en
-# doc/fuentes.md §5.
+# descarga_logica.py — Baja a doc/refs/logica/ los documentos de
+# doc/analisis_logica_7400.md: los datasheets de TI del 00 de cada familia,
+# de los que salen los .datos de fuentes/ti/logica/ (L0), y la pagina de
+# Electronics Notes de la que salio la primera tabla; y, en funciones/, las
+# hojas HC de las funciones de los niveles A (L1), B (L4) y C (L5), de las
+# que sale el patillaje de funciones.xml. doc/refs/ no se versiona
+# (.gitignore); el indice esta en doc/fuentes.md §5.
 #
-#   python3 descarga_logica.py [CARPETA] [--solo-L5]  (por omision, ../../../doc/refs/logica)
+#   python3 descarga_logica.py [CARPETA] [--solo-L4] [--solo-L5]
 #
-# --solo-L5 baja solo las hojas del nivel C (fase L5).
+# CARPETA, por omision ../../../doc/refs/logica. --solo-L4 y --solo-L5 bajan
+# solo las hojas de esa fase (los niveles B y C); se pueden dar las dos.
+# Todas son de TI: Nexperia no deja bajar sus hojas fuera de un navegador.
 #
 # No sobrescribe lo que ya esta. Si un sitio rechaza la descarga, lo dice y
 # sigue con los demas.
@@ -20,56 +23,54 @@ import urllib.request
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
-SOLO_L5 = "--solo-L5" in sys.argv
+# --solo-L4, --solo-L5 (se pueden dar los dos): solo las hojas de esa fase
+SOLO = {a[len("--solo-"):] for a in sys.argv[1:] if a.startswith("--solo-")}
 DESTINO = ARGS[0] if ARGS else os.path.normpath(
     os.path.join(AQUI, "..", "..", "..", "doc", "refs", "logica"))
 
 TI = "https://www.ti.com/lit/ds/symlink/%s.pdf"
+
+
+def _ti(fase, *partes):
+    """Las hojas de TI de unas funciones, en funciones/<parte>.pdf."""
+    return [(fase, "funciones/%s.pdf" % x, TI % x) for x in partes]
+
+
+# (fase, fichero, direccion). Todo de TI: Nexperia contesta 403 a lo que no
+# baja un navegador, asi que sus hojas no se piden.
 DOCUMENTOS = [
-    ("sn74ls00.pdf", TI % "sn74ls00"),      # SDLS025D
-    ("sn74als00a.pdf", TI % "sn74als00a"),  # SDAS187A
-    ("sn74hc00.pdf", TI % "sn74hc00"),      # SCLS181H
-    ("sn74hct00.pdf", TI % "sn74hct00"),    # SCLS062F
-    ("sn74ac00.pdf", TI % "sn74ac00"),      # SCAS524G
-    ("sn74act00.pdf", TI % "sn74act00"),    # SCAS523F
-    ("sn74ahc00.pdf", TI % "sn74ahc00"),    # SCLS227M
-    ("sn74lvc00a.pdf", TI % "sn74lvc00a"),  # SCAS279U
-    # Las hojas de las funciones del nivel A (L1): el patillaje de funciones.xml
-] + [("funciones/sn74hc%s.pdf" % f, TI % ("sn74hc%s" % f)) for f in (
-    "02", "03", "04", "05", "08", "10", "11", "14", "20", "27", "32", "86", "125", "126", "132")] + [
-    # Las del nivel B (L4): las de TI y, donde su texto no da el patillaje
-    # limpio, la «Pin description» de la de Nexperia
-] + [("funciones/sn74hc%s.pdf" % f, TI % ("sn74hc%s" % f)) for f in (
-    "42", "85", "138", "139", "151", "153", "157", "244", "245", "541")] + [
-    ("funciones/cd74hc280.pdf", TI % "cd74hc280"),
-    ("funciones/cd74hc283.pdf", TI % "cd74hc283"),
-    ("funciones/sn74ls283.pdf", TI % "sn74ls283"),
-] + [("funciones/nexperia_74hc_hct%s.pdf" % f,
-      "https://assets.nexperia.com/documents/data-sheet/74HC_HCT%s.pdf" % f) for f in (
-    "85", "139", "151", "153", "157", "244", "245", "280", "541")] + [
-    ("funciones/nexperia_74hc158.pdf", "https://assets.nexperia.com/documents/data-sheet/74HC158.pdf"),
-] + [
-] + [
-    # Las del nivel C (L5), de TI; la del 573 es la SN74HC573A. (Las de
-    # Nexperia no: rechazan, con un 403, lo que no baja un navegador)
-] + [("funciones/sn74hc%s.pdf" % f, TI % ("sn74hc%s" % f)) for f in (
-    "74", "112", "164", "165", "174", "273", "373", "374", "573a", "574", "595", "161", "163",
-    "393")] + [
-    ("funciones/cd74hc4017.pdf", TI % "cd74hc4017"),
-] + [
-    ("electronics-notes_7400-families.html",
+    # Las del 00 de cada familia (L0): la ficha electrica
+    ("L0", "sn74ls00.pdf", TI % "sn74ls00"),      # SDLS025D
+    ("L0", "sn74als00a.pdf", TI % "sn74als00a"),  # SDAS187A
+    ("L0", "sn74hc00.pdf", TI % "sn74hc00"),      # SCLS181H
+    ("L0", "sn74hct00.pdf", TI % "sn74hct00"),    # SCLS062F
+    ("L0", "sn74ac00.pdf", TI % "sn74ac00"),      # SCAS524G
+    ("L0", "sn74act00.pdf", TI % "sn74act00"),    # SCAS523F
+    ("L0", "sn74ahc00.pdf", TI % "sn74ahc00"),    # SCLS227M
+    ("L0", "sn74lvc00a.pdf", TI % "sn74lvc00a"),  # SCAS279U
+    ("L0", "electronics-notes_7400-families.html",
      "https://www.electronics-notes.com/articles/electronic_components/"
      "logic-ic-families-technologies/7400-series-families-technologies-summary.php"),
-]
+] + _ti(  # Las funciones del nivel A (L1): el patillaje de funciones.xml
+    "L1", *("sn74hc" + f for f in (
+        "02", "03", "04", "05", "08", "10", "11", "14", "20", "27", "32", "86", "125", "126",
+        "132"))
+) + _ti(  # Las del nivel B (L4); el 158 en HC es la SN74HC158
+    "L4", *("sn74hc" + f for f in (
+        "42", "85", "138", "139", "151", "153", "157", "158", "244", "245", "541")),
+    "cd74hc280", "cd74hc283", "sn74ls283"
+) + _ti(  # Las del nivel C (L5); la del 573 es la SN74HC573A
+    "L5", *("sn74hc" + f for f in (
+        "74", "112", "164", "165", "174", "273", "373", "374", "573a", "574", "595", "161",
+        "163", "393")),
+    "cd74hc4017"
+)
 
 
 def main():
     os.makedirs(DESTINO, exist_ok=True)
     mal = 0
-    # --solo-L5: las hojas del nivel C, nada mas (para bajarlas a otra carpeta)
-    docs = [d for d in DOCUMENTOS if not SOLO_L5 or any(
-        x in d[0] for x in ("hc74.", "112", "164", "165", "174", "273", "373", "374", "573",
-                            "574", "595", "161", "163", "393", "4017"))]
+    docs = [(n, u) for fase, n, u in DOCUMENTOS if not SOLO or fase in SOLO]
     for nombre, url in docs:
         ruta = os.path.join(DESTINO, nombre)
         os.makedirs(os.path.dirname(ruta), exist_ok=True)

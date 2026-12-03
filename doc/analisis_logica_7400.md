@@ -794,7 +794,7 @@ por salida en vez de puertas (§4.2).
   `CLKINH`; las salidas 0-9 del 4017, `Q0`-`Q9`. El contraste cambió los
   nombres del 393 (`1CLK`, `2CLK`) y del 4017 (`CP`, `CE`, `TC`, los de la
   CD74HC4017). `QH'` del 595 se queda: en el dibujo es `U1.QHp`. Los PDF:
-  `descarga_logica.py --solo-L5`.
+  `descarga_logica.py --solo-L5` (y `--solo-L4`, las del nivel B).
 * **La prueba**: el grupo 10 de `make logica` lleva cada una de las 15
   funciones, en las 8 familias, por 300 pasos al azar -los datos y las
   asíncronas en uno, un reloj en el siguiente- contra un **oráculo** con

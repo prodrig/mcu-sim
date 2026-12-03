@@ -1299,7 +1299,9 @@ Del nivel B (L4):
   llaman con cifras) y el **181** (la ALU);
 * la **carga TTL** de una patilla de ida y vuelta (las del 245 en LS y ALS);
 * la X **pesimista** de un multiplexor: con la selección en X y los dos datos
-  a 1, la salida es X, y la de un chip sería 1 (falta el término de consenso).
+  a 1, la salida es X, y la de un chip sería 1 (falta el término de consenso);
+* **contrastar el patillaje** con los PDF de TI (`descarga_logica.py
+  --solo-L4`, `doc/fuentes.md` §5).
 
 Del nivel C (L5, análisis §17): los tiempos de preparación y mantenimiento,
 la anchura mínima de un pulso, la corrección de estados del 4017 y el 75,

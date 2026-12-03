@@ -310,7 +310,7 @@ su función (las entradas de datos I0-I7 de Nexperia son D0-D7 de TI, etc.).
 | 151 | SN74HC151, SCLS110F (2022) | Nexperia 74HC/HCT151 | La lectura de la de TI daba D4 en la 1: era la extracción; Nexperia, D3 (I3) en la 1 y D0 (I0) en la 4, como siempre |
 | 153 | SN74HC153, SCLS112E (2022) | Nexperia 74HC/HCT153 | |
 | 157 | SN74HC157, SCLS113F (2025) | la misma, y Nexperia | La selección, A/B en TI, aquí S |
-| 158 | — (TI no lo hace en HC) | Nexperia 74HC158 | El mismo patillaje que el 157 |
+| 158 | SN74HC158, SCLS296D (2003); se creyó que TI no lo hacía en HC | Nexperia 74HC158 | El mismo patillaje que el 157 |
 | 244 | SN74HC244, SCLS130I (2026) | la misma; Nexperia numera 0-3 | |
 | 245 | SN74HC245, SCLS131F (2022) | la misma, y Nexperia | |
 | 280 | CD74HC280, SCHS175D (2003) | Nexperia 74HC/HCT280 | Entradas A-I (las del SN74LS280), salidas EVEN y ODD (Σ) |
@@ -320,6 +320,13 @@ su función (las entradas de datos I0-I7 de Nexperia son D0-D7 de TI, etc.).
 Las tablas de función de Nexperia (85, 151, 158, 245, 280, 541) son las que
 reproduce el oráculo de `make logica` (grupo 9). El 147 y el 148 (nombres de
 solo cifras en las entradas) y el 181 (la ALU) quedan para después.
+
+**Pendiente: contrastar el patillaje de L4 con los PDF de TI**, como el del
+283 y el de L5: las de Nexperia no se dejan bajar fuera de un navegador
+(HTTP 403), así que el guion ya no las pide, y las de TI de las 13
+funciones —con la SN74HC158— se bajan con
+
+    python3 src/biblioteca/herramientas/descarga_logica.py CARPETA --solo-L4
 
 **Las funciones del nivel C (L5).** Se escribieron el 03-12-2026 con la
 «Pin description» de Nexperia de cada una, leída con la herramienta de
