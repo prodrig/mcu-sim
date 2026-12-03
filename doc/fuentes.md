@@ -320,3 +320,15 @@ su función (las entradas de datos I0-I7 de Nexperia son D0-D7 de TI, etc.).
 Las tablas de función de Nexperia (85, 151, 158, 245, 280, 541) son las que
 reproduce el oráculo de `make logica` (grupo 9). El 147 y el 148 (nombres de
 solo cifras en las entradas) y el 181 (la ALU) quedan para después.
+
+**Las funciones del nivel C (L5).** Leídas con la herramienta de lectura web
+el 03-12-2026: el patillaje, de la «Pin description» de Nexperia de cada
+una (74HC/HCT74, 112, 164, 165, 174, 273, 373, 374, 573, 574, 595, 74HC161,
+74HC/HCT163, 393 y 4017), con sus tablas de función, que reproduce el
+oráculo del grupo 10 de `make logica`; los nombres, de TI: SN74HC74
+(SCLS094F, 2021), SN74HC161 (SCLS297D, 2003), SN74HC165 (SCLS116H, 2015),
+SN74HC393 (SCLS143E, 2024) y, por su nombre, las demás SN74HC y la
+CD74HC4017. El 393 llama 1CLK y 2CLK a sus relojes (no 1A). Los PDF se bajan
+con `descarga_logica.py --solo-L5`; la red desde la que se hizo L5 no llega
+ni a `ti.com` ni a `nexperia.com`, así que **el patillaje está pendiente de
+contrastar con las copias**, como el del 283.

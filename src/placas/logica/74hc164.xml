@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- =========================================================================
+     74HC164: Registro de desplazamiento de 8 bits, entrada serie y salida paralelo.
+
+     UNA PLACA POR CHIP (doc/analisis_logica_7400.md, fases L2 y L4): el conector J1
+     son las 14 patillas del DIP, por su numero -J1.14 es VCC y J1.7 GND-, y la
+     pieza Logica U1 esta soldada a ellas. No lleva alimentacion: se enchufa en
+     un <sistema>, con un <hilo> de cada patilla que se use. El dibujo,
+     74hc164.svg, es el de la funcion: cada patilla con senal, U1.<nombre>, y la
+     punta de cada hilo, J1.<n>. Otra familia es la misma placa con otro ref=.
+
+     Lo escribe biblioteca/herramientas/dibuja_logica.py: no se edita a mano.
+     ========================================================================= -->
+<placa nombre="74hc164">
+  <componente tipo="Conector" id="J1" filas="1" columnas="14"/>
+  <componente tipo="Logica" id="U1" ref="74HC164">
+    <pin nombre="1" nodo="J1.1"/>   <!-- A -->
+    <pin nombre="2" nodo="J1.2"/>   <!-- B -->
+    <pin nombre="3" nodo="J1.3"/>   <!-- QA -->
+    <pin nombre="4" nodo="J1.4"/>   <!-- QB -->
+    <pin nombre="5" nodo="J1.5"/>   <!-- QC -->
+    <pin nombre="6" nodo="J1.6"/>   <!-- QD -->
+    <pin nombre="7" nodo="J1.7"/>   <!-- GND -->
+    <pin nombre="8" nodo="J1.8"/>   <!-- CLK -->
+    <pin nombre="9" nodo="J1.9"/>   <!-- CLR -->
+    <pin nombre="10" nodo="J1.10"/> <!-- QE -->
+    <pin nombre="11" nodo="J1.11"/> <!-- QF -->
+    <pin nombre="12" nodo="J1.12"/> <!-- QG -->
+    <pin nombre="13" nodo="J1.13"/> <!-- QH -->
+    <pin nombre="14" nodo="J1.14"/> <!-- VCC -->
+  </componente>
+</placa>

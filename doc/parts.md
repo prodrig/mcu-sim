@@ -3681,7 +3681,13 @@ sus patillas, y no son piezas aparte. Dos ejes que no se mezclan:
   decimal), 85 (comparador de 4 bits), 138 y 139 (decodificadores), 151, 153,
   157 y 158 (multiplexores), 244 y 541 (buffers de tres estados), 245
   (transceptor), 280 (paridad) y 283 (sumador)—: una **ecuación** por salida
-  sobre las entradas, con su habilitación si es de tres estados.
+  sobre las entradas, con su habilitación si es de tres estados. Del
+  **nivel C** (fase L5), lo secuencial —74 y 112 (biestables D y JK), 164,
+  165 y 595 (registros de desplazamiento), 174 y 273 (registros D con
+  borrado), 373 y 573 (cerrojos de tres estados), 374 y 574 (registros de
+  tres estados), 161 y 163 (contadores síncronos), 393 (contador asíncrono)
+  y 4017 (contador Johnson de décadas)—: las mismas ecuaciones con
+  **estado**, biestables y cerrojos.
 
 Las dos llegan a la pieza en `parts/logica_tabla.h`, que escribe
 `biblioteca/herramientas/genera_logica.py` (`make biblioteca-logica`;
@@ -3812,11 +3818,23 @@ propia de las Schmitt, los tiempos de habilitación de los 125 y 126 de la
 hoja (tPZH, tPZL, tPHZ, tPLZ: sin `<retardo>`, usa tPLH, tPHL y el mayor), el
 retardo propio de cada función (usa el del 00), la corriente de cortocircuito de una salida, la lista
 de qué función existe en qué familia, la carga TTL de una patilla de ida y
-vuelta (las del 245 LS), el 147, el 148 y el 181, y lo secuencial: los
-registros y contadores son la fase L5.
+vuelta (las del 245 LS), el 147, el 148 y el 181, y del nivel C los
+tiempos de preparación y mantenimiento (setup, hold) y la anchura mínima de
+un pulso.
 
-**Una placa por chip** (fases L2 y L4): `placas/logica/74hc00.xml` y las
-otras 28 funciones en HC son un `Conector` `J1` de 14, 16 o 20 patillas —las
+**El estado del nivel C**: un biestable o un cerrojo vale **X** al encender
+hasta que un borrado, una carga o un flanco lo fija, y se pierde al apagar.
+Todos los de un chip cambian a la vez con lo de antes del flanco (un
+registro de desplazamiento avanza un bit, no ocho). Las etapas de un
+contador asíncrono (393) cambian una tras otra, con el retardo de la
+familia: entre medias se ven los estados falsos. Nombres cambiados: la Q
+negada es `QN`; `SH/LD` y `CLK INH` del 165, `SH_LD` y `CLKINH`; las salidas
+0-9 del 4017, `Q0`-`Q9`, y su `CLOCK`, `CLOCK INHIBIT` y `CARRY OUT`, `CLK`,
+`CLKINH` y `CO`. El registro de desplazamiento del 595 (y el del 165) se ve:
+`SR0`-`SR7`, las casillas de su dibujo.
+
+**Una placa por chip** (fases L2, L4 y L5): `placas/logica/74hc00.xml` y las
+otras 43 funciones en HC son un `Conector` `J1` de 14, 16 o 20 patillas —las
 del DIP, por su número— con la `Logica` `U1` soldada a ellas, sin alimentación: se enchufan
 en un `<sistema>` con un `<hilo>` por patilla que se use. Su dibujo es el de
 la **función**: cada puerta con su símbolo o, en el nivel B, un bloque con
@@ -3835,8 +3853,11 @@ del nivel A en las 8 familias, los casos de arriba, el retardo inercial, el
 biestable de dos NAND, la alimentación, lo que se observa, la placa en XML,
 los `<retardo>` y, del nivel B, las 13 funciones en las 8 familias con
 **todas** sus combinaciones de entrada (132 224) contra un oráculo escrito
-aparte de las ecuaciones, la X en tres valores y la Z de un 244. Las placas
-de chip y el banco, en C24 de `make gui-sistema`.
+aparte de las ecuaciones, la X en tres valores y la Z de un 244; y del
+nivel C, las 15 funciones en las 8 familias, 300 pasos al azar cada una
+contra un oráculo con estado, la X al encender y los estados falsos de un
+393 con un decodificador detrás. Las placas de chip y el banco, en C24 de
+`make gui-sistema`.
 
 ---
 

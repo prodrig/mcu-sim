@@ -28,6 +28,8 @@
 // Código de salida 0 si todo va bien.
 // =============================================================================
 #include <systemc>
+#include <algorithm>
+#include <cstdlib>
 #include <cmath>
 #include <cstdio>
 #include <map>
@@ -126,7 +128,8 @@ struct Montaje {
     std::vector<std::unique_ptr<Chip>> tabla;   // familia x funcion
     std::unique_ptr<Chip> ls_a, hc_b, hct_b, hc_tip, lvc_a, hc_c, lvc_d, hc33_d,
         hc_aire, ls_aire, hc_t, sr, hc_pot, hc_osc, hc14, ls03, ls_t, ac_t, ac_t2, hc_t3,
-        r125, r_comodin, r_x, r_escala, r_sin_escala, r_pin_tpd, r_pieza, r_dos, b138, b244;
+        r125, r_comodin, r_x, r_escala, r_sin_escala, r_pin_tpd, r_pieza, r_dos, b138, b244,
+        c74, c595, c393, c138;
     std::vector<std::unique_ptr<Chip>> carga;   // las 20 entradas LS
     std::unique_ptr<Chip> ls_fan;
     analog_net_if *n_ls, *n_fan, *n_lvc, *n_bus;
@@ -243,6 +246,17 @@ static void monta() {
         o.retardos = {rp(1, 0, {{"tphl", 9}}), rp(2, 0, {{"tphl", 4}})};
         M->r_dos.reset(new Chip("RDOS", "74HC00", 5.0, false, o));
     }
+    // El nivel C: un 74, un 595, y el 393 con un 74AC138 detrás (1QA, 1QB y
+    // 1QC del 393, patillas 3, 4 y 5, a A, B y C del 138, 1, 2 y 3)
+    M->c74.reset(new Chip("C74", "74HC74", 5.0, false));
+    M->c595.reset(new Chip("C595", "74HC595", 5.0, false));
+    {
+        analog_net_if* qa = nodo();
+        analog_net_if* qb = nodo();
+        analog_net_if* qc = nodo();
+        M->c393.reset(new Chip("C393", "74HC393", 5.0, false, {}, {}, Fuera{{3, qa}, {4, qb}, {5, qc}}));
+        M->c138.reset(new Chip("C138", "74AC138", 5.0, false, {}, {}, Fuera{{1, qa}, {2, qb}, {3, qc}}));
+    }
     // El nivel B, sueltos
     M->b138.reset(new Chip("B138", "74HC138", 5.0, false));
     M->b244.reset(new Chip("B244", "74HC244", 5.0, false));
@@ -281,6 +295,7 @@ SC_MODULE(Estimulo) {
         observables();
         por_pin();
         nivel_b();
+        nivel_c();
         sc_core::sc_stop();
     }
 
@@ -482,6 +497,11 @@ SC_MODULE(Estimulo) {
         }
         return y;
     }
+    static bool es_c(const FuncionLogica& f) {
+        for (unsigned k = 0; k < f.n_ecuaciones; ++k)
+            if (f.ecuaciones[k].tipo) return true;
+        return false;
+    }
     unsigned patilla(const Chip& c, const std::string& n) {
         for (unsigned p = 1; p <= c.fun->patillas; ++p)
             if (n == c.fun->nombre[p]) return p;
@@ -493,7 +513,7 @@ SC_MODULE(Estimulo) {
         unsigned combos = 0, chips = 0;
         for (auto& cp : M->tabla) {
             Chip& c = *cp;
-            if (!c.fun->n_ecuaciones) continue;
+            if (!c.fun->n_ecuaciones || es_c(*c.fun)) continue;
             ++chips;
             const std::string ref = c.fun->ref;
             std::vector<bool> ent, sal;
@@ -583,6 +603,232 @@ SC_MODULE(Estimulo) {
         t.pon(1, 0);
         wait(1, SC_US);
         comprueba(t.nivel(18) == N1 && t.v(18) > 4.9, "y con 1OE a 0, 1Y1 sigue a 1A1: 5 V");
+    }
+
+    // --- El nivel C (fase L5): un oráculo con estado por función. -1: no se
+    // sabe (el estado al encender, antes de fijarlo): no se compara
+    typedef std::map<std::string, int> Ent;
+    struct EstadoC { std::vector<int> st = std::vector<int>(24, -1); };
+    static int neg(int v) { return v < 0 ? -1 : 1 - v; }
+    static void oraculo_c(const std::string& ref, const Ent& a, const Ent& e, EstadoC& S,
+                          std::map<std::string, int>& y) {
+        auto sube = [&](const std::string& n) { return a.at(n) == 0 && e.at(n) == 1; };
+        auto baja = [&](const std::string& n) { return a.at(n) == 1 && e.at(n) == 0; };
+        auto v = [&](const std::string& n) { return e.at(n); };
+        std::vector<int>& st = S.st;
+        auto cuenta = [&](int base, int bits) {      // st[base..base+bits) como número; -1 si no se sabe
+            int x = 0;
+            for (int k = 0; k < bits; ++k) { if (st[base + k] < 0) return -1; x |= st[base + k] << k; }
+            return x;
+        };
+        auto pon_cuenta = [&](int base, int bits, int x) {
+            for (int k = 0; k < bits; ++k) st[base + k] = x < 0 ? -1 : (x >> k) & 1;
+        };
+        auto oe = [&](int q) { return v("OE") ? 3 : q; };
+        if (ref == "74" || ref == "112") {
+            for (int g = 1; g <= 2; ++g) {
+                const std::string G = std::to_string(g);
+                int& f = st[g];
+                const bool pre = !v(G + "PRE"), clr = !v(G + "CLR");
+                if (pre) f = 1;
+                else if (clr) f = 0;
+                else if (ref == "74" ? sube(G + "CLK") : baja(G + "CLK")) {
+                    if (ref == "74") f = v(G + "D");
+                    else {
+                        const int j = v(G + "J"), k = v(G + "K");
+                        f = j && !k ? 1 : !j && k ? 0 : !j && !k ? f : neg(f);
+                    }
+                }
+                y[G + "Q"] = f;
+                y[G + "QN"] = ref == "74" && pre && clr ? 1 : neg(f);
+            }
+        } else if (ref == "164") {
+            if (!v("CLR")) for (int k = 0; k < 8; ++k) st[k] = 0;
+            else if (sube("CLK")) { for (int k = 7; k > 0; --k) st[k] = st[k - 1]; st[0] = v("A") & v("B"); }
+            for (int k = 0; k < 8; ++k) y[std::string("Q") + char('A' + k)] = st[k];
+        } else if (ref == "165") {
+            const int ca = a.at("CLK") | a.at("CLKINH"), ce = v("CLK") | v("CLKINH");
+            if (!v("SH_LD")) for (int k = 0; k < 8; ++k) st[k] = v(std::string(1, char('A' + k)));
+            else if (ca == 0 && ce == 1) { for (int k = 7; k > 0; --k) st[k] = st[k - 1]; st[0] = v("SER"); }
+            y["QH"] = st[7];
+            y["QHN"] = neg(st[7]);
+        } else if (ref == "174" || ref == "273") {
+            const int n = ref == "174" ? 6 : 8;
+            for (int k = 1; k <= n; ++k) {
+                const std::string K = std::to_string(k);
+                if (!v("CLR")) st[k] = 0;
+                else if (sube("CLK")) st[k] = v(K + "D");
+                y[K + "Q"] = st[k];
+            }
+        } else if (ref == "373" || ref == "573" || ref == "374" || ref == "574") {
+            const bool cerrojo = ref == "373" || ref == "573";
+            for (int k = 1; k <= 8; ++k) {
+                const std::string K = std::to_string(k);
+                if (cerrojo ? v("LE") == 1 : sube("CLK")) st[k] = v(K + "D");
+                y[K + "Q"] = oe(st[k]);
+            }
+        } else if (ref == "595") {
+            // st[0..7] el de desplazamiento; st[8..15] el de salida
+            if (!v("SRCLR")) for (int k = 0; k < 8; ++k) st[k] = 0;
+            else if (sube("SRCLK")) { for (int k = 7; k > 0; --k) st[k] = st[k - 1]; st[0] = v("SER"); }
+            if (sube("RCLK")) for (int k = 0; k < 8; ++k) st[8 + k] = st[k];
+            for (int k = 0; k < 8; ++k) y[std::string("Q") + char('A' + k)] = oe(st[8 + k]);
+            y["QH'"] = st[7];
+        } else if (ref == "161" || ref == "163") {
+            const bool asin = ref == "161";
+            if (asin && !v("CLR")) pon_cuenta(0, 4, 0);
+            else if (sube("CLK")) {
+                if (!asin && !v("CLR")) pon_cuenta(0, 4, 0);
+                else if (!v("LOAD")) pon_cuenta(0, 4, v("A") | v("B") << 1 | v("C") << 2 | v("D") << 3);
+                else if (v("ENP") && v("ENT")) { const int c = cuenta(0, 4); pon_cuenta(0, 4, c < 0 ? -1 : (c + 1) & 15); }
+            }
+            y["QA"] = st[0]; y["QB"] = st[1]; y["QC"] = st[2]; y["QD"] = st[3];
+            const int c = cuenta(0, 4);
+            y["RCO"] = !v("ENT") ? 0 : c < 0 ? -1 : c == 15;
+        } else if (ref == "393") {
+            for (int g = 1; g <= 2; ++g) {
+                const std::string G = std::to_string(g);
+                const int b0 = 4 * g;
+                if (v(G + "CLR")) pon_cuenta(b0, 4, 0);
+                else if (baja(G + "CLK")) { const int c = cuenta(b0, 4); pon_cuenta(b0, 4, c < 0 ? -1 : (c + 1) & 15); }
+                for (int k = 0; k < 4; ++k) y[G + "Q" + char('A' + k)] = st[b0 + k];
+            }
+        } else if (ref == "4017") {
+            const int ca = a.at("CLK") & !a.at("CLKINH"), ce = v("CLK") & !v("CLKINH");
+            int& c = st[0];
+            if (v("MR")) c = 0;
+            else if (ca == 0 && ce == 1 && c >= 0) c = (c + 1) % 10;
+            for (int k = 0; k < 10; ++k) y["Q" + std::to_string(k)] = c < 0 ? -1 : c == k;
+            y["CO"] = c < 0 ? -1 : c < 5;
+        }
+    }
+    // Los relojes de cada función, y lo que vale cada entrada asíncrona sin
+    // hacer nada (casi siempre así, para que se vea contar)
+    static std::vector<std::string> relojes(const std::string& ref) {
+        if (ref == "74" || ref == "112") return {"1CLK", "2CLK"};
+        if (ref == "165" || ref == "4017") return {"CLK", "CLKINH"};
+        if (ref == "373" || ref == "573") return {"LE"};
+        if (ref == "595") return {"SRCLK", "RCLK"};
+        if (ref == "393") return {"1CLK", "2CLK"};
+        return {"CLK"};
+    }
+    static int quieta(const std::string& ref, const std::string& n) {
+        if (ref == "393" && (n == "1CLR" || n == "2CLR")) return 0;
+        if (n == "MR") return 0;
+        if (n == "OE") return 0;
+        if (n == "CLR" || n == "1CLR" || n == "2CLR" || n == "PRE" || n == "1PRE" || n == "2PRE" ||
+            n == "SH_LD" || n == "LOAD" || n == "SRCLR") return 1;
+        return -1;
+    }
+
+    void nivel_c() {
+        grupo("10. El nivel C (L5): cada chip contra un oraculo con estado, 300 pasos al azar");
+        unsigned chips = 0, pasos = 0, comparadas = 0;
+        unsigned semilla = 12345;
+        auto azar = [&]() { semilla = semilla * 1103515245u + 12345u; return (semilla >> 16) & 0x7fff; };
+        for (auto& cp : M->tabla) {
+            Chip& c = *cp;
+            if (!es_c(*c.fun)) continue;
+            ++chips;
+            const std::string ref = c.fun->ref;
+            std::vector<bool> ent, sal;
+            pines_logica(*c.fun, ent, sal);
+            const std::vector<std::string> rel = relojes(ref);
+            Ent a, e;
+            for (unsigned p = 1; p <= c.fun->patillas; ++p)
+                if (ent[p]) { const std::string n = c.fun->nombre[p]; const int q = quieta(ref, n); e[n] = q < 0 ? 0 : q; }
+            for (const auto& x : e) c.pon(patilla(c, x.first), x.second);
+            wait(300, SC_NS);
+            a = e;
+            EstadoC S;
+            std::string fallo;
+            for (unsigned paso = 0; paso < 300 && fallo.empty(); ++paso) {
+                a = e;
+                if (paso % 2 == 0) {
+                    // Los datos, al azar; las asíncronas, casi siempre quietas
+                    for (auto& x : e) {
+                        if (std::find(rel.begin(), rel.end(), x.first) != rel.end()) continue;
+                        const int q = quieta(ref, x.first);
+                        x.second = q >= 0 && azar() % 8 ? q : int(azar() & 1);
+                    }
+                } else {
+                    const std::string& r = rel[azar() % rel.size()];
+                    e[r] = 1 - e[r];
+                }
+                for (const auto& x : e)
+                    if (x.second != a[x.first]) c.pon(patilla(c, x.first), x.second);
+                wait(300, SC_NS);
+                ++pasos;
+                std::map<std::string, int> y;
+                oraculo_c(ref, a, e, S, y);
+                // DEPURA=74HC112: la traza de ese chip, paso a paso (entradas | oraculo/chip)
+                if (getenv("DEPURA") && std::string("74") + c.fam->nombre + ref == getenv("DEPURA")) {
+                    std::printf("   paso %u:", paso);
+                    for (const auto& x : e) std::printf(" %s=%d", x.first.c_str(), x.second);
+                    std::printf(" |");
+                    for (const auto& o : y) std::printf(" %s=%d/%s", o.first.c_str(), o.second, txt(c.nivel(patilla(c, o.first))));
+                    std::printf("\n");
+                }
+                for (const auto& o : y) {
+                    if (o.second < 0) continue;
+                    ++comparadas;
+                    const unsigned char q = c.nivel(patilla(c, o.first));
+                    if (q != o.second && fallo.empty()) {
+                        fallo = " (paso " + std::to_string(paso) + ": " + o.first + " = " + txt(q) +
+                                ", tenia que ser " + txt((unsigned char)o.second) + ", con";
+                        for (const auto& x : e) fallo += " " + x.first + "=" + std::to_string(x.second);
+                        fallo += ")";
+                    }
+                }
+            }
+            if (!fallo.empty()) comprueba(false, std::string("74") + c.fam->nombre + ref + fallo);
+        }
+        char m[220];
+        std::snprintf(m, sizeof m, "%u chips del nivel C (%u familias), %u pasos, %u salidas comparadas: "
+                      "todas como el oraculo", chips, kNFamiliasLogica, pasos, comparadas);
+        comprueba(g_mal == 0 && chips == 15 * kNFamiliasLogica, m);
+
+        // Al encender, un biestable no sabe lo que vale: X hasta fijarlo
+        Chip& d = *M->c74;
+        comprueba(d.nivel(5) == NX && d.nivel(6) == NX, "74HC74 recien encendido, sin PRE ni CLR: 1Q y 1QN, X");
+        d.pon(1, 0);
+        wait(1, SC_US);
+        comprueba(d.nivel(5) == N0 && d.nivel(6) == N1, "con 1CLR a 0, 1Q a 0 y 1QN a 1");
+        d.pon(4, 0);
+        wait(1, SC_US);
+        comprueba(d.nivel(5) == N1 && d.nivel(6) == N1, "y con 1PRE tambien a 0, los dos a 1, como dice la hoja");
+
+        // El 595: su registro de desplazamiento se ve, como casillas
+        const Logica& u = *M->c595->u;
+        std::string nombres;
+        for (unsigned i = 0; i < u.n_observables(); ++i) nombres += std::string(" ") + u.observable(i).nombre;
+        comprueba(nombres.find(" SR0 ") != std::string::npos && nombres.find(" SR7 ") != std::string::npos &&
+                  nombres.find(" ST0 ") == std::string::npos,
+                  "74HC595: SR0 a SR7, el registro de desplazamiento, son observables (las casillas); el de salida, no");
+
+        // Los ESTADOS FALSOS de un contador asíncrono: un 74HC393 con un
+        // 74AC138 detrás. De 3 (011) a 4 (100), QA baja, después QB y
+        // después sube QC: pasa por 2 (010) y por 0 (000)
+        Chip& k = *M->c393;
+        Chip& dec = *M->c138;
+        dec.pon(6, 1); dec.pon(4, 0); dec.pon(5, 0);
+        k.pon(1, 1);
+        k.pon(2, 1);
+        wait(1, SC_US);
+        k.pon(2, 0);
+        for (int i = 0; i < 3; ++i) { k.pon(1, 0); wait(1, SC_US); k.pon(1, 1); wait(1, SC_US); }
+        const bool en3 = dec.nivel(12) == N0;
+        bool y2 = false, y0 = false;
+        k.pon(1, 0);
+        for (int i = 0; i < 160; ++i) {
+            wait(250, sc_core::SC_PS);
+            y2 = y2 || dec.nivel(13) == N0;
+            y0 = y0 || dec.nivel(15) == N0;
+        }
+        wait(1, SC_US);
+        comprueba(en3 && y2 && y0 && dec.nivel(11) == N0,
+                  "74HC393 con un 74AC138 detras: de 3 a 4, Y2 e Y0 bajan un momento -los estados falsos 2 y "
+                  "0 de la cascada- y se queda Y4");
     }
 
     void por_pin() {
@@ -912,7 +1158,7 @@ static void xml_despues() {
 
 int sc_main(int, char*[]) {
     sc_core::sc_report_handler::set_actions("logica", sc_core::SC_WARNING, sc_core::SC_DISPLAY);
-    std::printf("prueba_logica: la pieza Logica (doc/analisis_logica_7400.md, L1 y L4)\n");
+    std::printf("prueba_logica: la pieza Logica (doc/analisis_logica_7400.md, L1, L4 y L5)\n");
     monta();
     xml();
     Estimulo est("estimulo");

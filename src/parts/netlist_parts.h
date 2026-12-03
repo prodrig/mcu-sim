@@ -2704,9 +2704,10 @@ inline const char* nota_logica() {
 }
 
 REGISTRA_PARTE(Logica,
-    Ayuda("Un chip logico de la serie 7400, TTL o CMOS: sus puertas, o su "
+    Ayuda("Un chip logico de la serie 7400, TTL o CMOS: sus puertas, su "
           "logica combinacional -decodificadores, multiplexores, comparadores, "
-          "sumadores, buffers-, con la parte electrica de su familia -los "
+          "sumadores, buffers- o secuencial -biestables, registros, contadores-, "
+          "con la parte electrica de su familia -los "
           "umbrales, la salida, la carga de una entrada TTL, el retardo- "
           "(doc/analisis_logica_7400.md). Deja ver el nivel de cada patilla: 0, "
           "1, X, Z o conmutando.")
@@ -2759,6 +2760,11 @@ REGISTRA_PARTE(Logica,
       .nota("Las combinacionales (nivel B: 42, 85, 138...) se evaluan en tres valores, "
             "0, 1 y X: una X solo llega a una salida si importa. Las patillas A y B de "
             "un 245 son de ida y vuelta: conducen o se leen segun DIR.")
+      .nota("Las secuenciales (nivel C: 74, 164, 595, 161, 393...) tienen ESTADO: X al "
+            "encender, hasta que un borrado, una carga o un flanco lo fija. Las etapas de "
+            "un contador asincrono (393) cambian una tras otra, con el retardo de la "
+            "familia: entre medias se ven los estados falsos. El registro de "
+            "desplazamiento del 595 deja ver sus bits, SR0 a SR7.")
       .nota("Lo que no hace: el consumo, la histeresis propia de las Schmitt (usa "
             "VIL y VIH de la familia), el retardo propio de cada funcion (usa el "
             "del 00) y la lista de que funcion existe en que familia: deja pedir un "

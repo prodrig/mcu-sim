@@ -47,35 +47,35 @@
   <text x="38" y="406" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">19</text>
   <rect id="U1.1Y1" x="386" y="166.5" width="70" height="3" fill="#8a96a3"/>
   <text x="380" y="172" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">1Y1</text>
-  <path d="M347 163 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
+  <path d="M341 163 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
   <text x="464" y="172" font-family="Arial" font-size="9" fill="#5d6b7a">18</text>
   <rect id="U1.1Y2" x="386" y="192.5" width="70" height="3" fill="#8a96a3"/>
   <text x="380" y="198" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">1Y2</text>
-  <path d="M347 189 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
+  <path d="M341 189 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
   <text x="464" y="198" font-family="Arial" font-size="9" fill="#5d6b7a">16</text>
   <rect id="U1.1Y3" x="386" y="218.5" width="70" height="3" fill="#8a96a3"/>
   <text x="380" y="224" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">1Y3</text>
-  <path d="M347 215 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
+  <path d="M341 215 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
   <text x="464" y="224" font-family="Arial" font-size="9" fill="#5d6b7a">14</text>
   <rect id="U1.1Y4" x="386" y="244.5" width="70" height="3" fill="#8a96a3"/>
   <text x="380" y="250" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">1Y4</text>
-  <path d="M347 241 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
+  <path d="M341 241 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
   <text x="464" y="250" font-family="Arial" font-size="9" fill="#5d6b7a">12</text>
   <rect id="U1.2Y1" x="386" y="270.5" width="70" height="3" fill="#8a96a3"/>
   <text x="380" y="276" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">2Y1</text>
-  <path d="M347 267 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
+  <path d="M341 267 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
   <text x="464" y="276" font-family="Arial" font-size="9" fill="#5d6b7a">9</text>
   <rect id="U1.2Y2" x="386" y="296.5" width="70" height="3" fill="#8a96a3"/>
   <text x="380" y="302" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">2Y2</text>
-  <path d="M347 293 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
+  <path d="M341 293 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
   <text x="464" y="302" font-family="Arial" font-size="9" fill="#5d6b7a">7</text>
   <rect id="U1.2Y3" x="386" y="322.5" width="70" height="3" fill="#8a96a3"/>
   <text x="380" y="328" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">2Y3</text>
-  <path d="M347 319 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
+  <path d="M341 319 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
   <text x="464" y="328" font-family="Arial" font-size="9" fill="#5d6b7a">5</text>
   <rect id="U1.2Y4" x="386" y="348.5" width="70" height="3" fill="#8a96a3"/>
   <text x="380" y="354" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">2Y4</text>
-  <path d="M347 345 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
+  <path d="M341 345 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
   <text x="464" y="354" font-family="Arial" font-size="9" fill="#5d6b7a">3</text>
   <text x="341" y="485" font-family="Arial" font-size="10" fill="#5d6b7a">VCC</text>
   <text x="383" y="485" font-family="Arial" font-size="9" fill="#5d6b7a">20</text>

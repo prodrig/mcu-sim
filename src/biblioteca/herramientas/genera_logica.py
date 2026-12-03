@@ -12,7 +12,8 @@
 #                  importan de alli, para que no haya dos copias que discrepen;
 #   funciones.xml  la parte LOGICA: las puertas de cada funcion y su patillaje
 #                  (nivel A), o una ecuacion por salida (nivel B, fase L4),
-#                  que aqui se compila a notacion polaca inversa.
+#                  que aqui se compila a notacion polaca inversa, con los
+#                  biestables y los cerrojos del nivel C (fase L5).
 #
 # Ninguna de las dos se lee en tiempo de ejecucion: el simulador se compila con
 # la tabla, y la tabla se versiona, como perfiles_conector.h.
@@ -194,7 +195,7 @@ def funciones():
             usado[int(p)] = "NC"
         nivel = f.getAttribute("nivel") or "A"
         puertas, ecuaciones, internas = [], [], []
-        if nivel == "B":
+        if nivel in ("B", "C"):
             # Las patillas y las internas, con su operando: la patilla, o
             # patillas + 1 + k
             sim, es_salida = {}, {}
@@ -217,26 +218,57 @@ def funciones():
                     es_salida[nm] = True
                 else:
                     es_salida[nm] = False
-            for e in f.childNodes:
-                if e.nodeType != e.ELEMENT_NODE or e.tagName not in ("interna", "salida"):
+            ELEM = ("interna", "biestable", "cerrojo", "salida")
+            hijos = [e for e in f.childNodes if e.nodeType == e.ELEMENT_NODE and e.tagName in ELEM]
+            # Los biestables y los cerrojos son ESTADO: se pueden nombrar antes
+            # de declararse. Su sitio, el de su orden entre las internas
+            k = 0
+            for e in hijos:
+                if e.tagName == "salida":
                     continue
+                if e.tagName != "interna":
+                    nm = e.getAttribute("nombre")
+                    if nm in sim:
+                        err.append("%s: %s ya es otra cosa" % (ref, nm))
+                    sim[nm] = n + 1 + k
+                k += 1
+            for e in hijos:
                 nm = e.getAttribute("nombre")
+                t = e.tagName
+                tipo = {"interna": 0, "salida": 0, "cerrojo": 3}.get(t)
+                if t == "biestable":
+                    fl = e.getAttribute("flanco") or "sube"
+                    if fl not in ("sube", "baja"):
+                        err.append("%s: %s: flanco es sube o baja" % (ref, nm))
+                    tipo = 1 if fl == "sube" else 2
                 try:
                     val = compila(e.getAttribute("valor"), simbolo)
-                    hab = compila(e.getAttribute("habilita"), simbolo) if e.getAttribute("habilita") else []
+                    hab = compila(e.getAttribute("habilita"), simbolo) if e.getAttribute("habilita") and t == "salida" else []
+                    rel = compila(e.getAttribute("reloj") if t == "biestable" else e.getAttribute("habilita"),
+                                  simbolo) if t in ("biestable", "cerrojo") else []
+                    bor = compila(e.getAttribute("borra"), simbolo) if e.getAttribute("borra") else []
+                    pon_ = compila(e.getAttribute("pone"), simbolo) if e.getAttribute("pone") else []
                 except ValueError as ex:
                     err.append("%s: %s: %s" % (ref, nm, ex))
                     continue
-                if e.tagName == "interna":
+                if t != "salida" and (bor or pon_ or rel) and nivel != "C":
+                    err.append("%s: %s: el estado es del nivel C" % (ref, nm))
+                obs = e.getAttribute("observable") == "si"
+                if t == "salida":
+                    ecuaciones.append(dict(dest=int(e.getAttribute("patilla")), val=val, hab=hab,
+                                           bidir=e.getAttribute("bidir") == "si", tipo=0, rel=[], bor=[],
+                                           pon=[], obs=False))
+                    continue
+                if t == "interna":
                     if nm in sim:
                         err.append("%s: la interna %s ya es otra cosa" % (ref, nm))
-                    dest = n + 1 + len(internas)
-                    internas.append(nm)
-                    sim[nm] = dest
-                    ecuaciones.append((dest, val, hab, False))
-                else:
-                    ecuaciones.append((int(e.getAttribute("patilla")), val, hab,
-                                       e.getAttribute("bidir") == "si"))
+                    sim[nm] = n + 1 + len(internas)
+                dest = n + 1 + len(internas)
+                if sim[nm] != dest:
+                    err.append("%s: %s: el orden de las internas no cuadra" % (ref, nm))
+                internas.append(nm)
+                ecuaciones.append(dict(dest=dest, val=val, hab=[], bidir=False, tipo=tipo, rel=rel,
+                                       bor=bor, pon=pon_, obs=obs))
             if n + len(internas) >= 250:
                 err.append("%s: demasiadas patillas e internas" % ref)
         for g in f.getElementsByTagName("puerta"):
@@ -333,6 +365,14 @@ def genera():
     w("    const unsigned char* valor; unsigned char n_valor;")
     w("    const unsigned char* habilita; unsigned char n_habilita;   // 0: siempre")
     w("    bool bidir;                // la patilla tambien se lee (A1 de un 245)")
+    w("    // Nivel C (fase L5): el ESTADO. tipo 0, combinacional; 1, biestable por")
+    w("    // flanco de subida de `reloj`; 2, de bajada; 3, cerrojo transparente con")
+    w("    // `reloj` a 1. borra y pone, asincronos y activos a 1 (pone manda)")
+    w("    unsigned char tipo;")
+    w("    const unsigned char* reloj; unsigned char n_reloj;")
+    w("    const unsigned char* borra; unsigned char n_borra;")
+    w("    const unsigned char* pone;  unsigned char n_pone;")
+    w("    bool observable;           // un estado que se ve: la casilla U1.<nombre>")
     w("};")
     w("")
     w("struct FuncionLogica {")
@@ -347,6 +387,7 @@ def genera():
     w("    const PuertaLogica* puertas; unsigned n_puertas;")
     w("    // Nivel B: las ecuaciones, en orden -las internas antes de usarse-")
     w("    const EcuacionLogica* ecuaciones; unsigned n_ecuaciones; unsigned n_internas;")
+    w("    const char* const* internas;  // sus nombres, para los que se ven")
     w("};")
     w("")
     for F in fams:
@@ -393,25 +434,33 @@ def genera():
             if F["internas"]:
                 w("// internas: %s" % ", ".join("%d %s" % (F["n"] + 1 + k, nm)
                                                for k, nm in enumerate(F["internas"])))
-            for k, (dest, val, hab, bid) in enumerate(F["ecuaciones"]):
-                w("inline const unsigned char kVal%s_%d[] = {%s};" % (r, k, cod(val)))
-                if hab:
-                    w("inline const unsigned char kHab%s_%d[] = {%s};" % (r, k, cod(hab)))
+            for k, E in enumerate(F["ecuaciones"]):
+                for clave, pref in (("val", "Val"), ("hab", "Hab"), ("rel", "Rel"), ("bor", "Bor"),
+                                    ("pon", "Pon")):
+                    if E[clave]:
+                        w("inline const unsigned char k%s%s_%d[] = {%s};" % (pref, r, k, cod(E[clave])))
+            if F["internas"]:
+                w("inline const char* const kInt%s[] = {%s};" % (r, ", ".join(
+                    "\"%s\"" % x for x in F["internas"])))
             w("inline const EcuacionLogica kEcu%s[] = {" % r)
-            for k, (dest, val, hab, bid) in enumerate(F["ecuaciones"]):
-                w("    {%d, kVal%s_%d, %d, %s, %d, %s}," % (
-                    dest, r, k, len(val), ("kHab%s_%d" % (r, k)) if hab else "nullptr", len(hab),
-                    "true" if bid else "false"))
+            for k, E in enumerate(F["ecuaciones"]):
+                def arr(clave, pref):
+                    return ("k%s%s_%d" % (pref, r, k)) if E[clave] else "nullptr", len(E[clave])
+                partes = [str(E["dest"]), "%s, %d" % arr("val", "Val"), "%s, %d" % arr("hab", "Hab"),
+                          "true" if E["bidir"] else "false", str(E["tipo"]),
+                          "%s, %d" % arr("rel", "Rel"), "%s, %d" % arr("bor", "Bor"),
+                          "%s, %d" % arr("pon", "Pon"), "true" if E["obs"] else "false"]
+                w("    {%s}," % ", ".join(partes))
             w("};")
     w("")
     w("inline const FuncionLogica kFuncionesLogica[] = {")
     for F in funcs:
         r = F["ref"]
-        w("    {\"%s\", \"%s\", \"%s\", %d, kNom%s, %d, %d, %s, %s, %s, %d, %s, %d, %d}," % (
+        w("    {\"%s\", \"%s\", \"%s\", %d, kNom%s, %d, %d, %s, %s, %s, %d, %s, %d, %d, %s}," % (
             r, F["titulo"], F["hoja"], F["n"], r, F["vcc"], F["gnd"], "true" if F["oc"] else "false",
             "true" if F["schmitt"] else "false", ("kPue%s" % r) if F["puertas"] else "nullptr",
             len(F["puertas"]), ("kEcu%s" % r) if F["ecuaciones"] else "nullptr",
-            len(F["ecuaciones"]), len(F["internas"])))
+            len(F["ecuaciones"]), len(F["internas"]), ("kInt%s" % r) if F["internas"] else "nullptr"))
     w("};")
     w("inline constexpr unsigned kNFuncionesLogica = %d;" % len(funcs))
     w("")

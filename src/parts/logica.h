@@ -162,10 +162,11 @@ inline void pines_logica(const FuncionLogica& f, std::vector<bool>& entrada,
         const EcuacionLogica& ec = f.ecuaciones[e];
         if (ec.destino <= f.patillas) salida[ec.destino] = true;
         if (ec.bidir) entrada[ec.destino] = true;
-        for (unsigned i = 0; i < ec.n_valor; ++i)
-            if (ec.valor[i] >= 1 && ec.valor[i] <= f.patillas) entrada[ec.valor[i]] = true;
-        for (unsigned i = 0; i < ec.n_habilita; ++i)
-            if (ec.habilita[i] >= 1 && ec.habilita[i] <= f.patillas) entrada[ec.habilita[i]] = true;
+        const unsigned char* c[5] = {ec.valor, ec.habilita, ec.reloj, ec.borra, ec.pone};
+        const unsigned nn[5] = {ec.n_valor, ec.n_habilita, ec.n_reloj, ec.n_borra, ec.n_pone};
+        for (unsigned j = 0; j < 5; ++j)
+            for (unsigned i = 0; i < nn[j]; ++i)
+                if (c[j][i] >= 1 && c[j][i] <= f.patillas) entrada[c[j][i]] = true;
     }
 }
 
@@ -178,9 +179,11 @@ inline std::vector<unsigned> deps_ecuacion_logica(const FuncionLogica& f, unsign
     while (!pend.empty()) {
         const EcuacionLogica& ec = f.ecuaciones[pend.back()];
         pend.pop_back();
-        for (int parte = 0; parte < 2; ++parte) {
-            const unsigned char* c = parte ? ec.habilita : ec.valor;
-            const unsigned n = parte ? ec.n_habilita : ec.n_valor;
+        const unsigned char* cs[5] = {ec.valor, ec.habilita, ec.reloj, ec.borra, ec.pone};
+        const unsigned ns[5] = {ec.n_valor, ec.n_habilita, ec.n_reloj, ec.n_borra, ec.n_pone};
+        for (int parte = 0; parte < 5; ++parte) {
+            const unsigned char* c = cs[parte];
+            const unsigned n = ns[parte];
             for (unsigned i = 0; i < n; ++i) {
                 const unsigned x = c[i];
                 if (x == 0 || x >= LogOpNo || x >= visto.size() || visto[x]) continue;
@@ -268,12 +271,30 @@ public:
                 net_[p]->set_hiz(drv_[p]);
             }
         }
-        // Los observables: las patillas con señal, en orden
+        // Los observables: las patillas con señal, en orden, y los estados que
+        // se ven (nivel C)
         for (unsigned p = 1; p <= n; ++p)
             if (es_salida_[p] || es_entrada_[p]) obs_.push_back(p);
-        nivel_.assign(n + 1, NX);
-        t1_.assign(n + 1, -1.0);
-        t2_.assign(n + 1, -1.0);
+        const unsigned ni = n + 1 + fun.n_internas;
+        for (unsigned k = 0; k < fun.n_ecuaciones; ++k)
+            if (fun.ecuaciones[k].observable && fun.ecuaciones[k].destino > n)
+                obs_.push_back(fun.ecuaciones[k].destino);
+        nivel_.assign(ni, NX);
+        t1_.assign(ni, -1.0);
+        t2_.assign(ni, -1.0);
+        // El estado (nivel C): X hasta que algo lo fija. Un biestable cuyo
+        // reloj es otra interna -los de un contador asíncrono- cambia con
+        // retardo
+        estado_.assign(ni, NX);
+        ck_ant_.assign(fun.n_ecuaciones, NX);
+        reg_pend_.assign(fun.n_ecuaciones, false);
+        reg_quiere_.assign(fun.n_ecuaciones, NX);
+        reg_vence_.assign(fun.n_ecuaciones, sc_core::SC_ZERO_TIME);
+        reloj_interno_.assign(fun.n_ecuaciones, false);
+        for (unsigned k = 0; k < fun.n_ecuaciones; ++k)
+            for (unsigned i = 0; i < fun.ecuaciones[k].n_reloj; ++i)
+                if (fun.ecuaciones[k].reloj[i] > n && fun.ecuaciones[k].reloj[i] < LogOpNo)
+                    reloj_interno_[k] = true;
         aplicado_.assign(n + 1, NZ);
         quiere_.assign(n + 1, NZ);
         vence_.assign(n + 1, sc_core::SC_ZERO_TIME);
@@ -343,7 +364,10 @@ public:
     // --- Observables ----------------------------------------------------
     unsigned n_observables() const override { return unsigned(obs_.size()) + 3; }
     Observable observable(unsigned i) const override {
-        if (i < obs_.size()) return {fun_.nombre[obs_[i]], "nivel", 0.f, 4.f, true};
+        if (i < obs_.size())
+            return {obs_[i] <= fun_.patillas ? fun_.nombre[obs_[i]]
+                                             : fun_.internas[obs_[i] - fun_.patillas - 1],
+                    "nivel", 0.f, 4.f, true};
         switch (i - obs_.size()) {
             case 0:  return {"VCC", "V", 0.f, fam_.vcc_max, false};
             case 1:  return {"fuera_de_rango", "", 0.f, 1.f, false, true};
@@ -504,6 +528,9 @@ private:
         if (!net_[p]) return aplicado_[p];
         const bool suelta = aplicado_[p] == NZ || (fun_.abierta && aplicado_[p] == N1);
         if (suelta && net_[p]->floating()) return NZ;
+        // Lo que el chip pone como X (a VCC/2) es X, aunque con los umbrales
+        // de una familia «T» se leyera como un 1
+        if (aplicado_[p] == NX) return NX;
         const double v = net_[p]->voltage() - vgnd;
         if (v >= vih_) return N1;
         if (v <= vil_) return N0;
@@ -588,12 +615,16 @@ private:
             if (pu.oe) de.push_back(pu.oe);
             quiere(pu.sal, q, de, niv, ahora);
         }
-        // Las ecuaciones del nivel B, en orden: una interna vale ya; una
-        // salida, como la de una puerta, con su habilitación
+        // Las ecuaciones de los niveles B y C. Primero, las internas: las
+        // combinacionales en orden, y el estado -biestables y cerrojos- con
+        // lo de antes, todos a la vez; si algún estado cambia, otra vuelta,
+        // que lo que depende de él lo vea
+        if (fun_.n_internas) evalua_estado(niv, ahora);
+        // Después, las salidas, como la de una puerta, con su habilitación
         for (unsigned k = 0; k < fun_.n_ecuaciones; ++k) {
             const EcuacionLogica& ec = fun_.ecuaciones[k];
+            if (ec.destino > n) continue;
             unsigned char q = encendido_ ? evalua_ecuacion_logica(ec.valor, ec.n_valor, niv.data()) : NZ;
-            if (ec.destino > n) { niv[ec.destino] = q; continue; }
             if (encendido_ && ec.n_habilita) {
                 const unsigned char h = evalua_ecuacion_logica(ec.habilita, ec.n_habilita, niv.data());
                 q = h == N1 ? q : h == N0 ? NZ : NX;
@@ -615,6 +646,84 @@ private:
             else if (es_salida_[p]) v = encendido_ || net_[p] ? lee_salida(p, vgnd) : NZ;
             else continue;
             if (v != nivel_[p]) { nivel_[p] = v; t2_[p] = t1_[p]; t1_[p] = t; }
+        }
+        for (unsigned p : obs_)
+            if (p > n && estado_[p] != nivel_[p]) { nivel_[p] = estado_[p]; t2_[p] = t1_[p]; t1_[p] = t; }
+    }
+
+    // --- El estado (nivel C) --------------------------------------------
+    unsigned char ev(const unsigned char* c, unsigned n, const std::vector<unsigned char>& niv,
+                     unsigned char si_no_hay) const {
+        return n ? evalua_ecuacion_logica(c, n, niv.data()) : si_no_hay;
+    }
+    void evalua_estado(std::vector<unsigned char>& niv, const sc_core::sc_time& ahora) {
+        const unsigned n = fun_.patillas;
+        const unsigned ni = n + 1 + fun_.n_internas;
+        for (unsigned i = n + 1; i < ni; ++i) niv[i] = estado_[i];
+        for (int vuelta = 0; vuelta < 16; ++vuelta) {
+            for (unsigned k = 0; k < fun_.n_ecuaciones; ++k) {
+                const EcuacionLogica& ec = fun_.ecuaciones[k];
+                if (ec.destino > n && ec.tipo == 0)
+                    niv[ec.destino] = estado_[ec.destino] =
+                        encendido_ ? evalua_ecuacion_logica(ec.valor, ec.n_valor, niv.data()) : NZ;
+            }
+            // Lo que quiere cada estado, con lo de antes de esta vuelta
+            struct Nuevo { unsigned k; unsigned char v; bool por_reloj; };
+            std::vector<Nuevo> nuevos;
+            for (unsigned k = 0; k < fun_.n_ecuaciones; ++k) {
+                const EcuacionLogica& ec = fun_.ecuaciones[k];
+                if (ec.tipo == 0) continue;
+                const unsigned d = ec.destino;
+                const unsigned char cur = estado_[d];
+                unsigned char obj = cur;
+                bool por_reloj = false;
+                if (!encendido_) {
+                    obj = NX;
+                    ck_ant_[k] = NX;
+                    reg_pend_[k] = false;
+                } else {
+                    const unsigned char ck = ev(ec.reloj, ec.n_reloj, niv, NX);
+                    const unsigned char bo = ev(ec.borra, ec.n_borra, niv, N0);
+                    const unsigned char po = ev(ec.pone, ec.n_pone, niv, N0);
+                    const unsigned char v = ev(ec.valor, ec.n_valor, niv, NX);
+                    if (po == N1) obj = N1;
+                    else if (bo == N1) obj = N0;
+                    else {
+                        if (ec.tipo == 3) {
+                            // Un cerrojo: transparente con su habilitación a 1
+                            obj = ck == N1 ? v : ck == N0 ? cur : (v == cur ? cur : NX);
+                        } else {
+                            // Un biestable: el flanco, seguro o quizá (con X)
+                            const unsigned char a = ck_ant_[k];
+                            const bool sube = ec.tipo == 1;
+                            const bool seguro = sube ? (a == N0 && ck == N1) : (a == N1 && ck == N0);
+                            const bool quiza = !seguro && a != ck &&
+                                               (sube ? (a != N1 && ck != N0) : (a != N0 && ck != N1));
+                            if (seguro) { obj = v; por_reloj = true; }
+                            else if (quiza && v != cur) { obj = NX; por_reloj = true; }
+                        }
+                        if (po == NX && obj != N1) obj = NX;
+                        if (bo == NX && obj != N0) obj = NX;
+                    }
+                    if (po != N0 || bo != N0) reg_pend_[k] = false;   // lo asíncrono manda
+                    ck_ant_[k] = ck;
+                }
+                if (obj != cur) nuevos.push_back({k, obj, por_reloj});
+            }
+            bool cambia = false;
+            for (const Nuevo& x : nuevos) {
+                const unsigned d = fun_.ecuaciones[x.k].destino;
+                if (x.por_reloj && reloj_interno_[x.k]) {
+                    // En cascada: con el retardo de la familia
+                    reg_pend_[x.k] = true;
+                    reg_quiere_[x.k] = x.v;
+                    reg_vence_[x.k] = ahora + retardo_a(x.v);
+                    continue;
+                }
+                estado_[d] = niv[d] = x.v;
+                cambia = true;
+            }
+            if (!cambia) break;
         }
     }
 
@@ -641,6 +750,8 @@ private:
         sc_core::sc_time prox;
         for (unsigned p = 1; p <= fun_.patillas; ++p)
             if (pendiente_[p] && (!hay || vence_[p] < prox)) { prox = vence_[p]; hay = true; }
+        for (unsigned k = 0; k < reg_pend_.size(); ++k)
+            if (reg_pend_[k] && (!hay || reg_vence_[k] < prox)) { prox = reg_vence_[k]; hay = true; }
         ev_aplica_.cancel();
         if (!hay) return;
         const sc_core::sc_time ahora = sc_core::sc_time_stamp();
@@ -654,6 +765,12 @@ private:
             pendiente_[p] = false;
             aplicado_[p] = quiere_[p];
             conduce(p);
+        }
+        // Los estados en cascada que vencen
+        for (unsigned k = 0; k < reg_pend_.size(); ++k) {
+            if (!reg_pend_[k] || reg_vence_[k] > ahora) continue;
+            reg_pend_[k] = false;
+            estado_[fun_.ecuaciones[k].destino] = reg_quiere_[k];
         }
         programa();
         ev_conex_propio_.notify(sc_core::SC_ZERO_TIME);   // vuelve a mirar lo que se ve
@@ -691,6 +808,11 @@ private:
     std::vector<unsigned char> nivel_, aplicado_, quiere_, schmitt_, niv_ant_;
     std::vector<RetardoPinLogica> ret_;       // los <retardo>, ordenados
     std::vector<std::vector<unsigned>> deps_; // de cada ecuación, las patillas de las que depende
+    // El estado del nivel C: el valor de cada interna, el nivel de su reloj
+    // la última vez, y lo que espera para cambiar si es en cascada
+    std::vector<unsigned char> estado_, ck_ant_, reg_quiere_;
+    std::vector<bool> reg_pend_, reloj_interno_;
+    std::vector<sc_core::sc_time> reg_vence_;
     std::vector<double> t1_, t2_;
     std::vector<sc_core::sc_time> vence_;
     double vcc_ = 0.0, vih_ = 0.0, vil_ = 0.0, st_sube_ = 0.0, st_baja_ = 0.0;

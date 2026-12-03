@@ -7,7 +7,9 @@
 # de la que salio la primera tabla. doc/refs/ no se versiona (.gitignore); el indice esta en
 # doc/fuentes.md §5.
 #
-#   python3 descarga_logica.py [CARPETA]     (por omision, ../../../doc/refs/logica)
+#   python3 descarga_logica.py [CARPETA] [--solo-L5]  (por omision, ../../../doc/refs/logica)
+#
+# --solo-L5 baja solo las hojas del nivel C (fase L5).
 #
 # No sobrescribe lo que ya esta. Si un sitio rechaza la descarga, lo dice y
 # sigue con los demas.
@@ -17,7 +19,9 @@ import sys
 import urllib.request
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
-DESTINO = sys.argv[1] if len(sys.argv) > 1 else os.path.normpath(
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+SOLO_L5 = "--solo-L5" in sys.argv
+DESTINO = ARGS[0] if ARGS else os.path.normpath(
     os.path.join(AQUI, "..", "..", "..", "doc", "refs", "logica"))
 
 TI = "https://www.ti.com/lit/ds/symlink/%s.pdf"
@@ -45,6 +49,18 @@ DOCUMENTOS = [
     "85", "139", "151", "153", "157", "244", "245", "280", "541")] + [
     ("funciones/nexperia_74hc158.pdf", "https://assets.nexperia.com/documents/data-sheet/74HC158.pdf"),
 ] + [
+] + [
+    # Las del nivel C (L5): TI y, para el patillaje, Nexperia
+] + [("funciones/sn74hc%s.pdf" % f, TI % ("sn74hc%s" % f)) for f in (
+    "74", "112", "164", "165", "174", "273", "373", "374", "573", "574", "595", "161", "163",
+    "393")] + [
+    ("funciones/cd74hc4017.pdf", TI % "cd74hc4017"),
+] + [("funciones/nexperia_74hc_hct%s.pdf" % f,
+      "https://assets.nexperia.com/documents/data-sheet/74HC_HCT%s.pdf" % f) for f in (
+    "74", "112", "164", "165", "174", "273", "373", "374", "573", "574", "595", "163", "393",
+    "4017")] + [
+    ("funciones/nexperia_74hc161.pdf", "https://assets.nexperia.com/documents/data-sheet/74HC161.pdf"),
+] + [
     ("electronics-notes_7400-families.html",
      "https://www.electronics-notes.com/articles/electronic_components/"
      "logic-ic-families-technologies/7400-series-families-technologies-summary.php"),
@@ -54,7 +70,11 @@ DOCUMENTOS = [
 def main():
     os.makedirs(DESTINO, exist_ok=True)
     mal = 0
-    for nombre, url in DOCUMENTOS:
+    # --solo-L5: las hojas del nivel C, nada mas (para bajarlas a otra carpeta)
+    docs = [d for d in DOCUMENTOS if not SOLO_L5 or any(
+        x in d[0] for x in ("hc74.", "hct74.", "112", "164", "165", "174", "273", "373", "374", "573",
+                            "574", "595", "161", "163", "393", "4017"))]
+    for nombre, url in docs:
         ruta = os.path.join(DESTINO, nombre)
         os.makedirs(os.path.dirname(ruta), exist_ok=True)
         if os.path.exists(ruta) and os.path.getsize(ruta) > 0:

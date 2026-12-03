@@ -80,7 +80,7 @@
 #       visible y cada pin de sus tiras, con su id; y en T_PLACA, los pines
 #       de las tiras van a nodos como GPIO8, sin nada de la forma Pxn.
 #
-#   C24 los chips de la serie 7400 (L2 y L4 de doc/analisis_logica_7400.md): una
+#   C24 los chips de la serie 7400 (L2, L4 y L5 de doc/analisis_logica_7400.md): una
 #       placa por chip en placas/logica, al dia con funciones.xml, cada una
 #       valida, con su dibujo, sus patillas J1.n y el hilo U1.<patilla> de
 #       cada senal; y placas/logica_banco.xml, el 74HC00 con su banco, que
@@ -1633,7 +1633,7 @@ def c23_msp430(sim, cp):
 # C24
 # ---------------------------------------------------------------------------
 def c24_logica(sim, cp):
-    grupo("C24 Los chips de la serie 7400: una placa por chip, con el dibujo de su funcion (L2 y L4)")
+    grupo("C24 Los chips de la serie 7400: una placa por chip, con el dibujo de su funcion (L2, L4 y L5)")
     carpeta = os.path.join(SRC, "placas", "logica")
     rc = subprocess.run([sys.executable, os.path.join(SRC, "biblioteca", "herramientas", "dibuja_logica.py"),
                          "--comprueba"], capture_output=True, text=True)
@@ -1664,7 +1664,8 @@ def c24_logica(sim, cp):
         with open(os.path.join(carpeta, n + ".svg"), encoding="utf-8") as fh:
             ids = set(re.findall(r'id="([^"]+)"', fh.read()))
         ref = re.sub(r"^74[a-z]+", "", n)
-        falta = [s for s in senales.get(ref, ["?"]) if "U1.%s" % s not in ids]
+        # (lo que no vale en un id se cambia, como en la ventana: QH' es QHp)
+        falta = [s for s in senales.get(ref, ["?"]) if "U1.%s" % s.replace("'", "p") not in ids]
         if falta:
             mal_hilos.append("%s: %s" % (n, falta))
     check(not mal_valida, "cada placa valida sin un aviso, SIN MCU, con su dibujo (fallan: %s)" % mal_valida)

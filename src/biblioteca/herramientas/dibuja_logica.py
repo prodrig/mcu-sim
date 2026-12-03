@@ -18,6 +18,9 @@
 #                IEC 60617-12): las entradas a la izquierda y las salidas a la
 #                derecha, con su nombre dentro y la burbuja de las activas a
 #                nivel bajo; las bidireccionales del 245, a los dos lados.
+#                Las del nivel C (fase L5), lo mismo, con el triángulo del
+#                reloj y, abajo, una CASILLA por bit del estado que se ve
+#                (U1.SR0 ... del 595).
 #
 # Los ids del dibujo (§6.3), con el perfil de autor de mcu-sim-gui (SVG 1.2
 # Tiny, geometría como atributo, milímetros; una unidad es 0,1 mm):
@@ -218,21 +221,28 @@ def funciones():
     d = minidom.parse(FUNCIONES)
     out = []
     for fn in d.getElementsByTagName("funcion"):
-        if fn.getAttribute("nivel") == "B":
-            izq, der = [], []
+        if fn.getAttribute("nivel") in ("B", "C"):
+            izq, der, casillas, relojes = [], [], [], set()
             for e in fn.childNodes:
-                if e.nodeType != e.ELEMENT_NODE or e.tagName not in ("entrada", "salida"):
+                if e.nodeType != e.ELEMENT_NODE:
+                    continue
+                if e.tagName in ("biestable", "cerrojo") and e.getAttribute("observable") == "si":
+                    casillas.append(e.getAttribute("nombre"))
+                if e.tagName not in ("entrada", "salida"):
                     continue
                 x = (e.getAttribute("nombre"), int(e.getAttribute("patilla")),
                      e.getAttribute("activa") == "baja", e.tagName == "salida",
                      e.getAttribute("habilita") != "")
+                if e.getAttribute("reloj") == "si":
+                    relojes.add(x[0])
                 lado = e.getAttribute("lado") or ("izq" if e.tagName == "entrada" else "der")
                 (izq if lado == "izq" else der).append(x)
             out.append(dict(ref=fn.getAttribute("ref"), titulo=fn.getAttribute("titulo"),
                             patillas=int(fn.getAttribute("patillas")), vcc=int(fn.getAttribute("vcc")),
                             gnd=int(fn.getAttribute("gnd")), hoja=fn.getAttribute("hoja"),
                             nc=[int(x) for x in fn.getAttribute("nc").split()],
-                            abierta=False, schmitt=False, puertas=[], izq=izq, der=der))
+                            abierta=False, schmitt=False, puertas=[], izq=izq, der=der,
+                            casillas=casillas, relojes=relojes))
             continue
         gs = []
         for g in fn.getElementsByTagName("puerta"):
@@ -254,12 +264,15 @@ def bloque(fun, familia):
     """El nivel B: un rectángulo con las señales a los lados."""
     chip = "74%s%s" % (familia, fun["ref"])
     izq, der = fun["izq"], fun["der"]
+    cas = fun.get("casillas", [])
     filas = max(len(izq), len(der))
     BW, x0 = 240, 46
     bx = x0 + L_HILO + 30
     W = bx + BW + L_HILO + 60
     by = 115
-    bh = filas * PASO + 50
+    CAS, POR_FILA = 24, 8              # las casillas del estado que se ve, de 8 en 8
+    filas_cas = (len(cas) + POR_FILA - 1) // POR_FILA
+    bh = filas * PASO + 50 + filas_cas * (CAS + 22)
     H = by + bh + 90
     com = ("  %s: %s. Dibujo de la FUNCION, no del encapsulado (doc/analisis_logica_7400.md,\n"
            "  fase L4: un bloque, al estilo de IEC 60617-12). Lo escribe\n"
@@ -282,26 +295,42 @@ def bloque(fun, familia):
     for i, (nom, pat, baja, es_sal, tres) in enumerate(izq):
         y = fila(i)
         fin = bx - (11 if baja else 0)
-        svg.hilo("U1.%s" % nom, x0, y, fin, y)
+        svg.hilo("U1.%s" % id_svg(nom), x0, y, fin, y)
         if baja:
             burbuja(svg, bx - 5.5, y)
         if tres:
             svg.add('<path d="M%s %s h10 l-5 8 Z" fill="none" stroke="%s" stroke-width="1.2"/>'
                     % (f(bx + 6), f(y - 5), TINTA))
-        svg.text(bx + (22 if tres else 6), y + 4, nom, 11, TINTA)
+        if nom in fun.get("relojes", ()):
+            # El reloj: el triangulo del flanco (IEC), por dentro
+            svg.add('<path d="M%s %s l9 5 l-9 5" fill="none" stroke="%s" stroke-width="1.5"/>'
+                    % (f(bx), f(y - 5), TINTA))
+            svg.text(bx + 14, y + 4, nom, 11, TINTA)
+        else:
+            svg.text(bx + (22 if tres else 6), y + 4, nom, 11, TINTA)
         svg.pin(pat, x0, y, "izq")
     for i, (nom, pat, baja, es_sal, tres) in enumerate(der):
         y = fila(i)
         ini = bx + BW + (11 if baja else 0)
         if baja:
             burbuja(svg, bx + BW + 5.5, y)
-        svg.hilo("U1.%s" % nom, ini, y, bx + BW + L_HILO, y)
+        svg.hilo("U1.%s" % id_svg(nom), ini, y, bx + BW + L_HILO, y)
         svg.text(bx + BW - 6, y + 4, nom, 11, TINTA, "end")
         if tres:
             # El triángulo de una salida de tres estados (IEC: ▽), dentro
             svg.add('<path d="M%s %s h10 l-5 8 Z" fill="none" stroke="%s" stroke-width="1.2"/>'
-                    % (f(bx + BW - 18 - 7 * len(nom)), f(y - 5), TINTA))
+                    % (f(bx + BW - 24 - 7 * len(nom)), f(y - 5), TINTA))
         svg.pin(pat, bx + BW + L_HILO, y, "der")
+    # Las casillas: U1.<nombre>, donde la ventana escribe el nivel de cada bit
+    # del estado (§6.3), con su nombre encima
+    y_cas = by + 40 + filas * PASO + 18
+    for i, nom in enumerate(cas):
+        c, r = i % POR_FILA, i // POR_FILA
+        xc = bx + (BW - POR_FILA * (CAS + 4)) / 2 + c * (CAS + 4)
+        yc = y_cas + r * (CAS + 22)
+        svg.text(xc + CAS / 2, yc - 4, nom, 8, SUAVE, "middle")
+        svg.add('<rect id="U1.%s" x="%s" y="%s" width="%s" height="%s" fill="#eef1f4" stroke="%s" '
+                'stroke-width="1"/>' % (nom, f(xc), f(yc), f(CAS), f(CAS), HILO))
     yb = H - 34
     x = 40
     for p in fun["nc"]:
@@ -313,6 +342,11 @@ def bloque(fun, familia):
     svg.text(W - 105, yb + 4, "GND", 10, SUAVE)
     svg.pin(fun["gnd"], W - 71, yb, "der")
     return svg.texto()
+
+
+def id_svg(nombre):
+    """Lo que no vale en un id se cambia, como en la ventana: QH' es QHp."""
+    return "".join("p" if ch == "'" else ch if ch.isalnum() or ch in "_-" else "_" for ch in nombre)
 
 
 def dibujo(fun, familia):

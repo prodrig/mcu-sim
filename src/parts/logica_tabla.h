@@ -54,6 +54,14 @@ struct EcuacionLogica {
     const unsigned char* valor; unsigned char n_valor;
     const unsigned char* habilita; unsigned char n_habilita;   // 0: siempre
     bool bidir;                // la patilla tambien se lee (A1 de un 245)
+    // Nivel C (fase L5): el ESTADO. tipo 0, combinacional; 1, biestable por
+    // flanco de subida de `reloj`; 2, de bajada; 3, cerrojo transparente con
+    // `reloj` a 1. borra y pone, asincronos y activos a 1 (pone manda)
+    unsigned char tipo;
+    const unsigned char* reloj; unsigned char n_reloj;
+    const unsigned char* borra; unsigned char n_borra;
+    const unsigned char* pone;  unsigned char n_pone;
+    bool observable;           // un estado que se ve: la casilla U1.<nombre>
 };
 
 struct FuncionLogica {
@@ -68,6 +76,7 @@ struct FuncionLogica {
     const PuertaLogica* puertas; unsigned n_puertas;
     // Nivel B: las ecuaciones, en orden -las internas antes de usarse-
     const EcuacionLogica* ecuaciones; unsigned n_ecuaciones; unsigned n_internas;
+    const char* const* internas;  // sus nombres, para los que se ven
 };
 
 // AC (SCAS524G), tpd: 3.3 V: tip, CL 50 pF; 5 V: tip, CL 50 pF
@@ -265,16 +274,16 @@ inline const unsigned char kVal42_7[] = {12, LogOpNo, 13, LogOpY, 14, LogOpY, 15
 inline const unsigned char kVal42_8[] = {12, 13, LogOpNo, LogOpY, 14, LogOpNo, LogOpY, 15, LogOpNo, LogOpY, LogOpNo};
 inline const unsigned char kVal42_9[] = {12, 13, LogOpNo, LogOpY, 14, LogOpNo, LogOpY, 15, LogOpY, LogOpNo};
 inline const EcuacionLogica kEcu42[] = {
-    {1, kVal42_0, 12, nullptr, 0, false},
-    {2, kVal42_1, 11, nullptr, 0, false},
-    {3, kVal42_2, 11, nullptr, 0, false},
-    {4, kVal42_3, 10, nullptr, 0, false},
-    {5, kVal42_4, 11, nullptr, 0, false},
-    {6, kVal42_5, 10, nullptr, 0, false},
-    {7, kVal42_6, 10, nullptr, 0, false},
-    {9, kVal42_7, 9, nullptr, 0, false},
-    {10, kVal42_8, 11, nullptr, 0, false},
-    {11, kVal42_9, 10, nullptr, 0, false},
+    {1, kVal42_0, 12, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {2, kVal42_1, 11, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {3, kVal42_2, 11, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {4, kVal42_3, 10, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {5, kVal42_4, 11, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {6, kVal42_5, 10, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {7, kVal42_6, 10, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {9, kVal42_7, 9, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {10, kVal42_8, 11, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {11, kVal42_9, 10, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
 };
 // 74xx85: Comparador de magnitud de 4 bits (patillaje de la hoja SN74HC85)
 inline const char* const kNom85[] = {"", "B3", "IAltB", "IAeqB", "IAgtB", "QAgtB", "QAeqB", "QAltB", "GND", "B0", "A0", "B1", "A1", "A2", "B2", "A3", "VCC"};
@@ -289,17 +298,18 @@ inline const unsigned char kVal85_6[] = {20, 19, LogOpY, 18, LogOpY, 17, LogOpY}
 inline const unsigned char kVal85_7[] = {21, 23, 3, LogOpNo, LogOpY, 2, LogOpNo, LogOpY, LogOpO};
 inline const unsigned char kVal85_8[] = {23, 3, LogOpY};
 inline const unsigned char kVal85_9[] = {22, 23, 3, LogOpNo, LogOpY, 4, LogOpNo, LogOpY, LogOpO};
+inline const char* const kInt85[] = {"E0", "E1", "E2", "E3", "MAY", "MEN", "IG"};
 inline const EcuacionLogica kEcu85[] = {
-    {17, kVal85_0, 4, nullptr, 0, false},
-    {18, kVal85_1, 4, nullptr, 0, false},
-    {19, kVal85_2, 4, nullptr, 0, false},
-    {20, kVal85_3, 4, nullptr, 0, false},
-    {21, kVal85_4, 31, nullptr, 0, false},
-    {22, kVal85_5, 31, nullptr, 0, false},
-    {23, kVal85_6, 7, nullptr, 0, false},
-    {5, kVal85_7, 9, nullptr, 0, false},
-    {6, kVal85_8, 3, nullptr, 0, false},
-    {7, kVal85_9, 9, nullptr, 0, false},
+    {17, kVal85_0, 4, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {18, kVal85_1, 4, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {19, kVal85_2, 4, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {20, kVal85_3, 4, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {21, kVal85_4, 31, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {22, kVal85_5, 31, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {23, kVal85_6, 7, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {5, kVal85_7, 9, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {6, kVal85_8, 3, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {7, kVal85_9, 9, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
 };
 // 74xx138: Decodificador de 3 a 8 lineas (patillaje de la hoja SN74HC138)
 inline const char* const kNom138[] = {"", "A", "B", "C", "G2A", "G2B", "G1", "Y7", "GND", "Y6", "Y5", "Y4", "Y3", "Y2", "Y1", "Y0", "VCC"};
@@ -313,16 +323,17 @@ inline const unsigned char kVal138_5[] = {17, 3, LogOpY, 2, LogOpNo, LogOpY, 1, 
 inline const unsigned char kVal138_6[] = {17, 3, LogOpY, 2, LogOpNo, LogOpY, 1, LogOpY, LogOpNo};
 inline const unsigned char kVal138_7[] = {17, 3, LogOpY, 2, LogOpY, 1, LogOpNo, LogOpY, LogOpNo};
 inline const unsigned char kVal138_8[] = {17, 3, LogOpY, 2, LogOpY, 1, LogOpY, LogOpNo};
+inline const char* const kInt138[] = {"EN"};
 inline const EcuacionLogica kEcu138[] = {
-    {17, kVal138_0, 7, nullptr, 0, false},
-    {15, kVal138_1, 11, nullptr, 0, false},
-    {14, kVal138_2, 10, nullptr, 0, false},
-    {13, kVal138_3, 10, nullptr, 0, false},
-    {12, kVal138_4, 9, nullptr, 0, false},
-    {11, kVal138_5, 10, nullptr, 0, false},
-    {10, kVal138_6, 9, nullptr, 0, false},
-    {9, kVal138_7, 9, nullptr, 0, false},
-    {7, kVal138_8, 8, nullptr, 0, false},
+    {17, kVal138_0, 7, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {15, kVal138_1, 11, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {14, kVal138_2, 10, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {13, kVal138_3, 10, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {12, kVal138_4, 9, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {11, kVal138_5, 10, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {10, kVal138_6, 9, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {9, kVal138_7, 9, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {7, kVal138_8, 8, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
 };
 // 74xx139: 2 x decodificador de 2 a 4 lineas (patillaje de la hoja SN74HC139)
 inline const char* const kNom139[] = {"", "1G", "1A", "1B", "1Y0", "1Y1", "1Y2", "1Y3", "GND", "2Y3", "2Y2", "2Y1", "2Y0", "2B", "2A", "2G", "VCC"};
@@ -335,14 +346,14 @@ inline const unsigned char kVal139_5[] = {15, LogOpNo, 13, LogOpNo, LogOpY, 14, 
 inline const unsigned char kVal139_6[] = {15, LogOpNo, 13, LogOpY, 14, LogOpNo, LogOpY, LogOpNo};
 inline const unsigned char kVal139_7[] = {15, LogOpNo, 13, LogOpY, 14, LogOpY, LogOpNo};
 inline const EcuacionLogica kEcu139[] = {
-    {4, kVal139_0, 9, nullptr, 0, false},
-    {5, kVal139_1, 8, nullptr, 0, false},
-    {6, kVal139_2, 8, nullptr, 0, false},
-    {7, kVal139_3, 7, nullptr, 0, false},
-    {12, kVal139_4, 9, nullptr, 0, false},
-    {11, kVal139_5, 8, nullptr, 0, false},
-    {10, kVal139_6, 8, nullptr, 0, false},
-    {9, kVal139_7, 7, nullptr, 0, false},
+    {4, kVal139_0, 9, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {5, kVal139_1, 8, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {6, kVal139_2, 8, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {7, kVal139_3, 7, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {12, kVal139_4, 9, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {11, kVal139_5, 8, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {10, kVal139_6, 8, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {9, kVal139_7, 7, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
 };
 // 74xx151: Multiplexor de 8 a 1 con salidas complementarias (patillaje de la hoja SN74HC151)
 inline const char* const kNom151[] = {"", "D3", "D2", "D1", "D0", "Y", "W", "G", "GND", "C", "B", "A", "D7", "D6", "D5", "D4", "VCC"};
@@ -350,18 +361,19 @@ inline const char* const kNom151[] = {"", "D3", "D2", "D1", "D0", "Y", "W", "G",
 inline const unsigned char kVal151_0[] = {9, LogOpNo, 10, LogOpNo, LogOpY, 11, LogOpNo, LogOpY, 4, LogOpY, 9, LogOpNo, 10, LogOpNo, LogOpY, 11, LogOpY, 3, LogOpY, LogOpO, 9, LogOpNo, 10, LogOpY, 11, LogOpNo, LogOpY, 2, LogOpY, LogOpO, 9, LogOpNo, 10, LogOpY, 11, LogOpY, 1, LogOpY, LogOpO, 9, 10, LogOpNo, LogOpY, 11, LogOpNo, LogOpY, 15, LogOpY, LogOpO, 9, 10, LogOpNo, LogOpY, 11, LogOpY, 14, LogOpY, LogOpO, 9, 10, LogOpY, 11, LogOpNo, LogOpY, 13, LogOpY, LogOpO, 9, 10, LogOpY, 11, LogOpY, 12, LogOpY, LogOpO};
 inline const unsigned char kVal151_1[] = {7, LogOpNo, 17, LogOpY};
 inline const unsigned char kVal151_2[] = {7, LogOpNo, 17, LogOpY, LogOpNo};
+inline const char* const kInt151[] = {"M"};
 inline const EcuacionLogica kEcu151[] = {
-    {17, kVal151_0, 75, nullptr, 0, false},
-    {5, kVal151_1, 4, nullptr, 0, false},
-    {6, kVal151_2, 5, nullptr, 0, false},
+    {17, kVal151_0, 75, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {5, kVal151_1, 4, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {6, kVal151_2, 5, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
 };
 // 74xx153: 2 x multiplexor de 4 a 1 (patillaje de la hoja SN74HC153)
 inline const char* const kNom153[] = {"", "1G", "B", "1C3", "1C2", "1C1", "1C0", "1Y", "GND", "2Y", "2C0", "2C1", "2C2", "2C3", "A", "2G", "VCC"};
 inline const unsigned char kVal153_0[] = {1, LogOpNo, 2, LogOpNo, 14, LogOpNo, LogOpY, 6, LogOpY, 2, LogOpNo, 14, LogOpY, 5, LogOpY, LogOpO, 2, 14, LogOpNo, LogOpY, 4, LogOpY, LogOpO, 2, 14, LogOpY, 3, LogOpY, LogOpO, LogOpY};
 inline const unsigned char kVal153_1[] = {15, LogOpNo, 2, LogOpNo, 14, LogOpNo, LogOpY, 10, LogOpY, 2, LogOpNo, 14, LogOpY, 11, LogOpY, LogOpO, 2, 14, LogOpNo, LogOpY, 12, LogOpY, LogOpO, 2, 14, LogOpY, 13, LogOpY, LogOpO, LogOpY};
 inline const EcuacionLogica kEcu153[] = {
-    {7, kVal153_0, 30, nullptr, 0, false},
-    {9, kVal153_1, 30, nullptr, 0, false},
+    {7, kVal153_0, 30, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {9, kVal153_1, 30, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
 };
 // 74xx157: 4 x multiplexor de 2 a 1 (patillaje de la hoja SN74HC157)
 inline const char* const kNom157[] = {"", "S", "1A", "1B", "1Y", "2A", "2B", "2Y", "GND", "3Y", "3B", "3A", "4Y", "4B", "4A", "G", "VCC"};
@@ -370,10 +382,10 @@ inline const unsigned char kVal157_1[] = {15, LogOpNo, 1, LogOpNo, 5, LogOpY, 1,
 inline const unsigned char kVal157_2[] = {15, LogOpNo, 1, LogOpNo, 11, LogOpY, 1, 10, LogOpY, LogOpO, LogOpY};
 inline const unsigned char kVal157_3[] = {15, LogOpNo, 1, LogOpNo, 14, LogOpY, 1, 13, LogOpY, LogOpO, LogOpY};
 inline const EcuacionLogica kEcu157[] = {
-    {4, kVal157_0, 11, nullptr, 0, false},
-    {7, kVal157_1, 11, nullptr, 0, false},
-    {9, kVal157_2, 11, nullptr, 0, false},
-    {12, kVal157_3, 11, nullptr, 0, false},
+    {4, kVal157_0, 11, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {7, kVal157_1, 11, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {9, kVal157_2, 11, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {12, kVal157_3, 11, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
 };
 // 74xx158: 4 x multiplexor de 2 a 1, salidas invertidas (patillaje de la hoja 74HC158 de Nexperia)
 inline const char* const kNom158[] = {"", "S", "1A", "1B", "1Y", "2A", "2B", "2Y", "GND", "3Y", "3B", "3A", "4Y", "4B", "4A", "G", "VCC"};
@@ -382,10 +394,10 @@ inline const unsigned char kVal158_1[] = {15, LogOpNo, 1, LogOpNo, 5, LogOpY, 1,
 inline const unsigned char kVal158_2[] = {15, LogOpNo, 1, LogOpNo, 11, LogOpY, 1, 10, LogOpY, LogOpO, LogOpY, LogOpNo};
 inline const unsigned char kVal158_3[] = {15, LogOpNo, 1, LogOpNo, 14, LogOpY, 1, 13, LogOpY, LogOpO, LogOpY, LogOpNo};
 inline const EcuacionLogica kEcu158[] = {
-    {4, kVal158_0, 12, nullptr, 0, false},
-    {7, kVal158_1, 12, nullptr, 0, false},
-    {9, kVal158_2, 12, nullptr, 0, false},
-    {12, kVal158_3, 12, nullptr, 0, false},
+    {4, kVal158_0, 12, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {7, kVal158_1, 12, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {9, kVal158_2, 12, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {12, kVal158_3, 12, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
 };
 // 74xx244: 2 x 4 buffers de tres estados, OE activo a nivel bajo (patillaje de la hoja SN74HC244)
 inline const char* const kNom244[] = {"", "1OE", "1A1", "2Y4", "1A2", "2Y3", "1A3", "2Y2", "1A4", "2Y1", "GND", "2A1", "1Y4", "2A2", "1Y3", "2A3", "1Y2", "2A4", "1Y1", "2OE", "VCC"};
@@ -406,14 +418,14 @@ inline const unsigned char kHab244_6[] = {19, LogOpNo};
 inline const unsigned char kVal244_7[] = {17};
 inline const unsigned char kHab244_7[] = {19, LogOpNo};
 inline const EcuacionLogica kEcu244[] = {
-    {18, kVal244_0, 1, kHab244_0, 2, false},
-    {16, kVal244_1, 1, kHab244_1, 2, false},
-    {14, kVal244_2, 1, kHab244_2, 2, false},
-    {12, kVal244_3, 1, kHab244_3, 2, false},
-    {9, kVal244_4, 1, kHab244_4, 2, false},
-    {7, kVal244_5, 1, kHab244_5, 2, false},
-    {5, kVal244_6, 1, kHab244_6, 2, false},
-    {3, kVal244_7, 1, kHab244_7, 2, false},
+    {18, kVal244_0, 1, kHab244_0, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {16, kVal244_1, 1, kHab244_1, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {14, kVal244_2, 1, kHab244_2, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {12, kVal244_3, 1, kHab244_3, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {9, kVal244_4, 1, kHab244_4, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {7, kVal244_5, 1, kHab244_5, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {5, kVal244_6, 1, kHab244_6, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {3, kVal244_7, 1, kHab244_7, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
 };
 // 74xx245: Transceptor de 8 bits de tres estados (patillaje de la hoja SN74HC245)
 inline const char* const kNom245[] = {"", "DIR", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "GND", "B8", "B7", "B6", "B5", "B4", "B3", "B2", "B1", "OE", "VCC"};
@@ -450,22 +462,22 @@ inline const unsigned char kHab245_14[] = {19, LogOpNo, 1, LogOpY};
 inline const unsigned char kVal245_15[] = {9};
 inline const unsigned char kHab245_15[] = {19, LogOpNo, 1, LogOpY};
 inline const EcuacionLogica kEcu245[] = {
-    {2, kVal245_0, 1, kHab245_0, 5, true},
-    {3, kVal245_1, 1, kHab245_1, 5, true},
-    {4, kVal245_2, 1, kHab245_2, 5, true},
-    {5, kVal245_3, 1, kHab245_3, 5, true},
-    {6, kVal245_4, 1, kHab245_4, 5, true},
-    {7, kVal245_5, 1, kHab245_5, 5, true},
-    {8, kVal245_6, 1, kHab245_6, 5, true},
-    {9, kVal245_7, 1, kHab245_7, 5, true},
-    {18, kVal245_8, 1, kHab245_8, 4, true},
-    {17, kVal245_9, 1, kHab245_9, 4, true},
-    {16, kVal245_10, 1, kHab245_10, 4, true},
-    {15, kVal245_11, 1, kHab245_11, 4, true},
-    {14, kVal245_12, 1, kHab245_12, 4, true},
-    {13, kVal245_13, 1, kHab245_13, 4, true},
-    {12, kVal245_14, 1, kHab245_14, 4, true},
-    {11, kVal245_15, 1, kHab245_15, 4, true},
+    {2, kVal245_0, 1, kHab245_0, 5, true, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {3, kVal245_1, 1, kHab245_1, 5, true, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {4, kVal245_2, 1, kHab245_2, 5, true, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {5, kVal245_3, 1, kHab245_3, 5, true, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {6, kVal245_4, 1, kHab245_4, 5, true, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {7, kVal245_5, 1, kHab245_5, 5, true, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {8, kVal245_6, 1, kHab245_6, 5, true, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {9, kVal245_7, 1, kHab245_7, 5, true, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {18, kVal245_8, 1, kHab245_8, 4, true, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {17, kVal245_9, 1, kHab245_9, 4, true, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {16, kVal245_10, 1, kHab245_10, 4, true, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {15, kVal245_11, 1, kHab245_11, 4, true, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {14, kVal245_12, 1, kHab245_12, 4, true, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {13, kVal245_13, 1, kHab245_13, 4, true, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {12, kVal245_14, 1, kHab245_14, 4, true, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {11, kVal245_15, 1, kHab245_15, 4, true, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
 };
 // 74xx280: Generador y comprobador de paridad de 9 bits (patillaje de la hoja CD74HC280)
 inline const char* const kNom280[] = {"", "G", "H", "", "I", "EVEN", "ODD", "GND", "A", "B", "C", "D", "E", "F", "VCC"};
@@ -473,10 +485,11 @@ inline const char* const kNom280[] = {"", "G", "H", "", "I", "EVEN", "ODD", "GND
 inline const unsigned char kVal280_0[] = {8, 9, LogOpXo, 10, LogOpXo, 11, LogOpXo, 12, LogOpXo, 13, LogOpXo, 1, LogOpXo, 2, LogOpXo, 4, LogOpXo};
 inline const unsigned char kVal280_1[] = {15, LogOpNo};
 inline const unsigned char kVal280_2[] = {15};
+inline const char* const kInt280[] = {"P"};
 inline const EcuacionLogica kEcu280[] = {
-    {15, kVal280_0, 17, nullptr, 0, false},
-    {5, kVal280_1, 2, nullptr, 0, false},
-    {6, kVal280_2, 1, nullptr, 0, false},
+    {15, kVal280_0, 17, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {5, kVal280_1, 2, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {6, kVal280_2, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
 };
 // 74xx283: Sumador binario de 4 bits con acarreo rapido (patillaje de la hoja CD74HC283)
 inline const char* const kNom283[] = {"", "S1", "B1", "A1", "S0", "A0", "B0", "CIN", "GND", "COUT", "S3", "B3", "A3", "S2", "A2", "B2", "VCC"};
@@ -489,15 +502,16 @@ inline const unsigned char kVal283_4[] = {3, 2, LogOpXo, 17, LogOpXo};
 inline const unsigned char kVal283_5[] = {14, 15, LogOpXo, 18, LogOpXo};
 inline const unsigned char kVal283_6[] = {12, 11, LogOpXo, 19, LogOpXo};
 inline const unsigned char kVal283_7[] = {12, 11, LogOpY, 19, 12, 11, LogOpXo, LogOpY, LogOpO};
+inline const char* const kInt283[] = {"C1", "C2", "C3"};
 inline const EcuacionLogica kEcu283[] = {
-    {17, kVal283_0, 9, nullptr, 0, false},
-    {18, kVal283_1, 9, nullptr, 0, false},
-    {19, kVal283_2, 9, nullptr, 0, false},
-    {4, kVal283_3, 5, nullptr, 0, false},
-    {1, kVal283_4, 5, nullptr, 0, false},
-    {13, kVal283_5, 5, nullptr, 0, false},
-    {10, kVal283_6, 5, nullptr, 0, false},
-    {9, kVal283_7, 9, nullptr, 0, false},
+    {17, kVal283_0, 9, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {18, kVal283_1, 9, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {19, kVal283_2, 9, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {4, kVal283_3, 5, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {1, kVal283_4, 5, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {13, kVal283_5, 5, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {10, kVal283_6, 5, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {9, kVal283_7, 9, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
 };
 // 74xx541: 8 buffers de tres estados, dos OE activos a nivel bajo (patillaje de la hoja SN74HC541)
 inline const char* const kNom541[] = {"", "OE1", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "GND", "Y8", "Y7", "Y6", "Y5", "Y4", "Y3", "Y2", "Y1", "OE2", "VCC"};
@@ -518,48 +532,793 @@ inline const unsigned char kHab541_6[] = {1, LogOpNo, 19, LogOpNo, LogOpY};
 inline const unsigned char kVal541_7[] = {9};
 inline const unsigned char kHab541_7[] = {1, LogOpNo, 19, LogOpNo, LogOpY};
 inline const EcuacionLogica kEcu541[] = {
-    {18, kVal541_0, 1, kHab541_0, 5, false},
-    {17, kVal541_1, 1, kHab541_1, 5, false},
-    {16, kVal541_2, 1, kHab541_2, 5, false},
-    {15, kVal541_3, 1, kHab541_3, 5, false},
-    {14, kVal541_4, 1, kHab541_4, 5, false},
-    {13, kVal541_5, 1, kHab541_5, 5, false},
-    {12, kVal541_6, 1, kHab541_6, 5, false},
-    {11, kVal541_7, 1, kHab541_7, 5, false},
+    {18, kVal541_0, 1, kHab541_0, 5, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {17, kVal541_1, 1, kHab541_1, 5, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {16, kVal541_2, 1, kHab541_2, 5, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {15, kVal541_3, 1, kHab541_3, 5, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {14, kVal541_4, 1, kHab541_4, 5, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {13, kVal541_5, 1, kHab541_5, 5, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {12, kVal541_6, 1, kHab541_6, 5, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {11, kVal541_7, 1, kHab541_7, 5, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+};
+// 74xx74: 2 x biestable D con puesta a 1 y a 0 (patillaje de la hoja SN74HC74)
+inline const char* const kNom74[] = {"", "1CLR", "1D", "1CLK", "1PRE", "1Q", "1QN", "GND", "2QN", "2Q", "2PRE", "2CLK", "2D", "2CLR", "VCC"};
+// internas: 15 F1, 16 F2
+inline const unsigned char kVal74_0[] = {2};
+inline const unsigned char kRel74_0[] = {3};
+inline const unsigned char kBor74_0[] = {1, LogOpNo};
+inline const unsigned char kPon74_0[] = {4, LogOpNo};
+inline const unsigned char kVal74_1[] = {12};
+inline const unsigned char kRel74_1[] = {11};
+inline const unsigned char kBor74_1[] = {13, LogOpNo};
+inline const unsigned char kPon74_1[] = {10, LogOpNo};
+inline const unsigned char kVal74_2[] = {15};
+inline const unsigned char kVal74_3[] = {15, LogOpNo, 4, LogOpNo, 1, LogOpNo, LogOpY, LogOpO};
+inline const unsigned char kVal74_4[] = {16};
+inline const unsigned char kVal74_5[] = {16, LogOpNo, 10, LogOpNo, 13, LogOpNo, LogOpY, LogOpO};
+inline const char* const kInt74[] = {"F1", "F2"};
+inline const EcuacionLogica kEcu74[] = {
+    {15, kVal74_0, 1, nullptr, 0, false, 1, kRel74_0, 1, kBor74_0, 2, kPon74_0, 2, false},
+    {16, kVal74_1, 1, nullptr, 0, false, 1, kRel74_1, 1, kBor74_1, 2, kPon74_1, 2, false},
+    {5, kVal74_2, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {6, kVal74_3, 8, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {9, kVal74_4, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {8, kVal74_5, 8, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+};
+// 74xx112: 2 x biestable JK por flanco de bajada, con puesta a 1 y a 0 (patillaje de la hoja SN74HC112)
+inline const char* const kNom112[] = {"", "1CLK", "1K", "1J", "1PRE", "1Q", "1QN", "2QN", "GND", "2Q", "2PRE", "2J", "2K", "2CLK", "2CLR", "1CLR", "VCC"};
+// internas: 17 F1, 18 F2
+inline const unsigned char kVal112_0[] = {3, 2, LogOpNo, LogOpY, 3, 17, LogOpNo, LogOpY, LogOpO, 2, LogOpNo, 17, LogOpY, LogOpO};
+inline const unsigned char kRel112_0[] = {1};
+inline const unsigned char kBor112_0[] = {15, LogOpNo};
+inline const unsigned char kPon112_0[] = {4, LogOpNo};
+inline const unsigned char kVal112_1[] = {11, 12, LogOpNo, LogOpY, 11, 18, LogOpNo, LogOpY, LogOpO, 12, LogOpNo, 18, LogOpY, LogOpO};
+inline const unsigned char kRel112_1[] = {13};
+inline const unsigned char kBor112_1[] = {14, LogOpNo};
+inline const unsigned char kPon112_1[] = {10, LogOpNo};
+inline const unsigned char kVal112_2[] = {17};
+inline const unsigned char kVal112_3[] = {17, LogOpNo};
+inline const unsigned char kVal112_4[] = {18};
+inline const unsigned char kVal112_5[] = {18, LogOpNo};
+inline const char* const kInt112[] = {"F1", "F2"};
+inline const EcuacionLogica kEcu112[] = {
+    {17, kVal112_0, 14, nullptr, 0, false, 2, kRel112_0, 1, kBor112_0, 2, kPon112_0, 2, false},
+    {18, kVal112_1, 14, nullptr, 0, false, 2, kRel112_1, 1, kBor112_1, 2, kPon112_1, 2, false},
+    {5, kVal112_2, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {6, kVal112_3, 2, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {9, kVal112_4, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {7, kVal112_5, 2, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+};
+// 74xx164: Registro de desplazamiento de 8 bits, entrada serie y salida paralelo (patillaje de la hoja SN74HC164)
+inline const char* const kNom164[] = {"", "A", "B", "QA", "QB", "QC", "QD", "GND", "CLK", "CLR", "QE", "QF", "QG", "QH", "VCC"};
+// internas: 15 F0, 16 F1, 17 F2, 18 F3, 19 F4, 20 F5, 21 F6, 22 F7
+inline const unsigned char kVal164_0[] = {1, 2, LogOpY};
+inline const unsigned char kRel164_0[] = {8};
+inline const unsigned char kBor164_0[] = {9, LogOpNo};
+inline const unsigned char kVal164_1[] = {15};
+inline const unsigned char kRel164_1[] = {8};
+inline const unsigned char kBor164_1[] = {9, LogOpNo};
+inline const unsigned char kVal164_2[] = {16};
+inline const unsigned char kRel164_2[] = {8};
+inline const unsigned char kBor164_2[] = {9, LogOpNo};
+inline const unsigned char kVal164_3[] = {17};
+inline const unsigned char kRel164_3[] = {8};
+inline const unsigned char kBor164_3[] = {9, LogOpNo};
+inline const unsigned char kVal164_4[] = {18};
+inline const unsigned char kRel164_4[] = {8};
+inline const unsigned char kBor164_4[] = {9, LogOpNo};
+inline const unsigned char kVal164_5[] = {19};
+inline const unsigned char kRel164_5[] = {8};
+inline const unsigned char kBor164_5[] = {9, LogOpNo};
+inline const unsigned char kVal164_6[] = {20};
+inline const unsigned char kRel164_6[] = {8};
+inline const unsigned char kBor164_6[] = {9, LogOpNo};
+inline const unsigned char kVal164_7[] = {21};
+inline const unsigned char kRel164_7[] = {8};
+inline const unsigned char kBor164_7[] = {9, LogOpNo};
+inline const unsigned char kVal164_8[] = {15};
+inline const unsigned char kVal164_9[] = {16};
+inline const unsigned char kVal164_10[] = {17};
+inline const unsigned char kVal164_11[] = {18};
+inline const unsigned char kVal164_12[] = {19};
+inline const unsigned char kVal164_13[] = {20};
+inline const unsigned char kVal164_14[] = {21};
+inline const unsigned char kVal164_15[] = {22};
+inline const char* const kInt164[] = {"F0", "F1", "F2", "F3", "F4", "F5", "F6", "F7"};
+inline const EcuacionLogica kEcu164[] = {
+    {15, kVal164_0, 3, nullptr, 0, false, 1, kRel164_0, 1, kBor164_0, 2, nullptr, 0, false},
+    {16, kVal164_1, 1, nullptr, 0, false, 1, kRel164_1, 1, kBor164_1, 2, nullptr, 0, false},
+    {17, kVal164_2, 1, nullptr, 0, false, 1, kRel164_2, 1, kBor164_2, 2, nullptr, 0, false},
+    {18, kVal164_3, 1, nullptr, 0, false, 1, kRel164_3, 1, kBor164_3, 2, nullptr, 0, false},
+    {19, kVal164_4, 1, nullptr, 0, false, 1, kRel164_4, 1, kBor164_4, 2, nullptr, 0, false},
+    {20, kVal164_5, 1, nullptr, 0, false, 1, kRel164_5, 1, kBor164_5, 2, nullptr, 0, false},
+    {21, kVal164_6, 1, nullptr, 0, false, 1, kRel164_6, 1, kBor164_6, 2, nullptr, 0, false},
+    {22, kVal164_7, 1, nullptr, 0, false, 1, kRel164_7, 1, kBor164_7, 2, nullptr, 0, false},
+    {3, kVal164_8, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {4, kVal164_9, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {5, kVal164_10, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {6, kVal164_11, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {10, kVal164_12, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {11, kVal164_13, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {12, kVal164_14, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {13, kVal164_15, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+};
+// 74xx165: Registro de desplazamiento de 8 bits, entrada paralelo y salida serie (patillaje de la hoja SN74HC165)
+inline const char* const kNom165[] = {"", "SH_LD", "CLK", "E", "F", "G", "H", "QHN", "GND", "QH", "SER", "A", "B", "C", "D", "CLKINH", "VCC"};
+// internas: 17 SR0, 18 SR1, 19 SR2, 20 SR3, 21 SR4, 22 SR5, 23 SR6, 24 SR7
+inline const unsigned char kVal165_0[] = {10};
+inline const unsigned char kRel165_0[] = {2, 15, LogOpO};
+inline const unsigned char kBor165_0[] = {1, LogOpNo, 11, LogOpNo, LogOpY};
+inline const unsigned char kPon165_0[] = {1, LogOpNo, 11, LogOpY};
+inline const unsigned char kVal165_1[] = {17};
+inline const unsigned char kRel165_1[] = {2, 15, LogOpO};
+inline const unsigned char kBor165_1[] = {1, LogOpNo, 12, LogOpNo, LogOpY};
+inline const unsigned char kPon165_1[] = {1, LogOpNo, 12, LogOpY};
+inline const unsigned char kVal165_2[] = {18};
+inline const unsigned char kRel165_2[] = {2, 15, LogOpO};
+inline const unsigned char kBor165_2[] = {1, LogOpNo, 13, LogOpNo, LogOpY};
+inline const unsigned char kPon165_2[] = {1, LogOpNo, 13, LogOpY};
+inline const unsigned char kVal165_3[] = {19};
+inline const unsigned char kRel165_3[] = {2, 15, LogOpO};
+inline const unsigned char kBor165_3[] = {1, LogOpNo, 14, LogOpNo, LogOpY};
+inline const unsigned char kPon165_3[] = {1, LogOpNo, 14, LogOpY};
+inline const unsigned char kVal165_4[] = {20};
+inline const unsigned char kRel165_4[] = {2, 15, LogOpO};
+inline const unsigned char kBor165_4[] = {1, LogOpNo, 3, LogOpNo, LogOpY};
+inline const unsigned char kPon165_4[] = {1, LogOpNo, 3, LogOpY};
+inline const unsigned char kVal165_5[] = {21};
+inline const unsigned char kRel165_5[] = {2, 15, LogOpO};
+inline const unsigned char kBor165_5[] = {1, LogOpNo, 4, LogOpNo, LogOpY};
+inline const unsigned char kPon165_5[] = {1, LogOpNo, 4, LogOpY};
+inline const unsigned char kVal165_6[] = {22};
+inline const unsigned char kRel165_6[] = {2, 15, LogOpO};
+inline const unsigned char kBor165_6[] = {1, LogOpNo, 5, LogOpNo, LogOpY};
+inline const unsigned char kPon165_6[] = {1, LogOpNo, 5, LogOpY};
+inline const unsigned char kVal165_7[] = {23};
+inline const unsigned char kRel165_7[] = {2, 15, LogOpO};
+inline const unsigned char kBor165_7[] = {1, LogOpNo, 6, LogOpNo, LogOpY};
+inline const unsigned char kPon165_7[] = {1, LogOpNo, 6, LogOpY};
+inline const unsigned char kVal165_8[] = {24};
+inline const unsigned char kVal165_9[] = {24, LogOpNo};
+inline const char* const kInt165[] = {"SR0", "SR1", "SR2", "SR3", "SR4", "SR5", "SR6", "SR7"};
+inline const EcuacionLogica kEcu165[] = {
+    {17, kVal165_0, 1, nullptr, 0, false, 1, kRel165_0, 3, kBor165_0, 5, kPon165_0, 4, true},
+    {18, kVal165_1, 1, nullptr, 0, false, 1, kRel165_1, 3, kBor165_1, 5, kPon165_1, 4, true},
+    {19, kVal165_2, 1, nullptr, 0, false, 1, kRel165_2, 3, kBor165_2, 5, kPon165_2, 4, true},
+    {20, kVal165_3, 1, nullptr, 0, false, 1, kRel165_3, 3, kBor165_3, 5, kPon165_3, 4, true},
+    {21, kVal165_4, 1, nullptr, 0, false, 1, kRel165_4, 3, kBor165_4, 5, kPon165_4, 4, true},
+    {22, kVal165_5, 1, nullptr, 0, false, 1, kRel165_5, 3, kBor165_5, 5, kPon165_5, 4, true},
+    {23, kVal165_6, 1, nullptr, 0, false, 1, kRel165_6, 3, kBor165_6, 5, kPon165_6, 4, true},
+    {24, kVal165_7, 1, nullptr, 0, false, 1, kRel165_7, 3, kBor165_7, 5, kPon165_7, 4, true},
+    {9, kVal165_8, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {7, kVal165_9, 2, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+};
+// 74xx174: 6 x biestable D con borrado comun (patillaje de la hoja SN74HC174)
+inline const char* const kNom174[] = {"", "CLR", "1Q", "1D", "2D", "2Q", "3D", "3Q", "GND", "CLK", "4Q", "4D", "5Q", "5D", "6D", "6Q", "VCC"};
+// internas: 17 F1, 18 F2, 19 F3, 20 F4, 21 F5, 22 F6
+inline const unsigned char kVal174_0[] = {3};
+inline const unsigned char kRel174_0[] = {9};
+inline const unsigned char kBor174_0[] = {1, LogOpNo};
+inline const unsigned char kVal174_1[] = {4};
+inline const unsigned char kRel174_1[] = {9};
+inline const unsigned char kBor174_1[] = {1, LogOpNo};
+inline const unsigned char kVal174_2[] = {6};
+inline const unsigned char kRel174_2[] = {9};
+inline const unsigned char kBor174_2[] = {1, LogOpNo};
+inline const unsigned char kVal174_3[] = {11};
+inline const unsigned char kRel174_3[] = {9};
+inline const unsigned char kBor174_3[] = {1, LogOpNo};
+inline const unsigned char kVal174_4[] = {13};
+inline const unsigned char kRel174_4[] = {9};
+inline const unsigned char kBor174_4[] = {1, LogOpNo};
+inline const unsigned char kVal174_5[] = {14};
+inline const unsigned char kRel174_5[] = {9};
+inline const unsigned char kBor174_5[] = {1, LogOpNo};
+inline const unsigned char kVal174_6[] = {17};
+inline const unsigned char kVal174_7[] = {18};
+inline const unsigned char kVal174_8[] = {19};
+inline const unsigned char kVal174_9[] = {20};
+inline const unsigned char kVal174_10[] = {21};
+inline const unsigned char kVal174_11[] = {22};
+inline const char* const kInt174[] = {"F1", "F2", "F3", "F4", "F5", "F6"};
+inline const EcuacionLogica kEcu174[] = {
+    {17, kVal174_0, 1, nullptr, 0, false, 1, kRel174_0, 1, kBor174_0, 2, nullptr, 0, false},
+    {18, kVal174_1, 1, nullptr, 0, false, 1, kRel174_1, 1, kBor174_1, 2, nullptr, 0, false},
+    {19, kVal174_2, 1, nullptr, 0, false, 1, kRel174_2, 1, kBor174_2, 2, nullptr, 0, false},
+    {20, kVal174_3, 1, nullptr, 0, false, 1, kRel174_3, 1, kBor174_3, 2, nullptr, 0, false},
+    {21, kVal174_4, 1, nullptr, 0, false, 1, kRel174_4, 1, kBor174_4, 2, nullptr, 0, false},
+    {22, kVal174_5, 1, nullptr, 0, false, 1, kRel174_5, 1, kBor174_5, 2, nullptr, 0, false},
+    {2, kVal174_6, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {5, kVal174_7, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {7, kVal174_8, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {10, kVal174_9, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {12, kVal174_10, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {15, kVal174_11, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+};
+// 74xx273: 8 x biestable D con borrado comun (patillaje de la hoja SN74HC273)
+inline const char* const kNom273[] = {"", "CLR", "1Q", "1D", "2D", "2Q", "3Q", "3D", "4D", "4Q", "GND", "CLK", "5Q", "5D", "6D", "6Q", "7Q", "7D", "8D", "8Q", "VCC"};
+// internas: 21 F1, 22 F2, 23 F3, 24 F4, 25 F5, 26 F6, 27 F7, 28 F8
+inline const unsigned char kVal273_0[] = {3};
+inline const unsigned char kRel273_0[] = {11};
+inline const unsigned char kBor273_0[] = {1, LogOpNo};
+inline const unsigned char kVal273_1[] = {4};
+inline const unsigned char kRel273_1[] = {11};
+inline const unsigned char kBor273_1[] = {1, LogOpNo};
+inline const unsigned char kVal273_2[] = {7};
+inline const unsigned char kRel273_2[] = {11};
+inline const unsigned char kBor273_2[] = {1, LogOpNo};
+inline const unsigned char kVal273_3[] = {8};
+inline const unsigned char kRel273_3[] = {11};
+inline const unsigned char kBor273_3[] = {1, LogOpNo};
+inline const unsigned char kVal273_4[] = {13};
+inline const unsigned char kRel273_4[] = {11};
+inline const unsigned char kBor273_4[] = {1, LogOpNo};
+inline const unsigned char kVal273_5[] = {14};
+inline const unsigned char kRel273_5[] = {11};
+inline const unsigned char kBor273_5[] = {1, LogOpNo};
+inline const unsigned char kVal273_6[] = {17};
+inline const unsigned char kRel273_6[] = {11};
+inline const unsigned char kBor273_6[] = {1, LogOpNo};
+inline const unsigned char kVal273_7[] = {18};
+inline const unsigned char kRel273_7[] = {11};
+inline const unsigned char kBor273_7[] = {1, LogOpNo};
+inline const unsigned char kVal273_8[] = {21};
+inline const unsigned char kVal273_9[] = {22};
+inline const unsigned char kVal273_10[] = {23};
+inline const unsigned char kVal273_11[] = {24};
+inline const unsigned char kVal273_12[] = {25};
+inline const unsigned char kVal273_13[] = {26};
+inline const unsigned char kVal273_14[] = {27};
+inline const unsigned char kVal273_15[] = {28};
+inline const char* const kInt273[] = {"F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8"};
+inline const EcuacionLogica kEcu273[] = {
+    {21, kVal273_0, 1, nullptr, 0, false, 1, kRel273_0, 1, kBor273_0, 2, nullptr, 0, false},
+    {22, kVal273_1, 1, nullptr, 0, false, 1, kRel273_1, 1, kBor273_1, 2, nullptr, 0, false},
+    {23, kVal273_2, 1, nullptr, 0, false, 1, kRel273_2, 1, kBor273_2, 2, nullptr, 0, false},
+    {24, kVal273_3, 1, nullptr, 0, false, 1, kRel273_3, 1, kBor273_3, 2, nullptr, 0, false},
+    {25, kVal273_4, 1, nullptr, 0, false, 1, kRel273_4, 1, kBor273_4, 2, nullptr, 0, false},
+    {26, kVal273_5, 1, nullptr, 0, false, 1, kRel273_5, 1, kBor273_5, 2, nullptr, 0, false},
+    {27, kVal273_6, 1, nullptr, 0, false, 1, kRel273_6, 1, kBor273_6, 2, nullptr, 0, false},
+    {28, kVal273_7, 1, nullptr, 0, false, 1, kRel273_7, 1, kBor273_7, 2, nullptr, 0, false},
+    {2, kVal273_8, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {5, kVal273_9, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {6, kVal273_10, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {9, kVal273_11, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {12, kVal273_12, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {15, kVal273_13, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {16, kVal273_14, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {19, kVal273_15, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+};
+// 74xx373: 8 x cerrojo D transparente, salidas de tres estados (patillaje de la hoja SN74HC373)
+inline const char* const kNom373[] = {"", "OE", "1Q", "1D", "2D", "2Q", "3Q", "3D", "4D", "4Q", "GND", "LE", "5Q", "5D", "6D", "6Q", "7Q", "7D", "8D", "8Q", "VCC"};
+// internas: 21 L1, 22 L2, 23 L3, 24 L4, 25 L5, 26 L6, 27 L7, 28 L8
+inline const unsigned char kVal373_0[] = {3};
+inline const unsigned char kRel373_0[] = {11};
+inline const unsigned char kVal373_1[] = {4};
+inline const unsigned char kRel373_1[] = {11};
+inline const unsigned char kVal373_2[] = {7};
+inline const unsigned char kRel373_2[] = {11};
+inline const unsigned char kVal373_3[] = {8};
+inline const unsigned char kRel373_3[] = {11};
+inline const unsigned char kVal373_4[] = {13};
+inline const unsigned char kRel373_4[] = {11};
+inline const unsigned char kVal373_5[] = {14};
+inline const unsigned char kRel373_5[] = {11};
+inline const unsigned char kVal373_6[] = {17};
+inline const unsigned char kRel373_6[] = {11};
+inline const unsigned char kVal373_7[] = {18};
+inline const unsigned char kRel373_7[] = {11};
+inline const unsigned char kVal373_8[] = {21};
+inline const unsigned char kHab373_8[] = {1, LogOpNo};
+inline const unsigned char kVal373_9[] = {22};
+inline const unsigned char kHab373_9[] = {1, LogOpNo};
+inline const unsigned char kVal373_10[] = {23};
+inline const unsigned char kHab373_10[] = {1, LogOpNo};
+inline const unsigned char kVal373_11[] = {24};
+inline const unsigned char kHab373_11[] = {1, LogOpNo};
+inline const unsigned char kVal373_12[] = {25};
+inline const unsigned char kHab373_12[] = {1, LogOpNo};
+inline const unsigned char kVal373_13[] = {26};
+inline const unsigned char kHab373_13[] = {1, LogOpNo};
+inline const unsigned char kVal373_14[] = {27};
+inline const unsigned char kHab373_14[] = {1, LogOpNo};
+inline const unsigned char kVal373_15[] = {28};
+inline const unsigned char kHab373_15[] = {1, LogOpNo};
+inline const char* const kInt373[] = {"L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8"};
+inline const EcuacionLogica kEcu373[] = {
+    {21, kVal373_0, 1, nullptr, 0, false, 3, kRel373_0, 1, nullptr, 0, nullptr, 0, false},
+    {22, kVal373_1, 1, nullptr, 0, false, 3, kRel373_1, 1, nullptr, 0, nullptr, 0, false},
+    {23, kVal373_2, 1, nullptr, 0, false, 3, kRel373_2, 1, nullptr, 0, nullptr, 0, false},
+    {24, kVal373_3, 1, nullptr, 0, false, 3, kRel373_3, 1, nullptr, 0, nullptr, 0, false},
+    {25, kVal373_4, 1, nullptr, 0, false, 3, kRel373_4, 1, nullptr, 0, nullptr, 0, false},
+    {26, kVal373_5, 1, nullptr, 0, false, 3, kRel373_5, 1, nullptr, 0, nullptr, 0, false},
+    {27, kVal373_6, 1, nullptr, 0, false, 3, kRel373_6, 1, nullptr, 0, nullptr, 0, false},
+    {28, kVal373_7, 1, nullptr, 0, false, 3, kRel373_7, 1, nullptr, 0, nullptr, 0, false},
+    {2, kVal373_8, 1, kHab373_8, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {5, kVal373_9, 1, kHab373_9, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {6, kVal373_10, 1, kHab373_10, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {9, kVal373_11, 1, kHab373_11, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {12, kVal373_12, 1, kHab373_12, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {15, kVal373_13, 1, kHab373_13, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {16, kVal373_14, 1, kHab373_14, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {19, kVal373_15, 1, kHab373_15, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+};
+// 74xx374: 8 x biestable D, salidas de tres estados (patillaje de la hoja SN74HC374)
+inline const char* const kNom374[] = {"", "OE", "1Q", "1D", "2D", "2Q", "3Q", "3D", "4D", "4Q", "GND", "CLK", "5Q", "5D", "6D", "6Q", "7Q", "7D", "8D", "8Q", "VCC"};
+// internas: 21 F1, 22 F2, 23 F3, 24 F4, 25 F5, 26 F6, 27 F7, 28 F8
+inline const unsigned char kVal374_0[] = {3};
+inline const unsigned char kRel374_0[] = {11};
+inline const unsigned char kVal374_1[] = {4};
+inline const unsigned char kRel374_1[] = {11};
+inline const unsigned char kVal374_2[] = {7};
+inline const unsigned char kRel374_2[] = {11};
+inline const unsigned char kVal374_3[] = {8};
+inline const unsigned char kRel374_3[] = {11};
+inline const unsigned char kVal374_4[] = {13};
+inline const unsigned char kRel374_4[] = {11};
+inline const unsigned char kVal374_5[] = {14};
+inline const unsigned char kRel374_5[] = {11};
+inline const unsigned char kVal374_6[] = {17};
+inline const unsigned char kRel374_6[] = {11};
+inline const unsigned char kVal374_7[] = {18};
+inline const unsigned char kRel374_7[] = {11};
+inline const unsigned char kVal374_8[] = {21};
+inline const unsigned char kHab374_8[] = {1, LogOpNo};
+inline const unsigned char kVal374_9[] = {22};
+inline const unsigned char kHab374_9[] = {1, LogOpNo};
+inline const unsigned char kVal374_10[] = {23};
+inline const unsigned char kHab374_10[] = {1, LogOpNo};
+inline const unsigned char kVal374_11[] = {24};
+inline const unsigned char kHab374_11[] = {1, LogOpNo};
+inline const unsigned char kVal374_12[] = {25};
+inline const unsigned char kHab374_12[] = {1, LogOpNo};
+inline const unsigned char kVal374_13[] = {26};
+inline const unsigned char kHab374_13[] = {1, LogOpNo};
+inline const unsigned char kVal374_14[] = {27};
+inline const unsigned char kHab374_14[] = {1, LogOpNo};
+inline const unsigned char kVal374_15[] = {28};
+inline const unsigned char kHab374_15[] = {1, LogOpNo};
+inline const char* const kInt374[] = {"F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8"};
+inline const EcuacionLogica kEcu374[] = {
+    {21, kVal374_0, 1, nullptr, 0, false, 1, kRel374_0, 1, nullptr, 0, nullptr, 0, false},
+    {22, kVal374_1, 1, nullptr, 0, false, 1, kRel374_1, 1, nullptr, 0, nullptr, 0, false},
+    {23, kVal374_2, 1, nullptr, 0, false, 1, kRel374_2, 1, nullptr, 0, nullptr, 0, false},
+    {24, kVal374_3, 1, nullptr, 0, false, 1, kRel374_3, 1, nullptr, 0, nullptr, 0, false},
+    {25, kVal374_4, 1, nullptr, 0, false, 1, kRel374_4, 1, nullptr, 0, nullptr, 0, false},
+    {26, kVal374_5, 1, nullptr, 0, false, 1, kRel374_5, 1, nullptr, 0, nullptr, 0, false},
+    {27, kVal374_6, 1, nullptr, 0, false, 1, kRel374_6, 1, nullptr, 0, nullptr, 0, false},
+    {28, kVal374_7, 1, nullptr, 0, false, 1, kRel374_7, 1, nullptr, 0, nullptr, 0, false},
+    {2, kVal374_8, 1, kHab374_8, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {5, kVal374_9, 1, kHab374_9, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {6, kVal374_10, 1, kHab374_10, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {9, kVal374_11, 1, kHab374_11, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {12, kVal374_12, 1, kHab374_12, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {15, kVal374_13, 1, kHab374_13, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {16, kVal374_14, 1, kHab374_14, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {19, kVal374_15, 1, kHab374_15, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+};
+// 74xx573: 8 x cerrojo D transparente, salidas de tres estados (patillaje de bus) (patillaje de la hoja SN74HC573)
+inline const char* const kNom573[] = {"", "OE", "1D", "2D", "3D", "4D", "5D", "6D", "7D", "8D", "GND", "LE", "8Q", "7Q", "6Q", "5Q", "4Q", "3Q", "2Q", "1Q", "VCC"};
+// internas: 21 L1, 22 L2, 23 L3, 24 L4, 25 L5, 26 L6, 27 L7, 28 L8
+inline const unsigned char kVal573_0[] = {2};
+inline const unsigned char kRel573_0[] = {11};
+inline const unsigned char kVal573_1[] = {3};
+inline const unsigned char kRel573_1[] = {11};
+inline const unsigned char kVal573_2[] = {4};
+inline const unsigned char kRel573_2[] = {11};
+inline const unsigned char kVal573_3[] = {5};
+inline const unsigned char kRel573_3[] = {11};
+inline const unsigned char kVal573_4[] = {6};
+inline const unsigned char kRel573_4[] = {11};
+inline const unsigned char kVal573_5[] = {7};
+inline const unsigned char kRel573_5[] = {11};
+inline const unsigned char kVal573_6[] = {8};
+inline const unsigned char kRel573_6[] = {11};
+inline const unsigned char kVal573_7[] = {9};
+inline const unsigned char kRel573_7[] = {11};
+inline const unsigned char kVal573_8[] = {21};
+inline const unsigned char kHab573_8[] = {1, LogOpNo};
+inline const unsigned char kVal573_9[] = {22};
+inline const unsigned char kHab573_9[] = {1, LogOpNo};
+inline const unsigned char kVal573_10[] = {23};
+inline const unsigned char kHab573_10[] = {1, LogOpNo};
+inline const unsigned char kVal573_11[] = {24};
+inline const unsigned char kHab573_11[] = {1, LogOpNo};
+inline const unsigned char kVal573_12[] = {25};
+inline const unsigned char kHab573_12[] = {1, LogOpNo};
+inline const unsigned char kVal573_13[] = {26};
+inline const unsigned char kHab573_13[] = {1, LogOpNo};
+inline const unsigned char kVal573_14[] = {27};
+inline const unsigned char kHab573_14[] = {1, LogOpNo};
+inline const unsigned char kVal573_15[] = {28};
+inline const unsigned char kHab573_15[] = {1, LogOpNo};
+inline const char* const kInt573[] = {"L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8"};
+inline const EcuacionLogica kEcu573[] = {
+    {21, kVal573_0, 1, nullptr, 0, false, 3, kRel573_0, 1, nullptr, 0, nullptr, 0, false},
+    {22, kVal573_1, 1, nullptr, 0, false, 3, kRel573_1, 1, nullptr, 0, nullptr, 0, false},
+    {23, kVal573_2, 1, nullptr, 0, false, 3, kRel573_2, 1, nullptr, 0, nullptr, 0, false},
+    {24, kVal573_3, 1, nullptr, 0, false, 3, kRel573_3, 1, nullptr, 0, nullptr, 0, false},
+    {25, kVal573_4, 1, nullptr, 0, false, 3, kRel573_4, 1, nullptr, 0, nullptr, 0, false},
+    {26, kVal573_5, 1, nullptr, 0, false, 3, kRel573_5, 1, nullptr, 0, nullptr, 0, false},
+    {27, kVal573_6, 1, nullptr, 0, false, 3, kRel573_6, 1, nullptr, 0, nullptr, 0, false},
+    {28, kVal573_7, 1, nullptr, 0, false, 3, kRel573_7, 1, nullptr, 0, nullptr, 0, false},
+    {19, kVal573_8, 1, kHab573_8, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {18, kVal573_9, 1, kHab573_9, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {17, kVal573_10, 1, kHab573_10, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {16, kVal573_11, 1, kHab573_11, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {15, kVal573_12, 1, kHab573_12, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {14, kVal573_13, 1, kHab573_13, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {13, kVal573_14, 1, kHab573_14, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {12, kVal573_15, 1, kHab573_15, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+};
+// 74xx574: 8 x biestable D, salidas de tres estados (patillaje de bus) (patillaje de la hoja SN74HC574)
+inline const char* const kNom574[] = {"", "OE", "1D", "2D", "3D", "4D", "5D", "6D", "7D", "8D", "GND", "CLK", "8Q", "7Q", "6Q", "5Q", "4Q", "3Q", "2Q", "1Q", "VCC"};
+// internas: 21 F1, 22 F2, 23 F3, 24 F4, 25 F5, 26 F6, 27 F7, 28 F8
+inline const unsigned char kVal574_0[] = {2};
+inline const unsigned char kRel574_0[] = {11};
+inline const unsigned char kVal574_1[] = {3};
+inline const unsigned char kRel574_1[] = {11};
+inline const unsigned char kVal574_2[] = {4};
+inline const unsigned char kRel574_2[] = {11};
+inline const unsigned char kVal574_3[] = {5};
+inline const unsigned char kRel574_3[] = {11};
+inline const unsigned char kVal574_4[] = {6};
+inline const unsigned char kRel574_4[] = {11};
+inline const unsigned char kVal574_5[] = {7};
+inline const unsigned char kRel574_5[] = {11};
+inline const unsigned char kVal574_6[] = {8};
+inline const unsigned char kRel574_6[] = {11};
+inline const unsigned char kVal574_7[] = {9};
+inline const unsigned char kRel574_7[] = {11};
+inline const unsigned char kVal574_8[] = {21};
+inline const unsigned char kHab574_8[] = {1, LogOpNo};
+inline const unsigned char kVal574_9[] = {22};
+inline const unsigned char kHab574_9[] = {1, LogOpNo};
+inline const unsigned char kVal574_10[] = {23};
+inline const unsigned char kHab574_10[] = {1, LogOpNo};
+inline const unsigned char kVal574_11[] = {24};
+inline const unsigned char kHab574_11[] = {1, LogOpNo};
+inline const unsigned char kVal574_12[] = {25};
+inline const unsigned char kHab574_12[] = {1, LogOpNo};
+inline const unsigned char kVal574_13[] = {26};
+inline const unsigned char kHab574_13[] = {1, LogOpNo};
+inline const unsigned char kVal574_14[] = {27};
+inline const unsigned char kHab574_14[] = {1, LogOpNo};
+inline const unsigned char kVal574_15[] = {28};
+inline const unsigned char kHab574_15[] = {1, LogOpNo};
+inline const char* const kInt574[] = {"F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8"};
+inline const EcuacionLogica kEcu574[] = {
+    {21, kVal574_0, 1, nullptr, 0, false, 1, kRel574_0, 1, nullptr, 0, nullptr, 0, false},
+    {22, kVal574_1, 1, nullptr, 0, false, 1, kRel574_1, 1, nullptr, 0, nullptr, 0, false},
+    {23, kVal574_2, 1, nullptr, 0, false, 1, kRel574_2, 1, nullptr, 0, nullptr, 0, false},
+    {24, kVal574_3, 1, nullptr, 0, false, 1, kRel574_3, 1, nullptr, 0, nullptr, 0, false},
+    {25, kVal574_4, 1, nullptr, 0, false, 1, kRel574_4, 1, nullptr, 0, nullptr, 0, false},
+    {26, kVal574_5, 1, nullptr, 0, false, 1, kRel574_5, 1, nullptr, 0, nullptr, 0, false},
+    {27, kVal574_6, 1, nullptr, 0, false, 1, kRel574_6, 1, nullptr, 0, nullptr, 0, false},
+    {28, kVal574_7, 1, nullptr, 0, false, 1, kRel574_7, 1, nullptr, 0, nullptr, 0, false},
+    {19, kVal574_8, 1, kHab574_8, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {18, kVal574_9, 1, kHab574_9, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {17, kVal574_10, 1, kHab574_10, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {16, kVal574_11, 1, kHab574_11, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {15, kVal574_12, 1, kHab574_12, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {14, kVal574_13, 1, kHab574_13, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {13, kVal574_14, 1, kHab574_14, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {12, kVal574_15, 1, kHab574_15, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+};
+// 74xx595: Registro de desplazamiento de 8 bits con registro de salida de tres estados (patillaje de la hoja SN74HC595)
+inline const char* const kNom595[] = {"", "QB", "QC", "QD", "QE", "QF", "QG", "QH", "GND", "QH'", "SRCLR", "SRCLK", "RCLK", "OE", "SER", "QA", "VCC"};
+// internas: 17 SR0, 18 SR1, 19 SR2, 20 SR3, 21 SR4, 22 SR5, 23 SR6, 24 SR7, 25 ST0, 26 ST1, 27 ST2, 28 ST3, 29 ST4, 30 ST5, 31 ST6, 32 ST7
+inline const unsigned char kVal595_0[] = {14};
+inline const unsigned char kRel595_0[] = {11};
+inline const unsigned char kBor595_0[] = {10, LogOpNo};
+inline const unsigned char kVal595_1[] = {17};
+inline const unsigned char kRel595_1[] = {11};
+inline const unsigned char kBor595_1[] = {10, LogOpNo};
+inline const unsigned char kVal595_2[] = {18};
+inline const unsigned char kRel595_2[] = {11};
+inline const unsigned char kBor595_2[] = {10, LogOpNo};
+inline const unsigned char kVal595_3[] = {19};
+inline const unsigned char kRel595_3[] = {11};
+inline const unsigned char kBor595_3[] = {10, LogOpNo};
+inline const unsigned char kVal595_4[] = {20};
+inline const unsigned char kRel595_4[] = {11};
+inline const unsigned char kBor595_4[] = {10, LogOpNo};
+inline const unsigned char kVal595_5[] = {21};
+inline const unsigned char kRel595_5[] = {11};
+inline const unsigned char kBor595_5[] = {10, LogOpNo};
+inline const unsigned char kVal595_6[] = {22};
+inline const unsigned char kRel595_6[] = {11};
+inline const unsigned char kBor595_6[] = {10, LogOpNo};
+inline const unsigned char kVal595_7[] = {23};
+inline const unsigned char kRel595_7[] = {11};
+inline const unsigned char kBor595_7[] = {10, LogOpNo};
+inline const unsigned char kVal595_8[] = {17};
+inline const unsigned char kRel595_8[] = {12};
+inline const unsigned char kVal595_9[] = {18};
+inline const unsigned char kRel595_9[] = {12};
+inline const unsigned char kVal595_10[] = {19};
+inline const unsigned char kRel595_10[] = {12};
+inline const unsigned char kVal595_11[] = {20};
+inline const unsigned char kRel595_11[] = {12};
+inline const unsigned char kVal595_12[] = {21};
+inline const unsigned char kRel595_12[] = {12};
+inline const unsigned char kVal595_13[] = {22};
+inline const unsigned char kRel595_13[] = {12};
+inline const unsigned char kVal595_14[] = {23};
+inline const unsigned char kRel595_14[] = {12};
+inline const unsigned char kVal595_15[] = {24};
+inline const unsigned char kRel595_15[] = {12};
+inline const unsigned char kVal595_16[] = {25};
+inline const unsigned char kHab595_16[] = {13, LogOpNo};
+inline const unsigned char kVal595_17[] = {26};
+inline const unsigned char kHab595_17[] = {13, LogOpNo};
+inline const unsigned char kVal595_18[] = {27};
+inline const unsigned char kHab595_18[] = {13, LogOpNo};
+inline const unsigned char kVal595_19[] = {28};
+inline const unsigned char kHab595_19[] = {13, LogOpNo};
+inline const unsigned char kVal595_20[] = {29};
+inline const unsigned char kHab595_20[] = {13, LogOpNo};
+inline const unsigned char kVal595_21[] = {30};
+inline const unsigned char kHab595_21[] = {13, LogOpNo};
+inline const unsigned char kVal595_22[] = {31};
+inline const unsigned char kHab595_22[] = {13, LogOpNo};
+inline const unsigned char kVal595_23[] = {32};
+inline const unsigned char kHab595_23[] = {13, LogOpNo};
+inline const unsigned char kVal595_24[] = {24};
+inline const char* const kInt595[] = {"SR0", "SR1", "SR2", "SR3", "SR4", "SR5", "SR6", "SR7", "ST0", "ST1", "ST2", "ST3", "ST4", "ST5", "ST6", "ST7"};
+inline const EcuacionLogica kEcu595[] = {
+    {17, kVal595_0, 1, nullptr, 0, false, 1, kRel595_0, 1, kBor595_0, 2, nullptr, 0, true},
+    {18, kVal595_1, 1, nullptr, 0, false, 1, kRel595_1, 1, kBor595_1, 2, nullptr, 0, true},
+    {19, kVal595_2, 1, nullptr, 0, false, 1, kRel595_2, 1, kBor595_2, 2, nullptr, 0, true},
+    {20, kVal595_3, 1, nullptr, 0, false, 1, kRel595_3, 1, kBor595_3, 2, nullptr, 0, true},
+    {21, kVal595_4, 1, nullptr, 0, false, 1, kRel595_4, 1, kBor595_4, 2, nullptr, 0, true},
+    {22, kVal595_5, 1, nullptr, 0, false, 1, kRel595_5, 1, kBor595_5, 2, nullptr, 0, true},
+    {23, kVal595_6, 1, nullptr, 0, false, 1, kRel595_6, 1, kBor595_6, 2, nullptr, 0, true},
+    {24, kVal595_7, 1, nullptr, 0, false, 1, kRel595_7, 1, kBor595_7, 2, nullptr, 0, true},
+    {25, kVal595_8, 1, nullptr, 0, false, 1, kRel595_8, 1, nullptr, 0, nullptr, 0, false},
+    {26, kVal595_9, 1, nullptr, 0, false, 1, kRel595_9, 1, nullptr, 0, nullptr, 0, false},
+    {27, kVal595_10, 1, nullptr, 0, false, 1, kRel595_10, 1, nullptr, 0, nullptr, 0, false},
+    {28, kVal595_11, 1, nullptr, 0, false, 1, kRel595_11, 1, nullptr, 0, nullptr, 0, false},
+    {29, kVal595_12, 1, nullptr, 0, false, 1, kRel595_12, 1, nullptr, 0, nullptr, 0, false},
+    {30, kVal595_13, 1, nullptr, 0, false, 1, kRel595_13, 1, nullptr, 0, nullptr, 0, false},
+    {31, kVal595_14, 1, nullptr, 0, false, 1, kRel595_14, 1, nullptr, 0, nullptr, 0, false},
+    {32, kVal595_15, 1, nullptr, 0, false, 1, kRel595_15, 1, nullptr, 0, nullptr, 0, false},
+    {15, kVal595_16, 1, kHab595_16, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {1, kVal595_17, 1, kHab595_17, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {2, kVal595_18, 1, kHab595_18, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {3, kVal595_19, 1, kHab595_19, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {4, kVal595_20, 1, kHab595_20, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {5, kVal595_21, 1, kHab595_21, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {6, kVal595_22, 1, kHab595_22, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {7, kVal595_23, 1, kHab595_23, 2, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {9, kVal595_24, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+};
+// 74xx161: Contador binario sincrono de 4 bits, borrado asincrono (patillaje de la hoja SN74HC161)
+inline const char* const kNom161[] = {"", "CLR", "CLK", "A", "B", "C", "D", "ENP", "GND", "LOAD", "ENT", "QD", "QC", "QB", "QA", "RCO", "VCC"};
+// internas: 17 T0, 18 T1, 19 T2, 20 T3, 21 F0, 22 F1, 23 F2, 24 F3
+inline const unsigned char kVal161_0[] = {7, 10, LogOpY};
+inline const unsigned char kVal161_1[] = {17, 21, LogOpY};
+inline const unsigned char kVal161_2[] = {18, 22, LogOpY};
+inline const unsigned char kVal161_3[] = {19, 23, LogOpY};
+inline const unsigned char kVal161_4[] = {9, LogOpNo, 3, LogOpY, 9, 21, 17, LogOpXo, LogOpY, LogOpO};
+inline const unsigned char kRel161_4[] = {2};
+inline const unsigned char kBor161_4[] = {1, LogOpNo};
+inline const unsigned char kVal161_5[] = {9, LogOpNo, 4, LogOpY, 9, 22, 18, LogOpXo, LogOpY, LogOpO};
+inline const unsigned char kRel161_5[] = {2};
+inline const unsigned char kBor161_5[] = {1, LogOpNo};
+inline const unsigned char kVal161_6[] = {9, LogOpNo, 5, LogOpY, 9, 23, 19, LogOpXo, LogOpY, LogOpO};
+inline const unsigned char kRel161_6[] = {2};
+inline const unsigned char kBor161_6[] = {1, LogOpNo};
+inline const unsigned char kVal161_7[] = {9, LogOpNo, 6, LogOpY, 9, 24, 20, LogOpXo, LogOpY, LogOpO};
+inline const unsigned char kRel161_7[] = {2};
+inline const unsigned char kBor161_7[] = {1, LogOpNo};
+inline const unsigned char kVal161_8[] = {21};
+inline const unsigned char kVal161_9[] = {22};
+inline const unsigned char kVal161_10[] = {23};
+inline const unsigned char kVal161_11[] = {24};
+inline const unsigned char kVal161_12[] = {10, 21, LogOpY, 22, LogOpY, 23, LogOpY, 24, LogOpY};
+inline const char* const kInt161[] = {"T0", "T1", "T2", "T3", "F0", "F1", "F2", "F3"};
+inline const EcuacionLogica kEcu161[] = {
+    {17, kVal161_0, 3, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {18, kVal161_1, 3, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {19, kVal161_2, 3, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {20, kVal161_3, 3, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {21, kVal161_4, 10, nullptr, 0, false, 1, kRel161_4, 1, kBor161_4, 2, nullptr, 0, false},
+    {22, kVal161_5, 10, nullptr, 0, false, 1, kRel161_5, 1, kBor161_5, 2, nullptr, 0, false},
+    {23, kVal161_6, 10, nullptr, 0, false, 1, kRel161_6, 1, kBor161_6, 2, nullptr, 0, false},
+    {24, kVal161_7, 10, nullptr, 0, false, 1, kRel161_7, 1, kBor161_7, 2, nullptr, 0, false},
+    {14, kVal161_8, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {13, kVal161_9, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {12, kVal161_10, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {11, kVal161_11, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {15, kVal161_12, 9, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+};
+// 74xx163: Contador binario sincrono de 4 bits, borrado sincrono (patillaje de la hoja SN74HC163)
+inline const char* const kNom163[] = {"", "CLR", "CLK", "A", "B", "C", "D", "ENP", "GND", "LOAD", "ENT", "QD", "QC", "QB", "QA", "RCO", "VCC"};
+// internas: 17 T0, 18 T1, 19 T2, 20 T3, 21 F0, 22 F1, 23 F2, 24 F3
+inline const unsigned char kVal163_0[] = {7, 10, LogOpY};
+inline const unsigned char kVal163_1[] = {17, 21, LogOpY};
+inline const unsigned char kVal163_2[] = {18, 22, LogOpY};
+inline const unsigned char kVal163_3[] = {19, 23, LogOpY};
+inline const unsigned char kVal163_4[] = {1, 9, LogOpNo, 3, LogOpY, 9, 21, 17, LogOpXo, LogOpY, LogOpO, LogOpY};
+inline const unsigned char kRel163_4[] = {2};
+inline const unsigned char kVal163_5[] = {1, 9, LogOpNo, 4, LogOpY, 9, 22, 18, LogOpXo, LogOpY, LogOpO, LogOpY};
+inline const unsigned char kRel163_5[] = {2};
+inline const unsigned char kVal163_6[] = {1, 9, LogOpNo, 5, LogOpY, 9, 23, 19, LogOpXo, LogOpY, LogOpO, LogOpY};
+inline const unsigned char kRel163_6[] = {2};
+inline const unsigned char kVal163_7[] = {1, 9, LogOpNo, 6, LogOpY, 9, 24, 20, LogOpXo, LogOpY, LogOpO, LogOpY};
+inline const unsigned char kRel163_7[] = {2};
+inline const unsigned char kVal163_8[] = {21};
+inline const unsigned char kVal163_9[] = {22};
+inline const unsigned char kVal163_10[] = {23};
+inline const unsigned char kVal163_11[] = {24};
+inline const unsigned char kVal163_12[] = {10, 21, LogOpY, 22, LogOpY, 23, LogOpY, 24, LogOpY};
+inline const char* const kInt163[] = {"T0", "T1", "T2", "T3", "F0", "F1", "F2", "F3"};
+inline const EcuacionLogica kEcu163[] = {
+    {17, kVal163_0, 3, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {18, kVal163_1, 3, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {19, kVal163_2, 3, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {20, kVal163_3, 3, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {21, kVal163_4, 12, nullptr, 0, false, 1, kRel163_4, 1, nullptr, 0, nullptr, 0, false},
+    {22, kVal163_5, 12, nullptr, 0, false, 1, kRel163_5, 1, nullptr, 0, nullptr, 0, false},
+    {23, kVal163_6, 12, nullptr, 0, false, 1, kRel163_6, 1, nullptr, 0, nullptr, 0, false},
+    {24, kVal163_7, 12, nullptr, 0, false, 1, kRel163_7, 1, nullptr, 0, nullptr, 0, false},
+    {14, kVal163_8, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {13, kVal163_9, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {12, kVal163_10, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {11, kVal163_11, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {15, kVal163_12, 9, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+};
+// 74xx393: 2 x contador binario asincrono de 4 bits (patillaje de la hoja SN74HC393)
+inline const char* const kNom393[] = {"", "1CLK", "1CLR", "1QA", "1QB", "1QC", "1QD", "GND", "2QD", "2QC", "2QB", "2QA", "2CLR", "2CLK", "VCC"};
+// internas: 15 1F0, 16 1F1, 17 1F2, 18 1F3, 19 2F0, 20 2F1, 21 2F2, 22 2F3
+inline const unsigned char kVal393_0[] = {15, LogOpNo};
+inline const unsigned char kRel393_0[] = {1};
+inline const unsigned char kBor393_0[] = {2};
+inline const unsigned char kVal393_1[] = {16, LogOpNo};
+inline const unsigned char kRel393_1[] = {15};
+inline const unsigned char kBor393_1[] = {2};
+inline const unsigned char kVal393_2[] = {17, LogOpNo};
+inline const unsigned char kRel393_2[] = {16};
+inline const unsigned char kBor393_2[] = {2};
+inline const unsigned char kVal393_3[] = {18, LogOpNo};
+inline const unsigned char kRel393_3[] = {17};
+inline const unsigned char kBor393_3[] = {2};
+inline const unsigned char kVal393_4[] = {19, LogOpNo};
+inline const unsigned char kRel393_4[] = {13};
+inline const unsigned char kBor393_4[] = {12};
+inline const unsigned char kVal393_5[] = {20, LogOpNo};
+inline const unsigned char kRel393_5[] = {19};
+inline const unsigned char kBor393_5[] = {12};
+inline const unsigned char kVal393_6[] = {21, LogOpNo};
+inline const unsigned char kRel393_6[] = {20};
+inline const unsigned char kBor393_6[] = {12};
+inline const unsigned char kVal393_7[] = {22, LogOpNo};
+inline const unsigned char kRel393_7[] = {21};
+inline const unsigned char kBor393_7[] = {12};
+inline const unsigned char kVal393_8[] = {15};
+inline const unsigned char kVal393_9[] = {16};
+inline const unsigned char kVal393_10[] = {17};
+inline const unsigned char kVal393_11[] = {18};
+inline const unsigned char kVal393_12[] = {19};
+inline const unsigned char kVal393_13[] = {20};
+inline const unsigned char kVal393_14[] = {21};
+inline const unsigned char kVal393_15[] = {22};
+inline const char* const kInt393[] = {"1F0", "1F1", "1F2", "1F3", "2F0", "2F1", "2F2", "2F3"};
+inline const EcuacionLogica kEcu393[] = {
+    {15, kVal393_0, 2, nullptr, 0, false, 2, kRel393_0, 1, kBor393_0, 1, nullptr, 0, false},
+    {16, kVal393_1, 2, nullptr, 0, false, 2, kRel393_1, 1, kBor393_1, 1, nullptr, 0, false},
+    {17, kVal393_2, 2, nullptr, 0, false, 2, kRel393_2, 1, kBor393_2, 1, nullptr, 0, false},
+    {18, kVal393_3, 2, nullptr, 0, false, 2, kRel393_3, 1, kBor393_3, 1, nullptr, 0, false},
+    {19, kVal393_4, 2, nullptr, 0, false, 2, kRel393_4, 1, kBor393_4, 1, nullptr, 0, false},
+    {20, kVal393_5, 2, nullptr, 0, false, 2, kRel393_5, 1, kBor393_5, 1, nullptr, 0, false},
+    {21, kVal393_6, 2, nullptr, 0, false, 2, kRel393_6, 1, kBor393_6, 1, nullptr, 0, false},
+    {22, kVal393_7, 2, nullptr, 0, false, 2, kRel393_7, 1, kBor393_7, 1, nullptr, 0, false},
+    {3, kVal393_8, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {4, kVal393_9, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {5, kVal393_10, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {6, kVal393_11, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {11, kVal393_12, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {10, kVal393_13, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {9, kVal393_14, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {8, kVal393_15, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+};
+// 74xx4017: Contador Johnson de decadas con 10 salidas decodificadas (patillaje de la hoja CD74HC4017)
+inline const char* const kNom4017[] = {"", "Q5", "Q1", "Q0", "Q2", "Q6", "Q7", "Q3", "GND", "Q8", "Q4", "Q9", "CO", "CLKINH", "CLK", "MR", "VCC"};
+// internas: 17 J0, 18 J1, 19 J2, 20 J3, 21 J4
+inline const unsigned char kVal4017_0[] = {21, LogOpNo};
+inline const unsigned char kRel4017_0[] = {14, 13, LogOpNo, LogOpY};
+inline const unsigned char kBor4017_0[] = {15};
+inline const unsigned char kVal4017_1[] = {17};
+inline const unsigned char kRel4017_1[] = {14, 13, LogOpNo, LogOpY};
+inline const unsigned char kBor4017_1[] = {15};
+inline const unsigned char kVal4017_2[] = {18};
+inline const unsigned char kRel4017_2[] = {14, 13, LogOpNo, LogOpY};
+inline const unsigned char kBor4017_2[] = {15};
+inline const unsigned char kVal4017_3[] = {19};
+inline const unsigned char kRel4017_3[] = {14, 13, LogOpNo, LogOpY};
+inline const unsigned char kBor4017_3[] = {15};
+inline const unsigned char kVal4017_4[] = {20};
+inline const unsigned char kRel4017_4[] = {14, 13, LogOpNo, LogOpY};
+inline const unsigned char kBor4017_4[] = {15};
+inline const unsigned char kVal4017_5[] = {17, LogOpNo, 21, LogOpNo, LogOpY};
+inline const unsigned char kVal4017_6[] = {17, 18, LogOpNo, LogOpY};
+inline const unsigned char kVal4017_7[] = {18, 19, LogOpNo, LogOpY};
+inline const unsigned char kVal4017_8[] = {19, 20, LogOpNo, LogOpY};
+inline const unsigned char kVal4017_9[] = {20, 21, LogOpNo, LogOpY};
+inline const unsigned char kVal4017_10[] = {17, 21, LogOpY};
+inline const unsigned char kVal4017_11[] = {17, LogOpNo, 18, LogOpY};
+inline const unsigned char kVal4017_12[] = {18, LogOpNo, 19, LogOpY};
+inline const unsigned char kVal4017_13[] = {19, LogOpNo, 20, LogOpY};
+inline const unsigned char kVal4017_14[] = {20, LogOpNo, 21, LogOpY};
+inline const unsigned char kVal4017_15[] = {21, LogOpNo};
+inline const char* const kInt4017[] = {"J0", "J1", "J2", "J3", "J4"};
+inline const EcuacionLogica kEcu4017[] = {
+    {17, kVal4017_0, 2, nullptr, 0, false, 1, kRel4017_0, 4, kBor4017_0, 1, nullptr, 0, false},
+    {18, kVal4017_1, 1, nullptr, 0, false, 1, kRel4017_1, 4, kBor4017_1, 1, nullptr, 0, false},
+    {19, kVal4017_2, 1, nullptr, 0, false, 1, kRel4017_2, 4, kBor4017_2, 1, nullptr, 0, false},
+    {20, kVal4017_3, 1, nullptr, 0, false, 1, kRel4017_3, 4, kBor4017_3, 1, nullptr, 0, false},
+    {21, kVal4017_4, 1, nullptr, 0, false, 1, kRel4017_4, 4, kBor4017_4, 1, nullptr, 0, false},
+    {3, kVal4017_5, 5, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {2, kVal4017_6, 4, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {4, kVal4017_7, 4, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {7, kVal4017_8, 4, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {10, kVal4017_9, 4, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {1, kVal4017_10, 3, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {5, kVal4017_11, 4, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {6, kVal4017_12, 4, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {9, kVal4017_13, 4, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {11, kVal4017_14, 4, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
+    {12, kVal4017_15, 2, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
 };
 
 inline const FuncionLogica kFuncionesLogica[] = {
-    {"00", "4 x NAND de 2 entradas", "SN74HC00", 14, kNom00, 14, 7, false, false, kPue00, 4, nullptr, 0, 0},
-    {"02", "4 x NOR de 2 entradas", "SN74HC02", 14, kNom02, 14, 7, false, false, kPue02, 4, nullptr, 0, 0},
-    {"03", "4 x NAND de 2 entradas, salida abierta", "SN74HC03", 14, kNom03, 14, 7, true, false, kPue03, 4, nullptr, 0, 0},
-    {"04", "6 x inversor", "SN74HC04", 14, kNom04, 14, 7, false, false, kPue04, 6, nullptr, 0, 0},
-    {"05", "6 x inversor, salida abierta", "SN74HC05", 14, kNom05, 14, 7, true, false, kPue05, 6, nullptr, 0, 0},
-    {"08", "4 x AND de 2 entradas", "SN74HC08", 14, kNom08, 14, 7, false, false, kPue08, 4, nullptr, 0, 0},
-    {"10", "3 x NAND de 3 entradas", "SN74HC10", 14, kNom10, 14, 7, false, false, kPue10, 3, nullptr, 0, 0},
-    {"11", "3 x AND de 3 entradas", "SN74HC11", 14, kNom11, 14, 7, false, false, kPue11, 3, nullptr, 0, 0},
-    {"14", "6 x inversor Schmitt", "SN74HC14", 14, kNom14, 14, 7, false, true, kPue14, 6, nullptr, 0, 0},
-    {"20", "2 x NAND de 4 entradas", "SN74HC20", 14, kNom20, 14, 7, false, false, kPue20, 2, nullptr, 0, 0},
-    {"27", "3 x NOR de 3 entradas", "SN74HC27", 14, kNom27, 14, 7, false, false, kPue27, 3, nullptr, 0, 0},
-    {"32", "4 x OR de 2 entradas", "SN74HC32", 14, kNom32, 14, 7, false, false, kPue32, 4, nullptr, 0, 0},
-    {"86", "4 x XOR de 2 entradas", "SN74HC86", 14, kNom86, 14, 7, false, false, kPue86, 4, nullptr, 0, 0},
-    {"125", "4 x buffer de tres estados, OE activo a nivel bajo", "SN74HC125", 14, kNom125, 14, 7, false, false, kPue125, 4, nullptr, 0, 0},
-    {"126", "4 x buffer de tres estados, OE activo a nivel alto", "SN74HC126", 14, kNom126, 14, 7, false, false, kPue126, 4, nullptr, 0, 0},
-    {"132", "4 x NAND Schmitt de 2 entradas", "SN74HC132", 14, kNom132, 14, 7, false, true, kPue132, 4, nullptr, 0, 0},
-    {"42", "Decodificador BCD a decimal", "SN74HC42", 16, kNom42, 16, 8, false, false, nullptr, 0, kEcu42, 10, 0},
-    {"85", "Comparador de magnitud de 4 bits", "SN74HC85", 16, kNom85, 16, 8, false, false, nullptr, 0, kEcu85, 10, 7},
-    {"138", "Decodificador de 3 a 8 lineas", "SN74HC138", 16, kNom138, 16, 8, false, false, nullptr, 0, kEcu138, 9, 1},
-    {"139", "2 x decodificador de 2 a 4 lineas", "SN74HC139", 16, kNom139, 16, 8, false, false, nullptr, 0, kEcu139, 8, 0},
-    {"151", "Multiplexor de 8 a 1 con salidas complementarias", "SN74HC151", 16, kNom151, 16, 8, false, false, nullptr, 0, kEcu151, 3, 1},
-    {"153", "2 x multiplexor de 4 a 1", "SN74HC153", 16, kNom153, 16, 8, false, false, nullptr, 0, kEcu153, 2, 0},
-    {"157", "4 x multiplexor de 2 a 1", "SN74HC157", 16, kNom157, 16, 8, false, false, nullptr, 0, kEcu157, 4, 0},
-    {"158", "4 x multiplexor de 2 a 1, salidas invertidas", "74HC158 de Nexperia", 16, kNom158, 16, 8, false, false, nullptr, 0, kEcu158, 4, 0},
-    {"244", "2 x 4 buffers de tres estados, OE activo a nivel bajo", "SN74HC244", 20, kNom244, 20, 10, false, false, nullptr, 0, kEcu244, 8, 0},
-    {"245", "Transceptor de 8 bits de tres estados", "SN74HC245", 20, kNom245, 20, 10, false, false, nullptr, 0, kEcu245, 16, 0},
-    {"280", "Generador y comprobador de paridad de 9 bits", "CD74HC280", 14, kNom280, 14, 7, false, false, nullptr, 0, kEcu280, 3, 1},
-    {"283", "Sumador binario de 4 bits con acarreo rapido", "CD74HC283", 16, kNom283, 16, 8, false, false, nullptr, 0, kEcu283, 8, 3},
-    {"541", "8 buffers de tres estados, dos OE activos a nivel bajo", "SN74HC541", 20, kNom541, 20, 10, false, false, nullptr, 0, kEcu541, 8, 0},
+    {"00", "4 x NAND de 2 entradas", "SN74HC00", 14, kNom00, 14, 7, false, false, kPue00, 4, nullptr, 0, 0, nullptr},
+    {"02", "4 x NOR de 2 entradas", "SN74HC02", 14, kNom02, 14, 7, false, false, kPue02, 4, nullptr, 0, 0, nullptr},
+    {"03", "4 x NAND de 2 entradas, salida abierta", "SN74HC03", 14, kNom03, 14, 7, true, false, kPue03, 4, nullptr, 0, 0, nullptr},
+    {"04", "6 x inversor", "SN74HC04", 14, kNom04, 14, 7, false, false, kPue04, 6, nullptr, 0, 0, nullptr},
+    {"05", "6 x inversor, salida abierta", "SN74HC05", 14, kNom05, 14, 7, true, false, kPue05, 6, nullptr, 0, 0, nullptr},
+    {"08", "4 x AND de 2 entradas", "SN74HC08", 14, kNom08, 14, 7, false, false, kPue08, 4, nullptr, 0, 0, nullptr},
+    {"10", "3 x NAND de 3 entradas", "SN74HC10", 14, kNom10, 14, 7, false, false, kPue10, 3, nullptr, 0, 0, nullptr},
+    {"11", "3 x AND de 3 entradas", "SN74HC11", 14, kNom11, 14, 7, false, false, kPue11, 3, nullptr, 0, 0, nullptr},
+    {"14", "6 x inversor Schmitt", "SN74HC14", 14, kNom14, 14, 7, false, true, kPue14, 6, nullptr, 0, 0, nullptr},
+    {"20", "2 x NAND de 4 entradas", "SN74HC20", 14, kNom20, 14, 7, false, false, kPue20, 2, nullptr, 0, 0, nullptr},
+    {"27", "3 x NOR de 3 entradas", "SN74HC27", 14, kNom27, 14, 7, false, false, kPue27, 3, nullptr, 0, 0, nullptr},
+    {"32", "4 x OR de 2 entradas", "SN74HC32", 14, kNom32, 14, 7, false, false, kPue32, 4, nullptr, 0, 0, nullptr},
+    {"86", "4 x XOR de 2 entradas", "SN74HC86", 14, kNom86, 14, 7, false, false, kPue86, 4, nullptr, 0, 0, nullptr},
+    {"125", "4 x buffer de tres estados, OE activo a nivel bajo", "SN74HC125", 14, kNom125, 14, 7, false, false, kPue125, 4, nullptr, 0, 0, nullptr},
+    {"126", "4 x buffer de tres estados, OE activo a nivel alto", "SN74HC126", 14, kNom126, 14, 7, false, false, kPue126, 4, nullptr, 0, 0, nullptr},
+    {"132", "4 x NAND Schmitt de 2 entradas", "SN74HC132", 14, kNom132, 14, 7, false, true, kPue132, 4, nullptr, 0, 0, nullptr},
+    {"42", "Decodificador BCD a decimal", "SN74HC42", 16, kNom42, 16, 8, false, false, nullptr, 0, kEcu42, 10, 0, nullptr},
+    {"85", "Comparador de magnitud de 4 bits", "SN74HC85", 16, kNom85, 16, 8, false, false, nullptr, 0, kEcu85, 10, 7, kInt85},
+    {"138", "Decodificador de 3 a 8 lineas", "SN74HC138", 16, kNom138, 16, 8, false, false, nullptr, 0, kEcu138, 9, 1, kInt138},
+    {"139", "2 x decodificador de 2 a 4 lineas", "SN74HC139", 16, kNom139, 16, 8, false, false, nullptr, 0, kEcu139, 8, 0, nullptr},
+    {"151", "Multiplexor de 8 a 1 con salidas complementarias", "SN74HC151", 16, kNom151, 16, 8, false, false, nullptr, 0, kEcu151, 3, 1, kInt151},
+    {"153", "2 x multiplexor de 4 a 1", "SN74HC153", 16, kNom153, 16, 8, false, false, nullptr, 0, kEcu153, 2, 0, nullptr},
+    {"157", "4 x multiplexor de 2 a 1", "SN74HC157", 16, kNom157, 16, 8, false, false, nullptr, 0, kEcu157, 4, 0, nullptr},
+    {"158", "4 x multiplexor de 2 a 1, salidas invertidas", "74HC158 de Nexperia", 16, kNom158, 16, 8, false, false, nullptr, 0, kEcu158, 4, 0, nullptr},
+    {"244", "2 x 4 buffers de tres estados, OE activo a nivel bajo", "SN74HC244", 20, kNom244, 20, 10, false, false, nullptr, 0, kEcu244, 8, 0, nullptr},
+    {"245", "Transceptor de 8 bits de tres estados", "SN74HC245", 20, kNom245, 20, 10, false, false, nullptr, 0, kEcu245, 16, 0, nullptr},
+    {"280", "Generador y comprobador de paridad de 9 bits", "CD74HC280", 14, kNom280, 14, 7, false, false, nullptr, 0, kEcu280, 3, 1, kInt280},
+    {"283", "Sumador binario de 4 bits con acarreo rapido", "CD74HC283", 16, kNom283, 16, 8, false, false, nullptr, 0, kEcu283, 8, 3, kInt283},
+    {"541", "8 buffers de tres estados, dos OE activos a nivel bajo", "SN74HC541", 20, kNom541, 20, 10, false, false, nullptr, 0, kEcu541, 8, 0, nullptr},
+    {"74", "2 x biestable D con puesta a 1 y a 0", "SN74HC74", 14, kNom74, 14, 7, false, false, nullptr, 0, kEcu74, 6, 2, kInt74},
+    {"112", "2 x biestable JK por flanco de bajada, con puesta a 1 y a 0", "SN74HC112", 16, kNom112, 16, 8, false, false, nullptr, 0, kEcu112, 6, 2, kInt112},
+    {"164", "Registro de desplazamiento de 8 bits, entrada serie y salida paralelo", "SN74HC164", 14, kNom164, 14, 7, false, false, nullptr, 0, kEcu164, 16, 8, kInt164},
+    {"165", "Registro de desplazamiento de 8 bits, entrada paralelo y salida serie", "SN74HC165", 16, kNom165, 16, 8, false, false, nullptr, 0, kEcu165, 10, 8, kInt165},
+    {"174", "6 x biestable D con borrado comun", "SN74HC174", 16, kNom174, 16, 8, false, false, nullptr, 0, kEcu174, 12, 6, kInt174},
+    {"273", "8 x biestable D con borrado comun", "SN74HC273", 20, kNom273, 20, 10, false, false, nullptr, 0, kEcu273, 16, 8, kInt273},
+    {"373", "8 x cerrojo D transparente, salidas de tres estados", "SN74HC373", 20, kNom373, 20, 10, false, false, nullptr, 0, kEcu373, 16, 8, kInt373},
+    {"374", "8 x biestable D, salidas de tres estados", "SN74HC374", 20, kNom374, 20, 10, false, false, nullptr, 0, kEcu374, 16, 8, kInt374},
+    {"573", "8 x cerrojo D transparente, salidas de tres estados (patillaje de bus)", "SN74HC573", 20, kNom573, 20, 10, false, false, nullptr, 0, kEcu573, 16, 8, kInt573},
+    {"574", "8 x biestable D, salidas de tres estados (patillaje de bus)", "SN74HC574", 20, kNom574, 20, 10, false, false, nullptr, 0, kEcu574, 16, 8, kInt574},
+    {"595", "Registro de desplazamiento de 8 bits con registro de salida de tres estados", "SN74HC595", 16, kNom595, 16, 8, false, false, nullptr, 0, kEcu595, 25, 16, kInt595},
+    {"161", "Contador binario sincrono de 4 bits, borrado asincrono", "SN74HC161", 16, kNom161, 16, 8, false, false, nullptr, 0, kEcu161, 13, 8, kInt161},
+    {"163", "Contador binario sincrono de 4 bits, borrado sincrono", "SN74HC163", 16, kNom163, 16, 8, false, false, nullptr, 0, kEcu163, 13, 8, kInt163},
+    {"393", "2 x contador binario asincrono de 4 bits", "SN74HC393", 14, kNom393, 14, 7, false, false, nullptr, 0, kEcu393, 16, 8, kInt393},
+    {"4017", "Contador Johnson de decadas con 10 salidas decodificadas", "CD74HC4017", 16, kNom4017, 16, 8, false, false, nullptr, 0, kEcu4017, 16, 5, kInt4017},
 };
-inline constexpr unsigned kNFuncionesLogica = 29;
+inline constexpr unsigned kNFuncionesLogica = 44;
 
 } // namespace stm32
 #endif // STM32_PARTS_LOGICA_TABLA_H

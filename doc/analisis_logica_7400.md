@@ -9,7 +9,10 @@ contrastada con sus PDF (`doc/fuentes.md` §5). **L1 hecha** (§10): la pieza
 con el dibujo de su función, y su comprobación en `make gui-sistema` (C24).
 **L3 hecha** (§15), en la rama `logica` de `mcu-sim-gui`: el efecto `nivel`.
 **L4 hecha** (§16): el nivel B, 13 funciones combinacionales con su ecuación
-por salida, su bloque en el dibujo y sus tablas de verdad exhaustivas. Desde §12, los retardos son dos —tPLH y
+por salida, su bloque en el dibujo y sus tablas de verdad exhaustivas.
+**L5 hecha** (§17): el nivel C, 15 funciones secuenciales con biestables y
+cerrojos en la misma ficha, contra un oráculo con estado, y los estados
+falsos de un contador asíncrono. Desde §12, los retardos son dos —tPLH y
 tPHL— e interpolados en VCC; desde §14, cada pin de entrada puede llevar
 los suyos, con `<retardo>`. La muestra del análisis sigue en
 `doc/logica_7400/` (§6); el generador de verdad es
@@ -430,7 +433,7 @@ En `mcu-sim-gui` habría que documentarlo en su `doc/analisis-uso-ilustraciones.
 | L2 | `dibuja_logica.py` en la biblioteca, desde las fichas; una placa por chip; el grupo de `make gui-sistema` que comprueba que cada terminal y cada bit interno tienen su elemento | Los dibujos del nivel A, completos. **Hecha** (§11) |
 | L3 | En `mcu-sim-gui`: el efecto `nivel` y el «≈» | Píxeles, con muestras falsas; la prueba cruzada con un 7400 en un `<sistema>`. **Hecha** (§15) |
 | L4 | El nivel B: el evaluador de expresiones y sus fichas | Tablas de verdad, exhaustivas. **Hecha** (§16) |
-| L5 | El nivel C: las primitivas y los chips | Cada chip contra el cronograma de su hoja de datos; el 393 con un decodificador detrás, para ver los estados falsos |
+| L5 | El nivel C: las primitivas y los chips | Cada chip contra el cronograma de su hoja de datos; el 393 con un decodificador detrás, para ver los estados falsos. **Hecha** (§17), con las primitivas en la ficha y no en una clase por chip |
 | L6 | Del nivel D, lo que se pida: el 7447 o el 4511 con un display de 7 segmentos, el 123 con su R y su C | Pieza a pieza |
 
 L1 a L3 ya dan algo que enseñar: puertas de cualquier familia, mezcladas, en
@@ -750,6 +753,61 @@ por salida en vez de puertas (§4.2).
   X pesimista en los multiplexores: con la selección en X y los dos datos
   iguales, la salida es X (un chip daría el dato; faltaría el término de
   consenso en la ecuación).
+
+## 17. Lo hecho en L5
+
+**03-12-2026.** El nivel C de §4.1: lo secuencial.
+
+* **Una decisión distinta de §4.1**: no hay «una clase fina por chip». Las
+  primitivas —el biestable por flanco y el cerrojo— entran en la misma
+  ficha que el nivel B, como internas con ESTADO, y cada chip es datos:
+  `<biestable nombre reloj flanco valor borra pone observable>` y `<cerrojo
+  nombre habilita valor ...>`. Un registro de desplazamiento es `SR1 = SR0`;
+  un contador síncrono, un biestable por bit con su acarreo en internas; un
+  JK, `J * !K + J * !Q + !K * Q`. Así el nivel C no tiene código propio por
+  chip, y sale con sus tablas, su dibujo y sus pruebas como el B.
+* **Las funciones**: 74 (2 x D con PRE y CLR), 112 (2 x JK por flanco de
+  bajada), 164 (serie a paralelo), 165 (paralelo a serie, carga asíncrona),
+  174 y 273 (6 y 8 x D con borrado), 373 y 573 (8 cerrojos de tres estados),
+  374 y 574 (8 x D de tres estados), 595 (desplazamiento y registro de
+  salida), 161 y 163 (contadores síncronos, borrado asíncrono y síncrono),
+  393 (2 x contador asíncrono de 4 bits) y 4017 (Johnson de décadas, 10
+  salidas). Fuera quedan el 75, el 107, el 109, el 175, el 191, el 193, el
+  194, el 299 y el 4040, para cuando hagan falta: son más filas de la ficha.
+* **La semántica** (`logica.h`, `evalua_estado`): todos los estados de un
+  chip muestrean A LA VEZ con lo de antes del flanco; `pone` manda sobre
+  `borra`, y los dos sobre el reloj; un flanco con X por medio deja X si el
+  valor iba a cambiar; al encender, el estado es **X** hasta que algo lo
+  fija, y al apagar se pierde. Un biestable cuyo reloj es OTRO estado -las
+  etapas de un 393- cambia con el retardo de la familia, una tras otra: entre
+  medias se ven los **estados falsos**. Una X del chip se ve como X aunque una
+  familia «T» la leyera como 1 (`lee_salida`).
+* **Lo que se ve**: además de las patillas, los estados con
+  `observable="si"`: SR0-SR7 del 595 (y del 165), las casillas `U1.SR0`...
+  de su dibujo, que la ventana pinta con el efecto `nivel` de L3 (§6.2).
+* **El dibujo**: el bloque de L4 con el triángulo del reloj (y la burbuja si
+  es por flanco de bajada) y, abajo, las casillas. 15 placas más (44).
+* **El patillaje**: la «Pin description» de Nexperia, con los nombres de TI
+  (las hojas SN74HC74, SCLS094F; SN74HC161, SCLS297D; SN74HC165, SCLS116H;
+  SN74HC393, SCLS143E; las demás, por su nombre). Nombres cambiados: Q
+  negada, `QN`; `SH/LD` y `CLK INH` del 165, `SH_LD` y `CLKINH`; las
+  salidas 0-9 del 4017, `Q0`-`Q9`, y su `CLOCK`, `CLOCK INHIBIT` y `CARRY
+  OUT`, `CLK`, `CLKINH` y `CO`. `QH'` del 595 se queda: en el dibujo es
+  `U1.QHp`. Los PDF: `descarga_logica.py --solo-L5` (`doc/fuentes.md` §5).
+* **La prueba**: el grupo 10 de `make logica` lleva cada una de las 15
+  funciones, en las 8 familias, por 300 pasos al azar -los datos y las
+  asíncronas en uno, un reloj en el siguiente- contra un **oráculo** con
+  estado escrito aparte (36 000 pasos y unas 235 000 salidas comparadas); la
+  X al encender y PRE y CLR a la vez en un 74; las casillas del 595; y un
+  **74HC393 con un 74AC138 detrás**: de 3 a 4, Y2 e Y0 bajan un momento. 91
+  comprobaciones. `DEPURA=74HC112 build/prueba_logica` saca la traza de un
+  chip.
+* **Lo que la prueba encontró**: el JK con Q en X daba X con J a 1 y K a 0
+  (faltaba el término de consenso `J * !K`), y una X a VCC/2 se leía 1 con
+  los umbrales de una HCT.
+* **Lo que no hace**: los tiempos de preparación y de mantenimiento (setup,
+  hold), la anchura mínima de un pulso, el retardo propio de cada función
+  (el del 00) y la lógica que corrige un estado inválido del 4017.
 
 ## Fuentes
 
