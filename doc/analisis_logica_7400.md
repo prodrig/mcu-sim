@@ -787,13 +787,14 @@ por salida en vez de puertas (§4.2).
   de su dibujo, que la ventana pinta con el efecto `nivel` de L3 (§6.2).
 * **El dibujo**: el bloque de L4 con el triángulo del reloj (y la burbuja si
   es por flanco de bajada) y, abajo, las casillas. 15 placas más (44).
-* **El patillaje**: la «Pin description» de Nexperia, con los nombres de TI
-  (las hojas SN74HC74, SCLS094F; SN74HC161, SCLS297D; SN74HC165, SCLS116H;
-  SN74HC393, SCLS143E; las demás, por su nombre). Nombres cambiados: Q
-  negada, `QN`; `SH/LD` y `CLK INH` del 165, `SH_LD` y `CLKINH`; las
-  salidas 0-9 del 4017, `Q0`-`Q9`, y su `CLOCK`, `CLOCK INHIBIT` y `CARRY
-  OUT`, `CLK`, `CLKINH` y `CO`. `QH'` del 595 se queda: en el dibujo es
-  `U1.QHp`. Los PDF: `descarga_logica.py --solo-L5` (`doc/fuentes.md` §5).
+* **El patillaje**: la «Pin description» de Nexperia, con los nombres de TI,
+  **contrastado después con los PDF de TI** de las 15 menos el 573 (su hoja
+  es la SN74HC573A): coincide en todas (`doc/fuentes.md` §5). Nombres
+  cambiados: Q negada, `QN`; `SH/LD` y `CLK INH` del 165, `SH_LD` y
+  `CLKINH`; las salidas 0-9 del 4017, `Q0`-`Q9`. El contraste cambió los
+  nombres del 393 (`1CLK`, `2CLK`) y del 4017 (`CP`, `CE`, `TC`, los de la
+  CD74HC4017). `QH'` del 595 se queda: en el dibujo es `U1.QHp`. Los PDF:
+  `descarga_logica.py --solo-L5`.
 * **La prueba**: el grupo 10 de `make logica` lleva cada una de las 15
   funciones, en las 8 familias, por 300 pasos al azar -los datos y las
   asíncronas en uno, un reloj en el siguiente- contra un **oráculo** con

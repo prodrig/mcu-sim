@@ -3829,8 +3829,7 @@ registro de desplazamiento avanza un bit, no ocho). Las etapas de un
 contador asíncrono (393) cambian una tras otra, con el retardo de la
 familia: entre medias se ven los estados falsos. Nombres cambiados: la Q
 negada es `QN`; `SH/LD` y `CLK INH` del 165, `SH_LD` y `CLKINH`; las salidas
-0-9 del 4017, `Q0`-`Q9`, y su `CLOCK`, `CLOCK INHIBIT` y `CARRY OUT`, `CLK`,
-`CLKINH` y `CO`. El registro de desplazamiento del 595 (y el del 165) se ve:
+0-9 del 4017, `Q0`-`Q9` (su `CP`, `CE` y `TC`, como en la hoja). El registro de desplazamiento del 595 (y el del 165) se ve:
 `SR0`-`SR7`, las casillas de su dibujo.
 
 **Una placa por chip** (fases L2, L4 y L5): `placas/logica/74hc00.xml` y las

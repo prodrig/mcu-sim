@@ -50,16 +50,12 @@ DOCUMENTOS = [
     ("funciones/nexperia_74hc158.pdf", "https://assets.nexperia.com/documents/data-sheet/74HC158.pdf"),
 ] + [
 ] + [
-    # Las del nivel C (L5): TI y, para el patillaje, Nexperia
+    # Las del nivel C (L5), de TI; la del 573 es la SN74HC573A. (Las de
+    # Nexperia no: rechazan, con un 403, lo que no baja un navegador)
 ] + [("funciones/sn74hc%s.pdf" % f, TI % ("sn74hc%s" % f)) for f in (
-    "74", "112", "164", "165", "174", "273", "373", "374", "573", "574", "595", "161", "163",
+    "74", "112", "164", "165", "174", "273", "373", "374", "573a", "574", "595", "161", "163",
     "393")] + [
     ("funciones/cd74hc4017.pdf", TI % "cd74hc4017"),
-] + [("funciones/nexperia_74hc_hct%s.pdf" % f,
-      "https://assets.nexperia.com/documents/data-sheet/74HC_HCT%s.pdf" % f) for f in (
-    "74", "112", "164", "165", "174", "273", "373", "374", "573", "574", "595", "163", "393",
-    "4017")] + [
-    ("funciones/nexperia_74hc161.pdf", "https://assets.nexperia.com/documents/data-sheet/74HC161.pdf"),
 ] + [
     ("electronics-notes_7400-families.html",
      "https://www.electronics-notes.com/articles/electronic_components/"
@@ -72,7 +68,7 @@ def main():
     mal = 0
     # --solo-L5: las hojas del nivel C, nada mas (para bajarlas a otra carpeta)
     docs = [d for d in DOCUMENTOS if not SOLO_L5 or any(
-        x in d[0] for x in ("hc74.", "hct74.", "112", "164", "165", "174", "273", "373", "374", "573",
+        x in d[0] for x in ("hc74.", "112", "164", "165", "174", "273", "373", "374", "573",
                             "574", "595", "161", "163", "393", "4017"))]
     for nombre, url in docs:
         ruta = os.path.join(DESTINO, nombre)

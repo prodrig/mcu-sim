@@ -748,15 +748,15 @@
     <salida nombre="2QD" patilla="8" valor="2F3"/>
   </funcion>
   <funcion ref="4017" titulo="Contador Johnson de decadas con 10 salidas decodificadas" patillas="16" vcc="16" gnd="8" hoja="CD74HC4017" nivel="C">
-    <!-- Las salidas, 0-9 en la hoja: Q0-Q9; CLOCK, CLOCK INHIBIT y CARRY OUT: CLK, CLKINH y CO. Un contador Johnson de cinco biestables, J0-J4, con su decodificacion; sin la logica que corrige un estado invalido -->
-    <entrada nombre="CLK" patilla="14" reloj="si"/>
-    <entrada nombre="CLKINH" patilla="13"/>
+    <!-- Las salidas, 0-9 en la hoja: Q0-Q9; CP, CE (activa a nivel bajo: a 1 no cuenta; su flanco de bajada con CP a 1 cuenta) y TC, como en la hoja. Un contador Johnson de cinco biestables, J0-J4, con su decodificacion; sin la logica que corrige un estado invalido -->
+    <entrada nombre="CP" patilla="14" reloj="si"/>
+    <entrada nombre="CE" patilla="13" activa="baja"/>
     <entrada nombre="MR" patilla="15"/>
-    <biestable nombre="J0" reloj="CLK * !CLKINH" flanco="sube" valor="!J4" borra="MR"/>
-    <biestable nombre="J1" reloj="CLK * !CLKINH" flanco="sube" valor="J0" borra="MR"/>
-    <biestable nombre="J2" reloj="CLK * !CLKINH" flanco="sube" valor="J1" borra="MR"/>
-    <biestable nombre="J3" reloj="CLK * !CLKINH" flanco="sube" valor="J2" borra="MR"/>
-    <biestable nombre="J4" reloj="CLK * !CLKINH" flanco="sube" valor="J3" borra="MR"/>
+    <biestable nombre="J0" reloj="CP * !CE" flanco="sube" valor="!J4" borra="MR"/>
+    <biestable nombre="J1" reloj="CP * !CE" flanco="sube" valor="J0" borra="MR"/>
+    <biestable nombre="J2" reloj="CP * !CE" flanco="sube" valor="J1" borra="MR"/>
+    <biestable nombre="J3" reloj="CP * !CE" flanco="sube" valor="J2" borra="MR"/>
+    <biestable nombre="J4" reloj="CP * !CE" flanco="sube" valor="J3" borra="MR"/>
     <salida nombre="Q0" patilla="3" valor="!J0 * !J4"/>
     <salida nombre="Q1" patilla="2" valor="J0 * !J1"/>
     <salida nombre="Q2" patilla="4" valor="J1 * !J2"/>
@@ -767,6 +767,6 @@
     <salida nombre="Q7" patilla="6" valor="!J1 * J2"/>
     <salida nombre="Q8" patilla="9" valor="!J2 * J3"/>
     <salida nombre="Q9" patilla="11" valor="!J3 * J4"/>
-    <salida nombre="CO" patilla="12" valor="!J4"/>
+    <salida nombre="TC" patilla="12" valor="!J4"/>
   </funcion>
 </funciones>

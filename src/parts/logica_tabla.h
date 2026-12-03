@@ -1224,7 +1224,7 @@ inline const EcuacionLogica kEcu393[] = {
     {8, kVal393_15, 1, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
 };
 // 74xx4017: Contador Johnson de decadas con 10 salidas decodificadas (patillaje de la hoja CD74HC4017)
-inline const char* const kNom4017[] = {"", "Q5", "Q1", "Q0", "Q2", "Q6", "Q7", "Q3", "GND", "Q8", "Q4", "Q9", "CO", "CLKINH", "CLK", "MR", "VCC"};
+inline const char* const kNom4017[] = {"", "Q5", "Q1", "Q0", "Q2", "Q6", "Q7", "Q3", "GND", "Q8", "Q4", "Q9", "TC", "CE", "CP", "MR", "VCC"};
 // internas: 17 J0, 18 J1, 19 J2, 20 J3, 21 J4
 inline const unsigned char kVal4017_0[] = {21, LogOpNo};
 inline const unsigned char kRel4017_0[] = {14, 13, LogOpNo, LogOpY};

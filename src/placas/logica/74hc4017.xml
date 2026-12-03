@@ -25,9 +25,9 @@
     <pin nombre="9" nodo="J1.9"/>   <!-- Q8 -->
     <pin nombre="10" nodo="J1.10"/> <!-- Q4 -->
     <pin nombre="11" nodo="J1.11"/> <!-- Q9 -->
-    <pin nombre="12" nodo="J1.12"/> <!-- CO -->
-    <pin nombre="13" nodo="J1.13"/> <!-- CLKINH -->
-    <pin nombre="14" nodo="J1.14"/> <!-- CLK -->
+    <pin nombre="12" nodo="J1.12"/> <!-- TC -->
+    <pin nombre="13" nodo="J1.13"/> <!-- CE -->
+    <pin nombre="14" nodo="J1.14"/> <!-- CP -->
     <pin nombre="15" nodo="J1.15"/> <!-- MR -->
     <pin nombre="16" nodo="J1.16"/> <!-- VCC -->
   </componente>

@@ -321,14 +321,30 @@ Las tablas de función de Nexperia (85, 151, 158, 245, 280, 541) son las que
 reproduce el oráculo de `make logica` (grupo 9). El 147 y el 148 (nombres de
 solo cifras en las entradas) y el 181 (la ALU) quedan para después.
 
-**Las funciones del nivel C (L5).** Leídas con la herramienta de lectura web
-el 03-12-2026: el patillaje, de la «Pin description» de Nexperia de cada
-una (74HC/HCT74, 112, 164, 165, 174, 273, 373, 374, 573, 574, 595, 74HC161,
-74HC/HCT163, 393 y 4017), con sus tablas de función, que reproduce el
-oráculo del grupo 10 de `make logica`; los nombres, de TI: SN74HC74
-(SCLS094F, 2021), SN74HC161 (SCLS297D, 2003), SN74HC165 (SCLS116H, 2015),
-SN74HC393 (SCLS143E, 2024) y, por su nombre, las demás SN74HC y la
-CD74HC4017. El 393 llama 1CLK y 2CLK a sus relojes (no 1A). Los PDF se bajan
-con `descarga_logica.py --solo-L5`; la red desde la que se hizo L5 no llega
-ni a `ti.com` ni a `nexperia.com`, así que **el patillaje está pendiente de
-contrastar con las copias**, como el del 283.
+**Las funciones del nivel C (L5).** Se escribieron el 03-12-2026 con la
+«Pin description» de Nexperia de cada una, leída con la herramienta de
+lectura web, y sus tablas de función, que reproduce el oráculo del grupo 10
+de `make logica`. El mismo día se **contrastó el patillaje con los PDF de
+TI** (`descarga_logica.py --solo-L5`, en `doc/refs/logica/funciones/`): la
+tabla «Pin Functions» o la figura del encapsulado DIP de cada uno.
+
+| Función | Hoja de TI | Resultado |
+| :--- | :--- | :--- |
+| 74 | SN74HC74, SCLS094F (2021) | Coincide |
+| 112 | SN74HC112, SCLS099I (2024) | Coincide |
+| 164 | SN74HC164, SCLS115G (2015) | Coincide |
+| 165 | SN74HC165, SCLS116H (2015) | Coincide; `SH/LD`, `CLK INH` y QH negada son `SH_LD`, `CLKINH` y `QHN` |
+| 174 | SN74HC174, SCLS119E (2022) | Coincide |
+| 273 | SN74HC273, SCLS136F (2022) | Coincide |
+| 373 | SN74HC373, SCLS140G (2025) | Coincide |
+| 374 | SN74HC374, SCLS141G (2022) | Coincide |
+| 573 | SN74HC573A (no la baja el guion con el nombre SN74HC573) | **Sin contrastar**: el de Nexperia, que es el de siempre |
+| 574 | SN74HC574, SCLS148H (2022) | Coincide |
+| 595 | SN74HC595, SCLS041J (2021) | Coincide |
+| 161 | SN74HC161, SCLS297D (2003) | Coincide |
+| 163 | SN74HC163, SCLS298D (2003) | Coincide |
+| 393 | SN74HC393, SCLS143E (2024) | Coincide; los relojes son 1CLK y 2CLK (no 1A, como tenía) |
+| 4017 | CD74HC4017, SCHS200D (2003) | Coincide; los nombres pasan a los de la hoja: `CP`, `CE` (activa a nivel bajo; su flanco de bajada con CP a 1 también cuenta, como en su tabla de verdad) y `TC` (eran `CLK`, `CLKINH` y `CO`, de la CD4017B) |
+
+Las hojas de Nexperia ya no las baja el guion: su servidor contesta 403 a
+quien no es un navegador.

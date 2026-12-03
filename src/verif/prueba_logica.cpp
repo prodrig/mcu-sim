@@ -694,19 +694,20 @@ SC_MODULE(Estimulo) {
                 for (int k = 0; k < 4; ++k) y[G + "Q" + char('A' + k)] = st[b0 + k];
             }
         } else if (ref == "4017") {
-            const int ca = a.at("CLK") & !a.at("CLKINH"), ce = v("CLK") & !v("CLKINH");
+            const int ca = a.at("CP") & !a.at("CE"), ce = v("CP") & !v("CE");
             int& c = st[0];
             if (v("MR")) c = 0;
             else if (ca == 0 && ce == 1 && c >= 0) c = (c + 1) % 10;
             for (int k = 0; k < 10; ++k) y["Q" + std::to_string(k)] = c < 0 ? -1 : c == k;
-            y["CO"] = c < 0 ? -1 : c < 5;
+            y["TC"] = c < 0 ? -1 : c < 5;
         }
     }
     // Los relojes de cada función, y lo que vale cada entrada asíncrona sin
     // hacer nada (casi siempre así, para que se vea contar)
     static std::vector<std::string> relojes(const std::string& ref) {
         if (ref == "74" || ref == "112") return {"1CLK", "2CLK"};
-        if (ref == "165" || ref == "4017") return {"CLK", "CLKINH"};
+        if (ref == "165") return {"CLK", "CLKINH"};
+        if (ref == "4017") return {"CP", "CE"};
         if (ref == "373" || ref == "573") return {"LE"};
         if (ref == "595") return {"SRCLK", "RCLK"};
         if (ref == "393") return {"1CLK", "2CLK"};
