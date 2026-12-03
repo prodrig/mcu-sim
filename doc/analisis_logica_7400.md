@@ -844,7 +844,7 @@ eléctrica no tiene y una familia nueva.
 | :--- | :--- | :--- | :--- |
 | 90 | SN74LS90 (con el 92 y el 93) | Década asíncrona: un ÷2 y un ÷5 sueltos, R0 y R9 | Nivel C tal cual, en LS. QA a CKB cuenta en BCD; al revés, bi-quinario. Estados falsos, como el 393 |
 | 390 | CD74HC390 | Dos 90, por flanco de bajada | Nivel C. TI cambió los nombres en la revisión de 2022 (`2CLK A`, `2CLK B`, `2CLR`...): se toman los nuevos |
-| 160, 162 | SN74HC160/162 si TI los da; si no, SN74LS160A/162A | BCD síncronos, como el 161 y el 163 | Nivel C: el 161 y el 163 con la cuenta hasta 9 |
+| 160, 162 | La de los 160 a 163 en LS (SDLS060, la del SN74LS161A): el SN74HC160 y el HC162 ya no tienen hoja en TI | BCD síncronos, como el 161 y el 163 | Nivel C: el 161 y el 163 con la cuenta hasta 9; el patillaje en HC, el del 161 y el 163, ya contrastado |
 | 190 | CD74HC190 | BCD arriba/abajo, un reloj, D/U, CTEN, carga asíncrona, RCO y MAX/MIN | Nivel C |
 | 192 | CD74HC192 | BCD arriba/abajo, dos relojes (UP, DOWN), carga asíncrona y MR; TCU y TCD bajan medio ciclo antes | Nivel C. Las salidas TCU y TCD dependen del reloj: una ecuación con la entrada de reloj, que el motor ya admite |
 | 4518 | CD74HC4518 o CD4518B | Doble BCD síncrono, con habilitación que sirve de reloj de bajada | Nivel C |
@@ -888,8 +888,8 @@ excitadores de LCD de varios dígitos.
 | L6d | La familia CD4000B (L0 del CD4001B) y el 4026, 4033, 4510, 4029, 4511B y 4543B; `fuente="bipolar"`; el display multiplexado | Lo de L0 con la nueva familia; un contador de 4 dígitos con 4026; un MCU que multiplexa 4 dígitos y la ventana que los ve todos encendidos |
 
 **Los PDF**: `descarga_logica.py --solo-L6` baja las hojas de TI de §18.1 a
-`doc/refs/logica/funciones_L6/`; donde TI puede no tener la HC (el 160, el
-162, el 4518), prueba después la alternativa (`doc/fuentes.md` §5). El
+`doc/refs/logica/funciones_L6/`; donde TI puede no tener la HC (el 4518),
+prueba después la alternativa (`doc/fuentes.md` §5). El
 patillaje se transcribe del PDF desde el principio, sin pasar por las
 lecturas web.
 

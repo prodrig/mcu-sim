@@ -11,6 +11,9 @@
 #
 #   python3 descarga_logica.py [CARPETA] [--solo-L4] [--solo-L5] [--solo-L6]
 #
+# Sin CARPETA, lo deja donde va (doc/refs/logica), se lance desde donde se
+# lance. En Git Bash, una CARPETA con barras invertidas va entre comillas.
+#
 # CARPETA, por omision ../../../doc/refs/logica. --solo-L4, --solo-L5 y
 # --solo-L6 bajan solo las hojas de esa fase (los niveles B, C y D: los
 # displays de 7 segmentos y los contadores BCD); se pueden dar varias.
@@ -27,8 +30,15 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 # --solo-L4, --solo-L5 (se pueden dar los dos): solo las hojas de esa fase
 SOLO = {a[len("--solo-"):] for a in sys.argv[1:] if a.startswith("--solo-")}
-DESTINO = ARGS[0] if ARGS else os.path.normpath(
+DESTINO = os.path.abspath(ARGS[0]) if ARGS else os.path.normpath(
     os.path.join(AQUI, "..", "..", "..", "doc", "refs", "logica"))
+# En Git Bash, una ruta de Windows sin comillas pierde las barras invertidas
+# (..\doc\refs -> ..docrefs): se para en vez de crear una carpeta rara
+if ARGS and "/" not in ARGS[0] and "\\" not in ARGS[0] and ".." in ARGS[0]:
+    sys.exit("La carpeta '%s' parece una ruta sin sus barras (en Git Bash, "
+             "ponla entre comillas o con /). Sin carpeta, se usa %s"
+             % (ARGS[0], os.path.normpath(os.path.join(
+                 AQUI, "..", "..", "..", "doc", "refs", "logica"))))
 
 TI = "https://www.ti.com/lit/ds/symlink/%s.pdf"
 
@@ -81,9 +91,10 @@ DOCUMENTOS = [
     # Decodificadores de 7 segmentos: el LS47 y el LS48 en una hoja; el
     # LS247 y el LS248, con el 6 y el 9 con cola, en otra
     "sn74ls47", "sn74ls247", "cd74hc4511", "cd4511b", "cd74hc4543", "cd4543b",
-    # Contadores BCD y de decadas. TI no da siempre el HC160 y el HC162: si
-    # no bajan, la hoja del LS160A y el LS162A
-    "sn74ls90", "cd74hc390", ("sn74hc160", "sn74ls160a"), ("sn74hc162", "sn74ls162a"),
+    # Contadores BCD y de decadas. El SN74HC160 y el HC162 de TI ya no
+    # tienen hoja, y el LS160A y el LS162A no tienen pagina propia: estan en
+    # la hoja de los 160 a 163 (SDLS060), que se baja como la del LS161A
+    "sn74ls90", "cd74hc390", "sn74ls161a",
     "cd74hc190", "cd74hc192", ("cd74hc4518", "cd4518b"), "cd4510b", "cd4029b",
     # Contador y decodificador en uno (el 4026 y el 4033 comparten hoja)
     "cd4026b",
@@ -95,6 +106,7 @@ DOCUMENTOS = [
 def main():
     os.makedirs(DESTINO, exist_ok=True)
     mal = 0
+    print("en", DESTINO)
     docs = [alt for fase, alt in DOCUMENTOS if not SOLO or fase in SOLO]
     for alternativas in docs:
         hay = [n for n, _ in alternativas
