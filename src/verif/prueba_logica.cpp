@@ -124,13 +124,30 @@ static const char* txt(unsigned char n) {
 struct Montaje {
     std::vector<std::unique_ptr<Chip>> tabla;   // familia x funcion
     std::unique_ptr<Chip> ls_a, hc_b, hct_b, hc_tip, lvc_a, hc_c, lvc_d, hc33_d,
-        hc_aire, ls_aire, hc_t, sr, hc_pot, hc_osc, hc14, ls03, ls_t, ac_t, ac_t2, hc_t3;
+        hc_aire, ls_aire, hc_t, sr, hc_pot, hc_osc, hc14, ls03, ls_t, ac_t, ac_t2, hc_t3,
+        r125, r_comodin, r_x, r_escala, r_sin_escala, r_pin_tpd, r_pieza, r_dos;
     std::vector<std::unique_ptr<Chip>> carga;   // las 20 entradas LS
     std::unique_ptr<Chip> ls_fan;
     analog_net_if *n_ls, *n_fan, *n_lvc, *n_bus;
     std::unique_ptr<Fuente_> pull_bus;
 };
 static Montaje* M;
+
+// Un <retardo> desde C++: pin (0 = `*`), salida (0 = todas) y los tiempos en ns
+// por su nombre: {"tpzh", 20}, {"tpd", 3}...
+static RetardoPinLogica rp(unsigned pin, unsigned a,
+                           std::vector<std::pair<std::string, double>> t, bool escala = false) {
+    RetardoPinLogica x;
+    x.pin = pin; x.a = a; x.r.escala_vcc = escala;
+    double tpd = -1.0;
+    for (auto& k : t) {
+        if (k.first == "tpd") { tpd = k.second * 1e-9; continue; }
+        for (unsigned j = 0; j < NKind; ++j)
+            if (k.first == kNombreKind[j]) x.r.t[j] = k.second * 1e-9;
+    }
+    if (tpd >= 0.0) for (double& v : x.r.t) if (v < 0.0) v = tpd;
+    return x;
+}
 
 static void monta() {
     M = new Montaje;
@@ -186,6 +203,45 @@ static void monta() {
         M->sr.reset(new Chip("SR", "74HC00", 5.0, false, {}, {},
                              Fuera{{3, q}, {5, q}, {6, nq}, {2, nq}}));
     }
+    // Los <retardo>. 74HC125: 1OE = 1 (activo a 0), 1A = 2, 1Y = 3
+    {
+        OpcionesLogica o;
+        o.retardos = {rp(1, 0, {{"tpzh", 20}, {"tpzl", 15}, {"tphz", 12}, {"tplz", 10}}),
+                      rp(2, 0, {{"tplh", 5}, {"tphl", 7}})};
+        M->r125.reset(new Chip("R125", "74HC125", 5.0, false, o));
+    }
+    // 74HC00: 1A = 1, 1B = 2, 1Y = 3; 2A = 4, 2B = 5, 2Y = 6. Los de 1B, el
+    // comodín y el comodín para 2Y (en desorden: los ordena la pieza)
+    {
+        OpcionesLogica o;
+        o.retardos = {rp(0, 0, {{"tpd", 3}}), rp(0, 6, {{"tpd", 13}}), rp(2, 0, {{"tplh", 11}})};
+        M->r_comodin.reset(new Chip("RCOM", "74HC00", 5.0, false, o));
+    }
+    {
+        OpcionesLogica o;
+        o.retardos = {rp(1, 0, {{"tplh", 4}, {"tphl", 6}}), rp(2, 0, {{"tplh", 4}, {"tpx", 2}})};
+        M->r_x.reset(new Chip("RX", "74HC00", 5.0, false, o));
+    }
+    {
+        OpcionesLogica o;
+        o.retardos = {rp(0, 0, {{"tpd", 10}}, true)};
+        M->r_escala.reset(new Chip("RESC", "74HC00", 3.0, false, o));
+        o.retardos = {rp(0, 0, {{"tpd", 10}})};
+        M->r_sin_escala.reset(new Chip("RNOESC", "74HC00", 3.0, false, o));
+    }
+    {
+        OpcionesLogica o;
+        o.retardos = {rp(1, 0, {{"tpd", 7}, {"tphl", 2}})};
+        M->r_pin_tpd.reset(new Chip("RPTPD", "74HC00", 5.0, false, o));
+        o.tpd = 1e-9;
+        o.retardos = {rp(1, 0, {{"tplh", 5}})};
+        M->r_pieza.reset(new Chip("RPIEZA", "74HC00", 5.0, false, o));
+    }
+    {
+        OpcionesLogica o;
+        o.retardos = {rp(1, 0, {{"tphl", 9}}), rp(2, 0, {{"tphl", 4}})};
+        M->r_dos.reset(new Chip("RDOS", "74HC00", 5.0, false, o));
+    }
     // La alimentación
     M->hc_pot.reset(new Chip("HCPOT", "74HC04", 5.0, false));
     // Conmutando, y Schmitt, y colector abierto en un bus
@@ -219,6 +275,7 @@ SC_MODULE(Estimulo) {
         lazo();
         alimentacion();
         observables();
+        por_pin();
         sc_core::sc_stop();
     }
 
@@ -333,6 +390,104 @@ SC_MODULE(Estimulo) {
         return ns;
     }
     bool cerca(double a, double b) { return std::fabs(a - b) < 0.015; }
+    // Lo que tarda la patilla `s` en llegar a `quiere` después de poner `e` a
+    // `a` (0, 1, o -2: 2,5 V, una X)
+    double mide_en(Chip& c, unsigned e, int a, unsigned s, unsigned char quiere) {
+        const sc_time t0 = sc_core::sc_time_stamp();
+        if (a == -2) c.f[e]->v(c.vcc_v / 2.0); else c.pon(e, a);
+        for (unsigned k = 0; k < 20000 && c.nivel(s) != quiere; ++k) wait(10, sc_core::SC_PS);
+        const double ns = (sc_core::sc_time_stamp() - t0).to_seconds() * 1e9;
+        wait(1, SC_US);
+        return ns;
+    }
+    void ve(double medido, double espera, const char* que) {
+        char m[220];
+        std::snprintf(m, sizeof m, "%s (mide %.3f)", que, medido);
+        comprueba(cerca(medido, espera), m);
+    }
+
+    void por_pin() {
+        grupo("8. Los <retardo>: por el pin que provoca el cambio");
+        Chip& h = *M->r125;                 // 1OE activo a 0
+        h.pon(2, 1); h.pon(1, 1);
+        wait(1, SC_US);
+        ve(mide_en(h, 1, 0, 3, N1), 20.0, "74HC125, 1OE: de Z a 1, tPZH 20 ns");
+        ve(mide_en(h, 1, 1, 3, NZ), 12.0, "de 1 a Z, tPHZ 12 ns");
+        h.pon(2, 0);
+        wait(1, SC_US);
+        ve(mide_en(h, 1, 0, 3, N0), 15.0, "de Z a 0, tPZL 15 ns");
+        ve(mide_en(h, 1, 1, 3, NZ), 10.0, "de 0 a Z, tPLZ 10 ns");
+        h.pon(1, 0);
+        wait(1, SC_US);
+        ve(mide_en(h, 2, 1, 3, N1), 5.0, "y 1A, con la salida habilitada: tPLH 5 ns");
+        ve(mide_en(h, 2, 0, 3, N0), 7.0, "y tPHL 7 ns");
+        comprueba(h.u->retardo("1OE", NZ, N1) == sc_core::sc_time(20, SC_NS) &&
+                  h.u->retardo("1A", N1, N0) == sc_core::sc_time(7, SC_NS) &&
+                  h.u->retardo("1OE", N1, N0) == h.u->tphl(),
+                  "retardo(pin, desde, hasta) dice lo mismo; lo que el <retardo> no da, la familia");
+
+        Chip& c = *M->r_comodin;            // 1Y = /(1A 1B)
+        c.pon(1, 0); c.pon(2, 1); c.pon(4, 0); c.pon(5, 1);
+        wait(1, SC_US);
+        ve(mide_en(c, 1, 1, 3, N0), 3.0, "pin=\"*\" tpd=\"3\": 1A baja 1Y en 3 ns");
+        ve(mide_en(c, 2, 0, 3, N1), 11.0, "1B con tplh 11: 1Y sube en 11 ns");
+        ve(mide_en(c, 2, 1, 3, N0), 3.0, "y lo que 1B no da (tphl), del comodin: 3 ns");
+        ve(mide_en(c, 4, 1, 6, N0), 13.0, "pin=\"*\" a=\"2Y\" tpd=\"13\": 2A baja 2Y en 13 ns");
+
+        Chip& x = *M->r_x;
+        x.pon(1, 1); x.pon(2, 1);
+        wait(1, SC_US);
+        ve(mide_en(x, 1, -2, 3, NX), 6.0, "a X, sin tpx: el mayor de los del pin (6 ns)");
+        ve(mide_en(x, 1, 1, 3, N0), 6.0, "y desde X, igual");
+        ve(mide_en(x, 2, -2, 3, NX), 2.0, "con tpx=\"2\": 2 ns");
+        x.pon(2, 1); x.pon(1, 0);
+        wait(1, SC_US);
+        // El inercial con una causa nueva: 1A sube (1Y baja en 6 ns), y a los
+        // 1 ns 1B va a X (tpx 2): manda el nuevo, desde que llega
+        const sc_time t0 = sc_core::sc_time_stamp();
+        x.pon(1, 1);
+        wait(1, SC_NS);
+        x.f[2]->v(2.5);
+        bool limpio = true;
+        while (x.nivel(3) != NX && sc_core::sc_time_stamp() - t0 < sc_time(50, SC_NS)) {
+            limpio = limpio && x.nivel(3) == N1;
+            wait(10, sc_core::SC_PS);
+        }
+        ve((sc_core::sc_time_stamp() - t0).to_seconds() * 1e9, 3.0,
+           "un cambio pendiente que otra entrada cambia: se reprograma con el retardo nuevo");
+        comprueba(limpio, "y el que estaba pendiente (a 0) no llega a salir");
+        x.pon(2, 1); x.pon(1, 1);
+        wait(1, SC_US);
+
+        Chip& e = *M->r_escala;             // HC a 3 V: 30,6 ns frente a 8,667 a 5 V
+        e.pon(2, 1); e.pon(1, 0);
+        Chip& f = *M->r_sin_escala;
+        f.pon(2, 1); f.pon(1, 0);
+        wait(1, SC_US);
+        ve(mide_en(e, 1, 1, 3, N0), 10.0 * 30.6 / (8.0 + 2.0 / 3.0),
+           "escala_vcc=\"si\": 10 ns a 5 V son 35,3 a 3 V, como la familia");
+        ve(mide_en(f, 1, 1, 3, N0), 10.0, "y sin el, 10 ns a cualquier VCC");
+
+        Chip& t = *M->r_pin_tpd;
+        t.pon(2, 1); t.pon(1, 0);
+        wait(1, SC_US);
+        ve(mide_en(t, 1, 1, 3, N0), 2.0, "tpd=\"7\" tphl=\"2\" en un pin: tphl 2 ns");
+        ve(mide_en(t, 1, 0, 3, N1), 7.0, "y los demas, 7");
+        Chip& q = *M->r_pieza;
+        q.pon(2, 1); q.pon(1, 0);
+        wait(1, SC_US);
+        ve(mide_en(q, 1, 1, 3, N0), 1.0, "lo que el pin no da, el tpd= de la pieza");
+        ve(mide_en(q, 2, 0, 3, N1), 1.0, "y un pin sin <retardo>, tambien");
+
+        Chip& d = *M->r_dos;                // 1A tphl 9, 1B tphl 4
+        d.pon(1, 0); d.pon(2, 0);
+        wait(1, SC_US);
+        const sc_time t1 = sc_core::sc_time_stamp();
+        d.pon(1, 1); d.pon(2, 1);
+        while (d.nivel(3) != N0) wait(10, sc_core::SC_PS);
+        ve((sc_core::sc_time_stamp() - t1).to_seconds() * 1e9, 9.0,
+           "las dos entradas a la vez: el mayor, 9 ns");
+    }
 
     void retardo() {
         grupo("3. El retardo: tPLH y tPHL, interpolados en VCC, e inercial");
@@ -472,6 +627,12 @@ static void xml() {
         "    <pin nombre=\"VCC\" nodo=\"v5\"/> <pin nombre=\"7\" nodo=\"masa\"/>\n"
         "    <pin nombre=\"1A\" nodo=\"masa\"/> <pin nombre=\"2\" nodo=\"y\"/>\n"
         "  </componente>\n"
+        "  <componente tipo=\"Logica\" id=\"U6\" ref=\"74HC125\">\n"
+        "    <pin nombre=\"VCC\" nodo=\"v5\"/> <pin nombre=\"GND\" nodo=\"masa\"/>\n"
+        "    <retardo pin=\"1OE 2OE\" tpzh=\"18\" tpzl=\"16\" tphz=\"12\" tplz=\"10\"/>\n"
+        "    <retardo pin=\"1OE\" a=\"1Y\" tpzh=\"25\"/>\n"
+        "    <retardo pin=\"*\" tpd=\"4\" escala_vcc=\"si\"/>\n"
+        "  </componente>\n"
         "</placa>\n";
     XmlLector lx;
     comprueba(lx.parse(texto), "la placa se lee");
@@ -487,6 +648,12 @@ static void xml() {
     comprueba(u && std::string(u->familia().nombre) == "HC" && std::string(u->funcion().ref) == "04" &&
               u->tpd() == sc_core::SC_ZERO_TIME,
               "y construye un 74HC04 con tpd = 0");
+    Logica* u6 = g_xml->como<Logica>("U6");
+    comprueba(u6 && u6->retardo("1OE", NZ, N1) == sc_core::sc_time(25, SC_NS) &&
+              u6->retardo("1OE", NZ, N0) == sc_core::sc_time(16, SC_NS) &&
+              u6->retardo("2OE", N1, NZ) == sc_core::sc_time(12, SC_NS) &&
+              u6->retardo("2A", N1, N0) == sc_core::sc_time(4, SC_NS),
+              "y un 74HC125 con sus <retardo>: pin y salida, pin, y el comodin");
     // Los errores, por el creador de la ficha
     auto falla = [](const char* comp, const char* que) {
         const std::string t = std::string("<placa nombre=\"m\"><nodo id=\"a\" externo=\"si\"/><nodo id=\"b\" externo=\"si\"/>") + comp + "</placa>";
@@ -513,6 +680,39 @@ static void xml() {
     const std::string e4 = falla("<componente tipo=\"Logica\" id=\"U5\" ref=\"74HC00\">"
                                  "<pin nombre=\"VCC\" nodo=\"a\"/></componente>", "");
     comprueba(e4.find("le faltan VCC y GND") != std::string::npos, "sin GND");
+    // Los <retardo> mal escritos
+    struct MalR { const char* r; const char* dice; const char* que; };
+    const MalR malos[] = {
+        {"<retardo pin=\"1A\" tpq=\"3\"/>", "no tiene el atributo 'tpq'", "un atributo que no existe"},
+        {"<retardo pin=\"1Y\" tpd=\"3\"/>", "no es una entrada", "pin= que es una salida"},
+        {"<retardo pin=\"1A\" a=\"2A\" tpd=\"3\"/>", "no es una salida", "a= que es una entrada"},
+        {"<retardo pin=\"1A\" a=\"2Y\" tpd=\"3\"/>", "1A no gobierna 2Y", "a= que el pin no gobierna"},
+        {"<retardo pin=\"1A\"/>", "no da ningun retardo", "sin tiempos"},
+        {"<retardo tpd=\"3\"/>", "necesita pin=", "sin pin="},
+        {"<retardo pin=\"1A\" tplh=\"-1\"/>", "va de 0 a 1000000 ns", "un tiempo negativo"},
+        {"<retardo pin=\"1A\" tpd=\"3\" escala_vcc=\"quiza\"/>", "escala_vcc es si o no", "escala_vcc raro"},
+        {"<retardo pin=\"1A 1\" tpd=\"3\"/>", "1A sale dos veces", "el mismo pin dos veces (por nombre y numero)"},
+    };
+    for (const MalR& m : malos) {
+        const std::string c = std::string("<componente tipo=\"Logica\" id=\"U7\" ref=\"74HC00\">"
+                                          "<pin nombre=\"VCC\" nodo=\"a\"/><pin nombre=\"GND\" nodo=\"b\"/>") +
+                              m.r + "</componente>";
+        const std::string r = falla(c.c_str(), "");
+        comprueba(r.find(m.dice) != std::string::npos, std::string("<retardo>: ") + m.que +
+                  (r.find(m.dice) != std::string::npos ? std::string() : " | " + r));
+    }
+    {
+        XmlLector l;
+        l.parse("<placa nombre=\"m\"><nodo id=\"a\" externo=\"si\"/>"
+                "<componente tipo=\"Fuente\" id=\"F9\" v=\"5\"><pin nombre=\"pin\" nodo=\"a\"/>"
+                "<retardo pin=\"*\" tpd=\"3\"/></componente></placa>");
+        Netlist nl;
+        NodeMap nm;
+        std::string r = netlist_desde_xml(nl, l.raiz());
+        for (const std::string& x : nl.valida(nm)) r += x;
+        comprueba(r.find("no admite <retardo>") != std::string::npos,
+                  "un <retardo> en una pieza que no es Logica: valida lo rechaza");
+    }
 }
 static void xml_despues() {
     Logica* u = g_xml->como<Logica>("U1");

@@ -1278,9 +1278,13 @@ Lo que la pieza no hace todavía, del nivel A:
 * el **consumo**: el chip no carga su VCC;
 * la **histéresis propia de las Schmitt** (14, 132): usa VIL y VIH de la
   familia, más estrecha por abajo que la del HC14;
-* los **tiempos de habilitación** del 125 y el 126 (tPZH, tPZL, tPHZ, tPLZ):
-  usa tPLH, tPHL y el mayor de los dos; y el **retardo propio de cada
-  función**: todas usan el del 00 de su familia;
+* los **tiempos de habilitación de la hoja** del 125 y el 126 (tPZH, tPZL,
+  tPHZ, tPLZ): sin `<retardo>`, usa tPLH, tPHL y el mayor de los dos; y el
+  **retardo propio de cada función**: todas usan el del 00 de su familia.
+  Desde el análisis §14, el usuario puede darlos pin a pin con `<retardo>`
+  (con `escala_vcc`), pero no vienen de la biblioteca;
+* `mcu-sim-build` (en `mcu-sim-gui`) no conserva los `<retardo>` de una
+  placa al guardarla;
 * la **matriz de qué función existe en qué familia**: deja pedir un 74LVC132;
 * las funciones de las que no se transcribió la hoja: 01, 07, 09, 12, 21, 30
   y 266.

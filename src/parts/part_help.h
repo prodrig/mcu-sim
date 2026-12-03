@@ -76,6 +76,13 @@ public:
         refs_.push_back({n, "(obligatorio)", q});
         return *this;
     }
+    // Un elemento hijo del <componente> que no es <pin> ni <ref>, con sus
+    // atributos (los <retardo> de una Logica). Sin declararlo aquí, el XML no
+    // lo admite: una pieza que no lo lee lo ignoraría en silencio
+    Ayuda& hijo(const char* n, const char* cuando, const char* q) {
+        hijos_.push_back({n, cuando, q});
+        return *this;
+    }
     // Una pieza que NO se conecta a nada por patillas -la Postura de una placa,
     // que los sensores nombran con <ref>-: lo dice, con el porqué, y eso cuenta
     // como sus terminales. No es una salida para no documentarlos: hay que
@@ -101,6 +108,11 @@ public:
     const std::vector<Fila>& pines() const { return pines_; }
     const std::vector<Fila>& atributos() const { return attrs_; }
     const std::vector<Fila>& refs() const { return refs_; }
+    const std::vector<Fila>& hijos() const { return hijos_; }
+    bool admite_hijo(const std::string& n) const {
+        for (const Fila& f : hijos_) if (f.nombre == n) return true;
+        return false;
+    }
     // Lo demas de la ficha, para quien la lee como dato y no como texto: el
     // volcado de `--exporta-piezas` (parts/exporta_piezas.h, fase B1 de
     // doc/analisis_build.md)
@@ -113,7 +125,7 @@ public:
 
 private:
     std::string resumen_, cpp_, ejemplo_;
-    std::vector<Fila> pines_, attrs_, refs_;
+    std::vector<Fila> pines_, attrs_, refs_, hijos_;
     std::string sin_pines_;
     std::vector<std::string> notas_;
 };
@@ -223,6 +235,10 @@ inline std::string Ayuda::texto(const std::string& tipo) const {
     if (!refs_.empty()) {
         s += "\nREFERENCIAS  (<ref nombre=\"...\" componente=\"...\"/>)\n";
         for (const Fila& f : refs_) s += fila(f, "");
+    }
+    if (!hijos_.empty()) {
+        s += "\nOTROS ELEMENTOS DENTRO DEL <componente>\n";
+        for (const Fila& f : hijos_) s += fila(f, "");
     }
     for (const std::string& n : notas_) s += "\n" + envuelve(n, 2);
     if (!cpp_.empty()) {

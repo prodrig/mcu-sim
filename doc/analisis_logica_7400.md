@@ -8,7 +8,8 @@ contrastada con sus PDF (`doc/fuentes.md` §5). **L1 hecha** (§10): la pieza
 `make logica`. **L2 hecha** (§11): una placa por chip en `placas/logica/`,
 con el dibujo de su función, y su comprobación en `make gui-sistema` (C24). Lo
 siguiente es L3, en `mcu-sim-gui`. Desde §12, los retardos son dos —tPLH y
-tPHL— e interpolados en VCC. La muestra del análisis sigue en
+tPHL— e interpolados en VCC; desde §14, cada pin de entrada puede llevar
+los suyos, con `<retardo>`. La muestra del análisis sigue en
 `doc/logica_7400/` (§6); el generador de verdad es
 `src/biblioteca/herramientas/dibuja_logica.py`.
 
@@ -551,6 +552,10 @@ mayor de los dos sentidos a la VCC nominal. Ahora:
 
 ## 13. Lo que haría falta para dos ampliaciones
 
+> La primera se ha resuelto de otra manera, sin datos de función: con los
+> `<retardo>` por pin de §14, que el usuario escribe. Lo de aquí queda para
+> cuando se transcriban las hojas de las funciones de tres estados.
+
 **Los tiempos de habilitación** (tPZH, tPZL, tPHZ, tPLZ) de los 125 y 126, o
 de cualquier salida de tres estados:
 
@@ -598,6 +603,65 @@ maneras, que se pueden tener las dos:
 
 Recomiendo empezar por los atributos y dejar el `.datos` del usuario para
 cuando alguien necesite una familia que no esté en la biblioteca.
+
+## 14. Los retardos por pin: `<retardo>`
+
+**03-12-2026.** En vez de atributos de tiempo por pieza, **por pin**: cada
+`<retardo>` dentro del `<componente>` da los retardos de los cambios de
+salida que provoca ese pin de entrada. Con eso salen, sin tocar la lógica del
+modelo, los tiempos de habilitación (los de un `1OE`), y un usuario puede dar
+a todos los pines (`pin="*"`) unos tiempos distintos de los de la familia:
+una familia nueva, solo en tiempos.
+
+```xml
+<retardo pin="1OE 2OE" tpzh="18" tpzl="18" tphz="12" tplz="12"/>
+<retardo pin="1OE" a="1Y" tpzh="25"/>
+<retardo pin="*" tpd="6" escala_vcc="si"/>
+```
+
+* **Siete clases de cambio**, por el nivel de la salida antes (`aplicado_`)
+  y después: `tplh` (0→1), `tphl` (1→0), `tpzh` (Z→1), `tpzl` (Z→0), `tphz`
+  (1→Z), `tplz` (0→Z) y `tpx` (a o desde X; sin él, el mayor de los que dé
+  ese `<retardo>`). `tpd` da los siete iguales, y los demás del mismo
+  `<retardo>` lo pisan. Todo en ns, de 0 a 10⁶.
+* **La causa** es el pin de entrada (o de habilitación) de esa puerta cuyo
+  nivel ha cambiado desde la evaluación anterior: la pieza guarda el nivel de
+  cada entrada (`niv_ant_`).
+* **La precedencia**, por clase de cambio: pin y salida (`a=`), pin, `*` y
+  salida, `*`; después, el `tpd=` de la pieza, y si no, la familia
+  interpolada en VCC.
+* **Las decisiones**: (1) varias entradas a la vez, el mayor de sus
+  retardos; (2) un cambio sin causa —la VCC, encender— usa el de la pieza o
+  la familia; (3) inercial: si llega otra causa con el cambio pendiente y la
+  salida quiere otro nivel, se reprograma con el retardo de la causa nueva;
+  si quiere el mismo, sigue el que estaba; si vuelve al aplicado, se anula;
+  (4) **`escala_vcc="si"`**: los tiempos se toman como medidos a la VCC
+  nominal de la familia y se multiplican por la familia a la VCC del momento
+  entre la familia a la nominal, para el mismo destino (tPLH, tPHL o el
+  mayor); (5) `a="1Y"` limita un `<retardo>` a una salida, que es lo que
+  harán falta en los niveles B y C, donde una entrada gobierna varias.
+* **Lo que se valida**: atributos que no existen, `pin=` que no es una
+  entrada, `a=` que no es una salida o que el pin no gobierna, ningún
+  tiempo, un tiempo fuera de rango, `escala_vcc` que no es `si` ni `no`, el
+  mismo pin (y salida) dos veces —por nombre y por número cuenta—. Son
+  errores del creador. Y un `<retardo>` en una pieza que no lo admite es un
+  error de `valida()`.
+* **El mecanismo, general**: la ficha (`Ayuda::hijo`) declara qué otros
+  elementos admite una pieza dentro de su `<componente>`; el lector de XML
+  los guarda en `Instancia::hijos` y `valida()` rechaza los que la ficha no
+  declara. `--exporta-piezas` los vuelca como `<hijo nombre="retardo">` en el
+  `.pieza.xml`.
+* **La prueba**: el grupo 8 de `make logica` mide los cuatro tiempos de
+  habilitación y los dos de datos en un 74HC125, el comodín con y sin `a=`,
+  la X con y sin `tpx`, la reprogramación inercial por una causa nueva, la
+  escala con la VCC (10 ns a 5 V son 35,3 a 3 V en un HC), `tpd` por pin con
+  un `tphl` que lo pisa, el `tpd=` de la pieza como respaldo y dos entradas a
+  la vez; el grupo 7, un 74HC125 con `<retardo>` desde el XML y diez errores.
+  78 comprobaciones.
+* **Lo que falta**: `mcu-sim-build` (en `mcu-sim-gui`) no sabe de elementos
+  hijos de un `<componente>` que no sean `<pin>` y `<ref>`; una placa con
+  `<retardo>` la simula `mcu-sim`, pero el editor de placas todavía no los
+  conserva al guardar.
 
 ## Fuentes
 

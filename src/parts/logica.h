@@ -119,9 +119,33 @@ inline std::string funciones_logica_texto() {
     return s;
 }
 
+// Los siete retardos de un cambio de salida, por su origen y su destino, con
+// los nombres de las hojas. Un <retardo> los da para el pin que PROVOCA el
+// cambio (una entrada, o una habilitación)
+enum KindRetardo : unsigned { RLH = 0, RHL, RZH, RZL, RHZ, RLZ, RX, NKind };
+inline const char* const kNombreKind[NKind] = {"tplh", "tphl", "tpzh", "tpzl", "tphz",
+                                               "tplz", "tpx"};
+
+struct RetardosPin {
+    double t[NKind];           // s; < 0: sin dato
+    bool   escala_vcc = false; // multiplicar por familia(VCC) / familia(VCC nominal)
+    RetardosPin() { for (double& x : t) x = -1.0; }
+    bool alguno() const { for (double x : t) if (x >= 0.0) return true; return false; }
+    double mayor() const { double m = -1.0; for (double x : t) m = std::max(m, x); return m; }
+};
+
+// Un <retardo>: los de los cambios que provoca la patilla `pin` (0: `*`, todas)
+// en la salida `a` (0: en todas)
+struct RetardoPinLogica {
+    unsigned    pin = 0;
+    unsigned    a   = 0;
+    RetardosPin r;
+};
+
 struct OpcionesLogica {
     bool   tipico = false;     // umbral="tipico"
-    double tpd    = -1.0;      // s, para los dos sentidos; < 0: los de la familia
+    double tpd    = -1.0;      // s, para todo; < 0: los de la familia
+    std::vector<RetardoPinLogica> retardos;   // los <retardo>
 };
 
 SC_MODULE(Logica), public ExtPartBase {
@@ -167,6 +191,14 @@ public:
         quiere_.assign(n + 1, NZ);
         vence_.assign(n + 1, sc_core::SC_ZERO_TIME);
         pendiente_.assign(n + 1, false);
+        niv_ant_.assign(n + 1, NZ);
+        // Los <retardo>, del más concreto al más general: patilla y salida,
+        // patilla, `*` y salida, `*`
+        for (int nivel = 0; nivel < 4; ++nivel)
+            for (const RetardoPinLogica& x : op.retardos) {
+                const int c = (x.pin ? 0 : 2) + (x.a ? 0 : 1);
+                if (c == nivel) ret_.push_back(x);
+            }
 
         SC_HAS_PROCESS(Logica);
         SC_METHOD(evalua);
@@ -196,6 +228,27 @@ public:
     sc_core::sc_time tplh() const { return retardo_a(N1); }
     sc_core::sc_time tphl() const { return retardo_a(N0); }
     sc_core::sc_time tpd()  const { return retardo_a(NX); }
+    // El retardo de un cambio de salida de `desde` a `hasta` provocado por la
+    // patilla `pin` (por su nombre en la hoja), con los <retardo> que haya
+    // en la salida `salida` (vacía: la primera que gobierna)
+    sc_core::sc_time retardo(const std::string& pin, NivelLogico desde, NivelLogico hasta,
+                             const std::string& salida = "") const {
+        unsigned p = 0, s = 0;
+        for (unsigned k = 1; k <= fun_.patillas; ++k) {
+            if (pin == fun_.nombre[k]) p = k;
+            if (salida == fun_.nombre[k]) s = k;
+        }
+        if (!p) return retardo_a(hasta);
+        if (!s)
+            for (unsigned g = 0; g < fun_.n_puertas && !s; ++g) {
+                const PuertaLogica& pu = fun_.puertas[g];
+                bool suya = pu.oe == p;
+                for (unsigned k = 0; k < pu.n_ent; ++k) suya = suya || pu.ent[k] == p;
+                if (suya) s = pu.sal;
+            }
+        const std::vector<unsigned> c{p};
+        return sc_core::sc_time(retardo_s(desde, hasta, s, c), sc_core::SC_SEC);
+    }
     // Los umbrales de entrada a la VCC de ahora (los garantizados o el típico)
     double vih() const { return vih_; }
     double vil() const { return vil_; }
@@ -230,31 +283,75 @@ public:
     }
 
 private:
-    // El retardo para ir al nivel q, a la VCC de ahora (o a la nominal, si el
-    // chip está apagado): tPLH a 1, tPHL a 0, y el mayor a Z o a X
-    sc_core::sc_time retardo_a(unsigned char q) const {
-        double s;
-        if (op_.tpd >= 0.0) {
-            s = op_.tpd;
-        } else {
-            const RetardoLogica* t = fam_.retardos;
-            const unsigned n = fam_.n_retardos;
-            const double v = vcc_ > 0.0 ? vcc_ : double(fam_.vcc_nom);
-            double lh = t[n - 1].tplh, hl = t[n - 1].tphl;
-            if (n == 1 || v <= t[0].vcc) {
-                lh = t[0].tplh; hl = t[0].tphl;
-            } else {
-                for (unsigned k = 1; k < n; ++k)
-                    if (v <= t[k].vcc) {
-                        const double a = (v - t[k - 1].vcc) / (t[k].vcc - t[k - 1].vcc);
-                        lh = t[k - 1].tplh + a * (t[k].tplh - t[k - 1].tplh);
-                        hl = t[k - 1].tphl + a * (t[k].tphl - t[k - 1].tphl);
-                        break;
-                    }
+    // Los retardos de la familia a la VCC v, interpolados entre las filas de
+    // la hoja; fuera de ellas, la más cercana
+    void familia_a(double v, double& lh, double& hl) const {
+        const RetardoLogica* t = fam_.retardos;
+        const unsigned n = fam_.n_retardos;
+        lh = t[n - 1].tplh; hl = t[n - 1].tphl;
+        if (n == 1 || v <= t[0].vcc) { lh = t[0].tplh; hl = t[0].tphl; return; }
+        for (unsigned k = 1; k < n; ++k)
+            if (v <= t[k].vcc) {
+                const double a = (v - t[k - 1].vcc) / (t[k].vcc - t[k - 1].vcc);
+                lh = t[k - 1].tplh + a * (t[k].tplh - t[k - 1].tplh);
+                hl = t[k - 1].tphl + a * (t[k].tphl - t[k - 1].tphl);
+                return;
             }
-            s = q == N1 ? lh : q == N0 ? hl : std::max(lh, hl);
+    }
+    double vcc_retardo() const { return vcc_ > 0.0 ? vcc_ : double(fam_.vcc_nom); }
+    // El de la familia para ir a q: tPLH a 1, tPHL a 0, el mayor a Z o a X
+    static double de_familia(double lh, double hl, unsigned char q) {
+        return q == N1 ? lh : q == N0 ? hl : std::max(lh, hl);
+    }
+    // Sin causa (un cambio de VCC, o el de encender): `tpd=` de la pieza, o el
+    // de la familia
+    sc_core::sc_time retardo_a(unsigned char q) const {
+        if (op_.tpd >= 0.0) return sc_core::sc_time(op_.tpd, sc_core::SC_SEC);
+        double lh, hl;
+        familia_a(vcc_retardo(), lh, hl);
+        return sc_core::sc_time(de_familia(lh, hl, q), sc_core::SC_SEC);
+    }
+    static KindRetardo kind(unsigned char a, unsigned char q) {
+        if (a == NX || q == NX) return RX;
+        if (a == NZ) return q == N1 ? RZH : RZL;
+        if (q == NZ) return a == N1 ? RHZ : RLZ;
+        return q == N1 ? RLH : RHL;
+    }
+    // Lo que dice un <retardo> para un cambio de esta clase: el suyo; si es a
+    // o desde X y no da tpx, el mayor de los que da; si no, nada (< 0). Con
+    // escala_vcc, multiplicado por cuánto ha cambiado el de la familia
+    double de_pin(const RetardosPin& r, KindRetardo k, unsigned char q) const {
+        double t = r.t[k];
+        if (t < 0.0 && k == RX) t = r.mayor();
+        if (t < 0.0 || !r.escala_vcc) return t;
+        double lh, hl, lh0, hl0;
+        familia_a(vcc_retardo(), lh, hl);
+        familia_a(fam_.vcc_nom, lh0, hl0);
+        const double f0 = de_familia(lh0, hl0, q);
+        return f0 > 0.0 ? t * de_familia(lh, hl, q) / f0 : t;
+    }
+    // El retardo de un cambio de la salida s de `a` a `q` provocado por las
+    // patillas `causas`: por cada una, el primer <retardo> que da esa clase
+    // de cambio (patilla y salida, patilla, `*` y salida, `*`), y si ninguno,
+    // el `tpd=` de la pieza o el de la familia; con varias a la vez, el
+    // mayor. Sin causa, el de la pieza o el de la familia
+    double retardo_s(unsigned char a, unsigned char q, unsigned s,
+                     const std::vector<unsigned>& causas) const {
+        const double base = retardo_a(q).to_seconds();
+        if (causas.empty()) return base;
+        const KindRetardo k = kind(a, q);
+        double m = 0.0;
+        for (unsigned p : causas) {
+            double t = -1.0;
+            for (const RetardoPinLogica& x : ret_) {
+                if ((x.pin && x.pin != p) || (x.a && x.a != s)) continue;
+                t = de_pin(x.r, k, q);
+                if (t >= 0.0) break;
+            }
+            if (t < 0.0) t = base;
+            m = std::max(m, t);
         }
-        return sc_core::sc_time(s, sc_core::SC_SEC);
+        return m;
     }
 
     static double interpola(const RoutLogica* t, unsigned n, double v) {
@@ -407,11 +504,21 @@ private:
             const unsigned s = pu.sal;
             if (q == aplicado_[s]) { pendiente_[s] = false; continue; }
             if (pendiente_[s] && quiere_[s] == q) continue;
+            // La causa: las entradas de esta puerta (y su OE) que han cambiado
+            // de nivel desde la última vez
+            std::vector<unsigned> causas;
+            for (unsigned k = 0; k < pu.n_ent; ++k)
+                if (niv[pu.ent[k]] != niv_ant_[pu.ent[k]]) causas.push_back(pu.ent[k]);
+            if (pu.oe && niv[pu.oe] != niv_ant_[pu.oe]) causas.push_back(pu.oe);
             quiere_[s] = q;
             pendiente_[s] = true;
-            vence_[s] = ahora + (encendido_ ? retardo_a(q) : sc_core::SC_ZERO_TIME);
+            vence_[s] = ahora + (encendido_
+                ? sc_core::sc_time(retardo_s(aplicado_[s], q, s, causas), sc_core::SC_SEC)
+                : sc_core::SC_ZERO_TIME);
         }
         programa();
+        for (unsigned p = 1; p <= n; ++p)
+            if (es_entrada_[p]) niv_ant_[p] = niv[p];
 
         // Lo que se observa, y cuándo cambió
         const double t = ahora.to_seconds();
@@ -477,7 +584,8 @@ private:
     std::vector<bool> es_salida_, es_entrada_, pendiente_;
     std::vector<int>  drv_;
     std::vector<unsigned> obs_;
-    std::vector<unsigned char> nivel_, aplicado_, quiere_, schmitt_;
+    std::vector<unsigned char> nivel_, aplicado_, quiere_, schmitt_, niv_ant_;
+    std::vector<RetardoPinLogica> ret_;       // los <retardo>, ordenados
     std::vector<double> t1_, t2_;
     std::vector<sc_core::sc_time> vence_;
     double vcc_ = 0.0, vih_ = 0.0, vil_ = 0.0, st_sube_ = 0.0, st_baja_ = 0.0;

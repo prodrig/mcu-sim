@@ -833,6 +833,11 @@ inline std::string netlist_desde_xml(Netlist& nl, const XmlNodo& raiz,
                 const std::string rf = id_de(c.attr_o("componente"));
                 if (!eq.empty()) return donde(c) + id + ": " + eq;
                 in.ref(c.attr_o("nombre").c_str(), rf);
+            } else if (c.nombre == "retardo") {
+                // Los que declara la ficha del tipo (Ayuda::hijo); si el tipo
+                // no lo admite, lo dice Netlist::valida, que conoce la ficha
+                std::map<std::string, std::string> at(c.attrs.begin(), c.attrs.end());
+                in.hijo(c.nombre.c_str(), at);
             } else {
                 return donde(c) + id + ": elemento desconocido dentro de " +
                        "<componente>: <" + c.nombre + ">";

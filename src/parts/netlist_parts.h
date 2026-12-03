@@ -2730,7 +2730,23 @@ REGISTRA_PARTE(Logica,
            "El retardo de cada puerta, en ns, el mismo para subir y para bajar. "
            "Sin el, los de la hoja: tPLH al subir y tPHL al bajar, interpolados "
            "en VCC. Es INERCIAL: un pulso mas corto no pasa. Con 0, logica "
-           "ideal; un lazo (dos NAND cruzadas) necesita mas de 0.")
+           "ideal; un lazo (dos NAND cruzadas) necesita mas de 0. Los <retardo> "
+           "lo pisan pin a pin.")
+      .hijo("retardo", "opcional, varios",
+            "<retardo pin=\"1OE 2OE\" tpzh=\"18\" tpzl=\"18\" tphz=\"12\" tplz=\"12\"/>: "
+            "los retardos, en ns, de los cambios de salida que PROVOCA ese pin de "
+            "entrada (o de habilitacion), por su numero o su nombre, varios "
+            "separados por espacios, o `*` para todos. Por el nivel de la salida "
+            "antes y despues: tplh (0 a 1), tphl (1 a 0), tpzh (Z a 1), tpzl (Z a "
+            "0), tphz (1 a Z), tplz (0 a Z) y tpx (a o desde X; sin el, el mayor "
+            "de los que de). tpd los da todos iguales, y los demas del mismo "
+            "<retardo> lo pisan. a=\"1Y\" lo limita a esa salida. "
+            "escala_vcc=\"si\" los toma como medidos a la VCC nominal de la "
+            "familia y los escala con ella, en la proporcion en que cambian los "
+            "de la familia. Lo que un <retardo> no da sale del siguiente: pin y "
+            "salida, pin, `*` y salida, `*`, y despues tpd= de la pieza o la "
+            "familia. Si cambian a la vez varias entradas, manda el mayor; un "
+            "cambio que no provoca una entrada (la VCC) usa los de la pieza.")
       .nota("Deja ver un observable por patilla con senal, con el nombre de la "
             "hoja y la unidad `nivel`: 0, 1, X = 2, Z = 3, y 4 si ha cambiado "
             "mas de una vez en el ultimo 1/60 s simulado. Ademas `VCC`, en "
@@ -2743,7 +2759,9 @@ REGISTRA_PARTE(Logica,
             "familia: deja pedir un 74LVC132 aunque no se fabrique.")
       .nota(nota_logica())
       .cpp("nivel(\"1Y\"), vcc(), encendido(), vih(), vil(), tplh(), tphl(), tpd() "
-           "(el mayor), sobretension() y sobretensiones()."),
+           "(el mayor), retardo(\"1OE\", NZ, N1) (el de un cambio que provoca un pin, "
+           "con los <retardo>), sobretension() y sobretensiones(). OpcionesLogica::retardos "
+           "son los <retardo>."),
     [](const Instancia& d, NodeMap& n, Netlist&) -> ExtPartBase* {
         auto mal = [&](const std::string& t) -> ExtPartBase* {
             SC_REPORT_ERROR("netlist", ("Logica '" + d.id + "': " + t).c_str());
@@ -2773,15 +2791,109 @@ REGISTRA_PARTE(Logica,
             if (t < 0.0 || t > 1e6) return mal("tpd va de 0 a 1000000 ns");
             op.tpd = t * 1e-9;
         }
+        // Una patilla por su numero o por su nombre (0: no existe)
+        auto patilla = [&](const std::string& t) -> unsigned {
+            if (!t.empty() && t.find_first_not_of("0123456789") == std::string::npos)
+                return t.size() < 4 ? unsigned(std::stoul(t)) : 0u;
+            for (unsigned k = 1; k <= fun->patillas; ++k)
+                if (t == fun->nombre[k] && *fun->nombre[k]) return k;
+            return 0;
+        };
+        // Los <retardo>
+        {
+            std::vector<bool> entrada(fun->patillas + 1, false), salida(fun->patillas + 1, false);
+            for (unsigned g = 0; g < fun->n_puertas; ++g) {
+                const PuertaLogica& pu = fun->puertas[g];
+                salida[pu.sal] = true;
+                for (unsigned k = 0; k < pu.n_ent; ++k) entrada[pu.ent[k]] = true;
+                if (pu.oe) entrada[pu.oe] = true;
+            }
+            auto gobierna = [&](unsigned e, unsigned s) {
+                for (unsigned g = 0; g < fun->n_puertas; ++g) {
+                    const PuertaLogica& pu = fun->puertas[g];
+                    if (pu.sal != s) continue;
+                    if (pu.oe == e) return true;
+                    for (unsigned k = 0; k < pu.n_ent; ++k) if (pu.ent[k] == e) return true;
+                }
+                return false;
+            };
+            auto lista = [](const std::string& t) {
+                std::vector<std::string> v;
+                std::istringstream is(t);
+                for (std::string w; is >> w;) v.push_back(w);
+                return v;
+            };
+            std::set<std::pair<unsigned, unsigned>> vistos;
+            for (const HijoXml& h : d.hijos) {
+                if (h.nombre != "retardo") continue;
+                RetardosPin r;
+                std::string pins, as;
+                bool hay_pin = false, tpd_pin = false;
+                double tpd = -1.0;
+                for (const auto& a : h.attrs) {
+                    if (a.first == "pin") { pins = a.second; hay_pin = true; continue; }
+                    if (a.first == "a") { as = a.second; continue; }
+                    if (a.first == "escala_vcc") {
+                        if (a.second != "si" && a.second != "no")
+                            return mal("<retardo>: escala_vcc es si o no");
+                        r.escala_vcc = a.second == "si";
+                        continue;
+                    }
+                    int k = -1;
+                    for (unsigned j = 0; j < NKind; ++j) if (a.first == kNombreKind[j]) k = int(j);
+                    if (k < 0 && a.first != "tpd")
+                        return mal("<retardo>: no tiene el atributo '" + a.first + "'. Los suyos: "
+                                   "pin, a, tpd, tplh, tphl, tpzh, tpzl, tphz, tplz, tpx y escala_vcc");
+                    char* fin = nullptr;
+                    const double t = std::strtod(a.second.c_str(), &fin);
+                    if (a.second.empty() || *fin || !(t >= 0.0) || t > 1e6)
+                        return mal("<retardo> " + a.first + "=\"" + a.second +
+                                   "\": va de 0 a 1000000 ns");
+                    if (k < 0) { tpd = t * 1e-9; tpd_pin = true; }
+                    else r.t[k] = t * 1e-9;
+                }
+                if (!hay_pin || lista(pins).empty())
+                    return mal("<retardo> necesita pin=: uno o varios, o *");
+                if (tpd_pin)
+                    for (double& x : r.t) if (x < 0.0) x = tpd;
+                if (!r.alguno())
+                    return mal("<retardo pin=\"" + pins + "\"> no da ningun retardo");
+                std::vector<unsigned> ps, ss;
+                for (const std::string& w : lista(pins)) {
+                    if (w == "*") { ps.push_back(0); continue; }
+                    const unsigned p = patilla(w);
+                    if (p < 1 || p > fun->patillas || !entrada[p])
+                        return mal("<retardo pin=\"" + w + "\">: no es una entrada del 74xx" +
+                                   std::string(fun->ref));
+                    ps.push_back(p);
+                }
+                for (const std::string& w : lista(as)) {
+                    const unsigned s = patilla(w);
+                    if (s < 1 || s > fun->patillas || !salida[s])
+                        return mal("<retardo a=\"" + w + "\">: no es una salida del 74xx" +
+                                   std::string(fun->ref));
+                    ss.push_back(s);
+                }
+                if (ss.empty()) ss.push_back(0);
+                for (unsigned p : ps)
+                    for (unsigned s : ss) {
+                        if (p && s && !gobierna(p, s))
+                            return mal("<retardo>: " + std::string(fun->nombre[p]) +
+                                       " no gobierna " + fun->nombre[s]);
+                        if (!vistos.insert({p, s}).second)
+                            return mal("<retardo>: " + std::string(p ? fun->nombre[p] : "*") +
+                                       (s ? std::string(" a ") + fun->nombre[s] : std::string()) +
+                                       " sale dos veces");
+                        RetardoPinLogica x;
+                        x.pin = p; x.a = s; x.r = r;
+                        op.retardos.push_back(x);
+                    }
+            }
+        }
         // Cada <pin>, por numero o por nombre, a su patilla
         std::vector<analog_net_if*> nets(fun->patillas + 1, nullptr);
         for (const Conexion& c : d.pines) {
-            unsigned p = 0;
-            if (!c.pin.empty() && c.pin.find_first_not_of("0123456789") == std::string::npos)
-                p = unsigned(std::stoul(c.pin));
-            else
-                for (unsigned k = 1; k <= fun->patillas; ++k)
-                    if (c.pin == fun->nombre[k] && *fun->nombre[k]) p = k;
+            const unsigned p = patilla(c.pin);
             if (p < 1 || p > fun->patillas)
                 return mal("un 74xx" + std::string(fun->ref) + " no tiene la patilla '" + c.pin + "'");
             if (!*fun->nombre[p])

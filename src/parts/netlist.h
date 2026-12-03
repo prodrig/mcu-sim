@@ -473,6 +473,14 @@ struct Conexion {
     std::string nodo;
 };
 
+// Un elemento hijo del <componente> que no es <pin> ni <ref> -los <retardo>
+// de una Logica-, con sus atributos como texto. La ficha del tipo dice cuáles
+// admite (Ayuda::hijo); el creador los interpreta
+struct HijoXml {
+    std::string nombre;
+    std::map<std::string, std::string> attrs;
+};
+
 class Netlist;
 
 struct Instancia {
@@ -489,6 +497,7 @@ struct Instancia {
     // saber que el referido se construye ANTES que quien lo refiere.
     std::map<std::string, std::string> refs;
     std::set<std::string> tardias;           // las de refs que no tienen orden (ref_tardia)
+    std::vector<HijoXml> hijos;              // los otros elementos dentro (Ayuda::hijo)
     bool conectada = true;
     // Para la ventana nada más: `visible="no"` es una pieza que no interesa
     // ver en la ilustración. La simulación no lo mira
@@ -526,6 +535,10 @@ struct Instancia {
     Instancia& ref_tardia(const char* clave, const std::string& id_instancia) {
         refs[clave] = id_instancia;
         tardias.insert(clave);
+        return *this;
+    }
+    Instancia& hijo(const char* nombre, const std::map<std::string, std::string>& attrs) {
+        hijos.push_back(HijoXml{nombre, attrs});
         return *this;
     }
     Instancia& desconectada() { conectada = false; return *this; }
@@ -1566,6 +1579,10 @@ public:
             // que la pieza no tiene no se conectaria a nada, y en silencio
             // (`osc_out` en un Crystal, que solo tiene osc_in)
             const Ayuda* ficha = i.crea ? Fabrica::ayuda(i.tipo) : nullptr;
+            for (const HijoXml& h : i.hijos)
+                if (ficha && !ficha->admite_hijo(h.nombre))
+                    err.push_back(i.id + ": un " + i.tipo + " no admite <" + h.nombre +
+                                  "> dentro (`sim --help " + i.tipo + "`)");
             for (const Conexion& c : i.pines) {
                 if (++pins[c.pin] > 1)
                     err.push_back(i.id + ": terminal repetido: " + c.pin);

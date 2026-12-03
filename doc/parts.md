@@ -384,6 +384,13 @@ solo el punto eléctrico:
 orden en que aparecen en el fichero, así que **lo referido va antes que quien lo
 refiere**. Una referencia hacia delante se rechaza al validar, con ese mensaje.
 
+**Otros elementos dentro.** Además de `<pin>` y `<ref>`, un `<componente>`
+puede llevar los elementos que su ficha declara (`Ayuda::hijo`, la sección
+«OTROS ELEMENTOS» de `--help`): hoy solo `<retardo>`, de la `Logica` (§4.27).
+El lector los guarda en `Instancia::hijos`, con sus atributos como texto, y
+`valida()` rechaza uno que la pieza no admite; un nombre que no conoce nadie
+es un error al leer. `--exporta-piezas` los vuelca como `<hijo>`.
+
 ### 2.4 Desoldar: `conectada`
 
 ```xml
@@ -3686,7 +3693,7 @@ al aire, y una NC (la 3 y la 11 del 7420) no se puede conectar.
 | :--- | :--- | :--- |
 | `ref` | — | El chip: `74HC00`, `SN74LS04`, `74hct125`. O, por separado, `familia` y `funcion` |
 | `umbral` | `garantizado` | `garantizado`: el VIL y el VIH de la hoja, y entre los dos X. `tipico`: un punto, VCC/2 en CMOS y 1,4 V en TTL y en las «T», sin X |
-| `tpd` | los de la familia | El retardo de cada puerta, en ns, el mismo para subir y para bajar. Sin él, los de la hoja: tPLH al subir y tPHL al bajar, interpolados en VCC. Inercial: un pulso más corto no pasa. Con 0, lógica ideal (un lazo necesita más de 0) |
+| `tpd` | los de la familia | El retardo de cada puerta, en ns, el mismo para subir y para bajar. Sin él, los de la hoja: tPLH al subir y tPHL al bajar, interpolados en VCC. Inercial: un pulso más corto no pasa. Con 0, lógica ideal (un lazo necesita más de 0). Los `<retardo>` lo pisan pin a pin |
 
 **Lo que hace cada patilla.** Una salida es un driver {VCC, R_alta} o {GND,
 R_baja}, con la R de la familia a la VCC que haya; en TTL el nivel alto es
@@ -3715,6 +3722,47 @@ a 4,5 V y 8 a 6 V; a 3 V, 30,6— y fuera de ellas se quedan con la más
 cercana. Donde la hoja da un solo `tpd` (HC, HCT, LVC) o los mismos valores
 (AHC), los dos sentidos son iguales.
 
+**Los retardos por pin: `<retardo>`.** Dentro del `<componente>`, cada
+`<retardo>` da los retardos de los cambios de salida que **provoca un pin de
+entrada** (o de habilitación). Así se modelan los tiempos de habilitación de
+un 125 sin tocar su lógica, o se da a todos los pines unos tiempos distintos
+de los de la familia —una familia nueva, solo en tiempos—:
+
+```xml
+<componente tipo="Logica" id="U2" ref="74HC125">
+  <pin nombre="VCC" nodo="5V"/> <pin nombre="GND" nodo="GND"/>
+  <retardo pin="1OE 2OE 3OE 4OE" tpzh="18" tpzl="18" tphz="12" tplz="12"/>
+  <retardo pin="1OE" a="1Y" tpzh="25"/>
+  <retardo pin="*" tpd="6" escala_vcc="si"/>
+</componente>
+```
+
+| Atributo | Qué es |
+| :--- | :--- |
+| `pin` | Obligatorio. El pin que provoca el cambio, por número o nombre; varios, separados por espacios; `*`, todos |
+| `a` | Opcional. Solo para los cambios de esa salida (o de esas) |
+| `tplh` `tphl` | De 0 a 1 y de 1 a 0, en ns |
+| `tpzh` `tpzl` | De Z a 1 y de Z a 0 (habilitar) |
+| `tphz` `tplz` | De 1 a Z y de 0 a Z (deshabilitar) |
+| `tpx` | A X o desde X. Sin él, el mayor de los que dé el `<retardo>` |
+| `tpd` | Los siete a la vez; los demás del mismo `<retardo>` lo pisan |
+| `escala_vcc` | `si`: los tiempos son a la VCC nominal de la familia, y se escalan con la VCC en la proporción en que cambian los de la familia. Omisión: `no`, los mismos a cualquier VCC |
+
+Qué retardo toca se decide por **el pin que ha cambiado** y por **el nivel de
+la salida antes y después**. Lo que un `<retardo>` no da se busca en el
+siguiente, del más concreto al más general: pin y salida, pin, `*` y salida,
+`*`; y si ninguno lo da, el `tpd=` de la pieza o el de la familia. Si cambian
+**a la vez** varias entradas de una puerta, manda el mayor. Un cambio que no
+provoca una entrada —el de la VCC, o el de encender— usa el `tpd=` de la pieza
+o el de la familia. El retardo sigue siendo **inercial**: si llega otra causa
+antes de que venza el cambio pendiente y la salida quiere otro nivel, se
+reprograma con el retardo de la causa nueva; si quiere el que tenía, se
+anula. Un `<retardo>` mal escrito —un atributo que no existe, `pin=` que es
+una salida, `a=` que el pin no gobierna, ningún tiempo, el mismo pin dos
+veces— es un error al construir, y un `<retardo>` en una pieza que no lo
+admite, uno de `valida()`. En C++, `OpcionesLogica::retardos`, y
+`retardo("1OE", NZ, N1)` dice el que tocaría.
+
 **La ficha eléctrica, a la VCC nominal** (todo del peor caso garantizado; el
 retardo, el típico con 50 pF salvo donde se dice):
 
@@ -3735,9 +3783,9 @@ llega a un HC a 5 V; 5 V en un LVC a 3,3 V vale, y en un HC a 3,3 V es la
 alarma.
 
 **Lo que no hace:** el consumo (el chip no carga su VCC), la histéresis
-propia de las Schmitt, los tiempos de habilitación de los 125 y 126 (tPZH,
-tPZL, tPHZ, tPLZ: usa tPLH, tPHL y el mayor), el retardo propio de cada
-función (usa el del 00), la corriente de cortocircuito de una salida, la lista
+propia de las Schmitt, los tiempos de habilitación de los 125 y 126 de la
+hoja (tPZH, tPZL, tPHZ, tPLZ: sin `<retardo>`, usa tPLH, tPHL y el mayor), el
+retardo propio de cada función (usa el del 00), la corriente de cortocircuito de una salida, la lista
 de qué función existe en qué familia, y todo lo que no es una puerta: los
 decodificadores, multiplexores, registros y contadores son las fases L4 y L5.
 
