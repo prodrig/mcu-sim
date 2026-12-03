@@ -725,8 +725,12 @@ por salida en vez de puertas (§4.2).
   nombres de TI (`doc/fuentes.md` §5). El del **283**, que ninguna lectura
   dio, se puso del 74LS283 y se **contrastó** después con el PDF del
   CD74HC283: es ese, y lleva los nombres de esa hoja (`A0`-`A3`, `S0`-`S3`,
-  `CIN`, `COUT`). Los nombres que no valen se cambian, y lo dice cada
-  función: `Y0`-`Y9` (42), `IAltB`... (85), `S` (157, 158), `EVEN`/`ODD` (280).
+  `CIN`, `COUT`). Después se **contrastó el de las 13 con los PDF de TI**
+  (`descarga_logica.py --solo-L4`): coincide en todas; el 85 y el 158 citan
+  ahora su hoja de TI (CD74HC85, SN74HC158) y las entradas del 280 pasan a
+  los nombres de la suya, `I0`-`I8`. Los nombres que no valen se cambian, y
+  lo dice cada función: `Y0`-`Y9` (42), `IAltB`... (85), `S` (157, 158),
+  `EVEN`/`ODD` (280).
 * **En `logica.h`**: `evalua_ecuacion_logica` en tres valores —0, 1 y X; un
   0 en un `*` manda sobre una X, y un 1 en un `+`—; `pines_logica`,
   `deps_ecuacion_logica` (las patillas de las que depende una salida, a

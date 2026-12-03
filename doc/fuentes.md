@@ -291,48 +291,44 @@ la del HC00 de arriba. Las del 03 y el 05 dicen además que la salida es de
 drenador abierto; las del 125 y el 126, que OE es activo a nivel bajo y alto,
 y que deshabilitada la salida es Z. La del SN74HC30 no se pudo leer (el sitio
 falló) y la del SN74LS30 que da TI no trae el patillaje: el 30 se dejó fuera.
-`descarga_logica.py` baja también estas hojas, a `doc/refs/logica/funciones/`.
+`descarga_logica.py` baja también estas hojas, a `doc/refs/logica/funciones_L1/`.
 
 **Las funciones del nivel B (L4).** Leídas con la herramienta de lectura web
-el 03-12-2026. Las hojas de TI de la versión HC dan los NOMBRES; su
-patillaje, donde el texto sale limpio (138, 244, 245, 541, 42). Donde no
+el 03-12-2026. Las hojas de TI de la versión HC dieron los NOMBRES, y su
+patillaje donde el texto salía limpio (138, 244, 245, 541, 42). Donde no
 —la figura del patillaje no se extrae, o se extrae revuelta— se tomó la
-tabla «Pin description» de la hoja de Nexperia de la misma función, que es
-texto y da la posición de cada señal; los nombres de TI se le aplicaron por
-su función (las entradas de datos I0-I7 de Nexperia son D0-D7 de TI, etc.).
+tabla «Pin description» de la hoja de Nexperia de la misma función; los
+nombres de TI se le aplicaron por su función (las entradas de datos I0-I7 de
+Nexperia son D0-D7 de TI, etc.). El mismo día se **contrastó el patillaje
+de las 13 con los PDF de TI** (`descarga_logica.py --solo-L4`, en
+`doc/refs/logica/funciones_L4/`), con la tabla «Pin Functions» o la figura
+del encapsulado DIP: **coincide en todas**.
 
-| Función | Nombres | Patillaje | Nota |
-| :--- | :--- | :--- | :--- |
-| 42 | SN74HC42, SCLS091D (2003) | la misma | Las salidas 0-9 se llaman Y0-Y9 |
-| 85 | SN74HC85 (no se pudo leer) | Nexperia 74HC/HCT85, tabla 2 y tabla de función | Las de cascada, IAltB... (de Nexperia, sin signos) |
-| 138 | SN74HC138, SCLS107G (2021) | la misma | |
-| 139 | SN74HC139, SCLS108E (2022) | Nexperia 74HC/HCT139 | |
-| 151 | SN74HC151, SCLS110F (2022) | Nexperia 74HC/HCT151 | La lectura de la de TI daba D4 en la 1: era la extracción; Nexperia, D3 (I3) en la 1 y D0 (I0) en la 4, como siempre |
-| 153 | SN74HC153, SCLS112E (2022) | Nexperia 74HC/HCT153 | |
-| 157 | SN74HC157, SCLS113F (2025) | la misma, y Nexperia | La selección, A/B en TI, aquí S |
-| 158 | SN74HC158, SCLS296D (2003); se creyó que TI no lo hacía en HC | Nexperia 74HC158 | El mismo patillaje que el 157 |
-| 244 | SN74HC244, SCLS130I (2026) | la misma; Nexperia numera 0-3 | |
-| 245 | SN74HC245, SCLS131F (2022) | la misma, y Nexperia | |
-| 280 | CD74HC280, SCHS175D (2003) | Nexperia 74HC/HCT280 | Entradas A-I (las del SN74LS280), salidas EVEN y ODD (Σ) |
-| 283 | CD74HC283, SCHS176E (2022) | la misma, **contrastada con el PDF** (`doc/refs/logica/cd74hc283.pdf`, figura de la sección 4) el 03-12-2026 | Ni la lectura de la de TI ni la de Nexperia lo dieron, y se puso el del 74LS283; el PDF lo confirma patilla a patilla. Los nombres pasan a los de la hoja: los bits de 0 a 3 (`S0` en la 4, `S1` en la 1), `CIN` en la 7 y `COUT` en la 9; el LS283 los numera de 1 a 4, con Σ |
-| 541 | SN74HC541, SCLS305E (2022) | la misma, y Nexperia | |
+| Función | Hoja de TI | Nota |
+| :--- | :--- | :--- |
+| 42 | SN74HC42, SCLS091D (2003) | Las salidas 0-9 se llaman Y0-Y9 |
+| 85 | CD74HC85, SCHS136F (2022); no hay SN74HC85 | Las de cascada, (A<B) IN... (A<B) OUT: IAltB... QAltB, sin signos |
+| 138 | SN74HC138, SCLS107G (2021) | |
+| 139 | SN74HC139, SCLS108E (2022) | |
+| 151 | SN74HC151, SCLS110F (2022) | La primera lectura de la de TI daba D4 en la 1: era la extracción; el PDF dice D3 en la 1 y D0 en la 4 |
+| 153 | SN74HC153, SCLS112E (2022) | |
+| 157 | SN74HC157, SCLS113F (2025) | La selección, A/B, aquí S |
+| 158 | SN74HC158, SCLS296D (2003) | Se creyó que TI no lo hacía en HC y se tomó del 74HC158 de Nexperia; el mismo patillaje que el 157 |
+| 244 | SN74HC244, SCLS130I (2026) | |
+| 245 | SN74HC245, SCLS131F (2022) | |
+| 280 | CD74HC280, SCHS175D (2003) | Las entradas pasan a los nombres de la hoja, I0-I8 (eran A-I, las del SN74LS280); las salidas ΣE y ΣO, EVEN y ODD |
+| 283 | CD74HC283, SCHS176E (2022) | Ni la lectura de la de TI ni la de Nexperia lo dieron, y se puso el del 74LS283; el PDF lo confirma. Los nombres, los de la hoja: los bits de 0 a 3 (`S0` en la 4, `S1` en la 1), `CIN` en la 7 y `COUT` en la 9; el LS283 los numera de 1 a 4, con Σ |
+| 541 | SN74HC541, SCLS305E (2022) | |
 
 Las tablas de función de Nexperia (85, 151, 158, 245, 280, 541) son las que
 reproduce el oráculo de `make logica` (grupo 9). El 147 y el 148 (nombres de
 solo cifras en las entradas) y el 181 (la ALU) quedan para después.
 
-**Pendiente: contrastar el patillaje de L4 con los PDF de TI**, como el del
-283 y el de L5: las de Nexperia no se dejan bajar fuera de un navegador
-(HTTP 403), así que el guion ya no las pide, y las de TI de las 13
-funciones —con la SN74HC158— se bajan con
-
-    python3 src/biblioteca/herramientas/descarga_logica.py CARPETA --solo-L4
-
 **Las funciones del nivel C (L5).** Se escribieron el 03-12-2026 con la
 «Pin description» de Nexperia de cada una, leída con la herramienta de
 lectura web, y sus tablas de función, que reproduce el oráculo del grupo 10
 de `make logica`. El mismo día se **contrastó el patillaje con los PDF de
-TI** (`descarga_logica.py --solo-L5`, en `doc/refs/logica/funciones/`): la
+TI** (`descarga_logica.py --solo-L5`, en `doc/refs/logica/funciones_L5/`): la
 tabla «Pin Functions» o la figura del encapsulado DIP de cada uno. Coincide
 en las 15.
 

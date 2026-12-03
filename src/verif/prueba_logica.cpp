@@ -482,7 +482,7 @@ SC_MODULE(Estimulo) {
             }
         } else if (ref == "280") {
             int unos = 0;
-            for (const char* n : {"A", "B", "C", "D", "E", "F", "G", "H", "I"}) unos += bit(n);
+            for (int k = 0; k < 9; ++k) unos += bit("I" + std::to_string(k));
             y["EVEN"] = unos % 2 == 0;
             y["ODD"] = unos % 2;
         } else if (ref == "283") {

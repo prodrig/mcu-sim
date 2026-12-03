@@ -176,8 +176,8 @@
     <salida nombre="Y8" patilla="10" activa="baja" valor="!(D * !C * !B * !A)"/>
     <salida nombre="Y9" patilla="11" activa="baja" valor="!(D * !C * !B * A)"/>
   </funcion>
-  <funcion ref="85" titulo="Comparador de magnitud de 4 bits" patillas="16" vcc="16" gnd="8" hoja="SN74HC85" nivel="B">
-    <!-- Las entradas y salidas de cascada, A&lt;B, A=B y A&gt;B en la hoja: aqui IAltB, IAeqB, IAgtB, QAgtB, QAeqB y QAltB (los de Nexperia, sin los signos, que no valen en un id) -->
+  <funcion ref="85" titulo="Comparador de magnitud de 4 bits" patillas="16" vcc="16" gnd="8" hoja="CD74HC85" nivel="B">
+    <!-- Las entradas y salidas de cascada, (A&lt;B) IN... (A&lt;B) OUT en la hoja: aqui IAltB, IAeqB, IAgtB, QAgtB, QAeqB y QAltB (sin los signos, que no valen en un id) -->
     <entrada nombre="A0" patilla="10"/>
     <entrada nombre="A1" patilla="12"/>
     <entrada nombre="A2" patilla="13"/>
@@ -283,8 +283,8 @@
     <salida nombre="3Y" patilla="9" valor="!G * (!S * 3A + S * 3B)"/>
     <salida nombre="4Y" patilla="12" valor="!G * (!S * 4A + S * 4B)"/>
   </funcion>
-  <funcion ref="158" titulo="4 x multiplexor de 2 a 1, salidas invertidas" patillas="16" vcc="16" gnd="8" hoja="74HC158 de Nexperia" nivel="B">
-    <!-- La seleccion, A/B en la hoja de TI del LS158: aqui S. TI no hace el HC158: el patillaje, del 74HC158 de Nexperia, el mismo que el del LS158 -->
+  <funcion ref="158" titulo="4 x multiplexor de 2 a 1, salidas invertidas" patillas="16" vcc="16" gnd="8" hoja="SN74HC158" nivel="B">
+    <!-- La seleccion, A/B en la hoja: aqui S. El mismo patillaje que el 157 -->
     <entrada nombre="S" patilla="1"/>
     <entrada nombre="1A" patilla="2"/>
     <entrada nombre="1B" patilla="3"/>
@@ -342,17 +342,17 @@
     <salida nombre="B8" patilla="11" habilita="!OE * DIR" bidir="si" valor="A8"/>
   </funcion>
   <funcion ref="280" titulo="Generador y comprobador de paridad de 9 bits" patillas="14" vcc="14" gnd="7" hoja="CD74HC280" nivel="B" nc="3">
-    <!-- Las salidas, Sigma EVEN y Sigma ODD en la hoja: aqui EVEN y ODD; las entradas, I0-I8 en la del CD74HC280, A-I en la del SN74LS280 (A=I0, ... I=I8) -->
-    <entrada nombre="A" patilla="8"/>
-    <entrada nombre="B" patilla="9"/>
-    <entrada nombre="C" patilla="10"/>
-    <entrada nombre="D" patilla="11"/>
-    <entrada nombre="E" patilla="12"/>
-    <entrada nombre="F" patilla="13"/>
-    <entrada nombre="G" patilla="1"/>
-    <entrada nombre="H" patilla="2"/>
-    <entrada nombre="I" patilla="4"/>
-    <interna nombre="P" valor="A ^ B ^ C ^ D ^ E ^ F ^ G ^ H ^ I"/>
+    <!-- Las salidas, Sigma E y Sigma O en la hoja: aqui EVEN y ODD; las entradas, I0-I8, como en la hoja (A-I en la del SN74LS280) -->
+    <entrada nombre="I0" patilla="8"/>
+    <entrada nombre="I1" patilla="9"/>
+    <entrada nombre="I2" patilla="10"/>
+    <entrada nombre="I3" patilla="11"/>
+    <entrada nombre="I4" patilla="12"/>
+    <entrada nombre="I5" patilla="13"/>
+    <entrada nombre="I6" patilla="1"/>
+    <entrada nombre="I7" patilla="2"/>
+    <entrada nombre="I8" patilla="4"/>
+    <interna nombre="P" valor="I0 ^ I1 ^ I2 ^ I3 ^ I4 ^ I5 ^ I6 ^ I7 ^ I8"/>
     <salida nombre="EVEN" patilla="5" valor="!P"/>
     <salida nombre="ODD" patilla="6" valor="P"/>
   </funcion>

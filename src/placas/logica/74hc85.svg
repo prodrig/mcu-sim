@@ -4,7 +4,7 @@
   fase L4: un bloque, al estilo de IEC 60617-12). Lo escribe
   biblioteca/herramientas/dibuja_logica.py desde funciones.xml: no se edita a mano.
   U1 es la pieza; U1.<patilla>, el hilo de cada patilla con senal; J1.<n>, la
-  patilla n del DIP: donde engancha una linea del sistema. Patillaje: SN74HC85.
+  patilla n del DIP: donde engancha una linea del sistema. Patillaje: CD74HC85.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 516 541" width="51.6mm" height="54.1mm">
   <rect x="0" y="0" width="516" height="541" fill="#fbfaf6"/>

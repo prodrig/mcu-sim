@@ -3,9 +3,10 @@
 # descarga_logica.py — Baja a doc/refs/logica/ los documentos de
 # doc/analisis_logica_7400.md: los datasheets de TI del 00 de cada familia,
 # de los que salen los .datos de fuentes/ti/logica/ (L0), y la pagina de
-# Electronics Notes de la que salio la primera tabla; y, en funciones/, las
+# Electronics Notes de la que salio la primera tabla; y las
 # hojas HC de las funciones de los niveles A (L1), B (L4) y C (L5), de las
-# que sale el patillaje de funciones.xml. doc/refs/ no se versiona
+# que sale el patillaje de funciones.xml, en funciones_L1/, funciones_L4/ y
+# funciones_L5/. doc/refs/ no se versiona
 # (.gitignore); el indice esta en doc/fuentes.md §5.
 #
 #   python3 descarga_logica.py [CARPETA] [--solo-L4] [--solo-L5]
@@ -32,8 +33,8 @@ TI = "https://www.ti.com/lit/ds/symlink/%s.pdf"
 
 
 def _ti(fase, *partes):
-    """Las hojas de TI de unas funciones, en funciones/<parte>.pdf."""
-    return [(fase, "funciones/%s.pdf" % x, TI % x) for x in partes]
+    """Las hojas de TI de las funciones de una fase, en funciones_<fase>/."""
+    return [(fase, "funciones_%s/%s.pdf" % (fase, x), TI % x) for x in partes]
 
 
 # (fase, fichero, direccion). Todo de TI: Nexperia contesta 403 a lo que no
@@ -55,10 +56,10 @@ DOCUMENTOS = [
     "L1", *("sn74hc" + f for f in (
         "02", "03", "04", "05", "08", "10", "11", "14", "20", "27", "32", "86", "125", "126",
         "132"))
-) + _ti(  # Las del nivel B (L4); el 158 en HC es la SN74HC158
+) + _ti(  # Las del nivel B (L4); el 85 en HC es la CD74HC85
     "L4", *("sn74hc" + f for f in (
-        "42", "85", "138", "139", "151", "153", "157", "158", "244", "245", "541")),
-    "cd74hc280", "cd74hc283", "sn74ls283"
+        "42", "138", "139", "151", "153", "157", "158", "244", "245", "541")),
+    "cd74hc85", "cd74hc280", "cd74hc283", "sn74ls283"
 ) + _ti(  # Las del nivel C (L5); la del 573 es la SN74HC573A
     "L5", *("sn74hc" + f for f in (
         "74", "112", "164", "165", "174", "273", "373", "374", "573a", "574", "595", "161",

@@ -285,7 +285,7 @@ inline const EcuacionLogica kEcu42[] = {
     {10, kVal42_8, 11, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
     {11, kVal42_9, 10, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
 };
-// 74xx85: Comparador de magnitud de 4 bits (patillaje de la hoja SN74HC85)
+// 74xx85: Comparador de magnitud de 4 bits (patillaje de la hoja CD74HC85)
 inline const char* const kNom85[] = {"", "B3", "IAltB", "IAeqB", "IAgtB", "QAgtB", "QAeqB", "QAltB", "GND", "B0", "A0", "B1", "A1", "A2", "B2", "A3", "VCC"};
 // internas: 17 E0, 18 E1, 19 E2, 20 E3, 21 MAY, 22 MEN, 23 IG
 inline const unsigned char kVal85_0[] = {10, 9, LogOpXo, LogOpNo};
@@ -387,7 +387,7 @@ inline const EcuacionLogica kEcu157[] = {
     {9, kVal157_2, 11, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
     {12, kVal157_3, 11, nullptr, 0, false, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
 };
-// 74xx158: 4 x multiplexor de 2 a 1, salidas invertidas (patillaje de la hoja 74HC158 de Nexperia)
+// 74xx158: 4 x multiplexor de 2 a 1, salidas invertidas (patillaje de la hoja SN74HC158)
 inline const char* const kNom158[] = {"", "S", "1A", "1B", "1Y", "2A", "2B", "2Y", "GND", "3Y", "3B", "3A", "4Y", "4B", "4A", "G", "VCC"};
 inline const unsigned char kVal158_0[] = {15, LogOpNo, 1, LogOpNo, 2, LogOpY, 1, 3, LogOpY, LogOpO, LogOpY, LogOpNo};
 inline const unsigned char kVal158_1[] = {15, LogOpNo, 1, LogOpNo, 5, LogOpY, 1, 6, LogOpY, LogOpO, LogOpY, LogOpNo};
@@ -480,7 +480,7 @@ inline const EcuacionLogica kEcu245[] = {
     {11, kVal245_15, 1, kHab245_15, 4, true, 0, nullptr, 0, nullptr, 0, nullptr, 0, false},
 };
 // 74xx280: Generador y comprobador de paridad de 9 bits (patillaje de la hoja CD74HC280)
-inline const char* const kNom280[] = {"", "G", "H", "", "I", "EVEN", "ODD", "GND", "A", "B", "C", "D", "E", "F", "VCC"};
+inline const char* const kNom280[] = {"", "I6", "I7", "", "I8", "EVEN", "ODD", "GND", "I0", "I1", "I2", "I3", "I4", "I5", "VCC"};
 // internas: 15 P
 inline const unsigned char kVal280_0[] = {8, 9, LogOpXo, 10, LogOpXo, 11, LogOpXo, 12, LogOpXo, 13, LogOpXo, 1, LogOpXo, 2, LogOpXo, 4, LogOpXo};
 inline const unsigned char kVal280_1[] = {15, LogOpNo};
@@ -1290,13 +1290,13 @@ inline const FuncionLogica kFuncionesLogica[] = {
     {"126", "4 x buffer de tres estados, OE activo a nivel alto", "SN74HC126", 14, kNom126, 14, 7, false, false, kPue126, 4, nullptr, 0, 0, nullptr},
     {"132", "4 x NAND Schmitt de 2 entradas", "SN74HC132", 14, kNom132, 14, 7, false, true, kPue132, 4, nullptr, 0, 0, nullptr},
     {"42", "Decodificador BCD a decimal", "SN74HC42", 16, kNom42, 16, 8, false, false, nullptr, 0, kEcu42, 10, 0, nullptr},
-    {"85", "Comparador de magnitud de 4 bits", "SN74HC85", 16, kNom85, 16, 8, false, false, nullptr, 0, kEcu85, 10, 7, kInt85},
+    {"85", "Comparador de magnitud de 4 bits", "CD74HC85", 16, kNom85, 16, 8, false, false, nullptr, 0, kEcu85, 10, 7, kInt85},
     {"138", "Decodificador de 3 a 8 lineas", "SN74HC138", 16, kNom138, 16, 8, false, false, nullptr, 0, kEcu138, 9, 1, kInt138},
     {"139", "2 x decodificador de 2 a 4 lineas", "SN74HC139", 16, kNom139, 16, 8, false, false, nullptr, 0, kEcu139, 8, 0, nullptr},
     {"151", "Multiplexor de 8 a 1 con salidas complementarias", "SN74HC151", 16, kNom151, 16, 8, false, false, nullptr, 0, kEcu151, 3, 1, kInt151},
     {"153", "2 x multiplexor de 4 a 1", "SN74HC153", 16, kNom153, 16, 8, false, false, nullptr, 0, kEcu153, 2, 0, nullptr},
     {"157", "4 x multiplexor de 2 a 1", "SN74HC157", 16, kNom157, 16, 8, false, false, nullptr, 0, kEcu157, 4, 0, nullptr},
-    {"158", "4 x multiplexor de 2 a 1, salidas invertidas", "74HC158 de Nexperia", 16, kNom158, 16, 8, false, false, nullptr, 0, kEcu158, 4, 0, nullptr},
+    {"158", "4 x multiplexor de 2 a 1, salidas invertidas", "SN74HC158", 16, kNom158, 16, 8, false, false, nullptr, 0, kEcu158, 4, 0, nullptr},
     {"244", "2 x 4 buffers de tres estados, OE activo a nivel bajo", "SN74HC244", 20, kNom244, 20, 10, false, false, nullptr, 0, kEcu244, 8, 0, nullptr},
     {"245", "Transceptor de 8 bits de tres estados", "SN74HC245", 20, kNom245, 20, 10, false, false, nullptr, 0, kEcu245, 16, 0, nullptr},
     {"280", "Generador y comprobador de paridad de 9 bits", "CD74HC280", 14, kNom280, 14, 7, false, false, nullptr, 0, kEcu280, 3, 1, kInt280},

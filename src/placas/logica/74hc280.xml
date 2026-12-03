@@ -14,18 +14,18 @@
 <placa nombre="74hc280">
   <componente tipo="Conector" id="J1" filas="1" columnas="14"/>
   <componente tipo="Logica" id="U1" ref="74HC280">
-    <pin nombre="1" nodo="J1.1"/>   <!-- G -->
-    <pin nombre="2" nodo="J1.2"/>   <!-- H -->
-    <pin nombre="4" nodo="J1.4"/>   <!-- I -->
+    <pin nombre="1" nodo="J1.1"/>   <!-- I6 -->
+    <pin nombre="2" nodo="J1.2"/>   <!-- I7 -->
+    <pin nombre="4" nodo="J1.4"/>   <!-- I8 -->
     <pin nombre="5" nodo="J1.5"/>   <!-- EVEN -->
     <pin nombre="6" nodo="J1.6"/>   <!-- ODD -->
     <pin nombre="7" nodo="J1.7"/>   <!-- GND -->
-    <pin nombre="8" nodo="J1.8"/>   <!-- A -->
-    <pin nombre="9" nodo="J1.9"/>   <!-- B -->
-    <pin nombre="10" nodo="J1.10"/> <!-- C -->
-    <pin nombre="11" nodo="J1.11"/> <!-- D -->
-    <pin nombre="12" nodo="J1.12"/> <!-- E -->
-    <pin nombre="13" nodo="J1.13"/> <!-- F -->
+    <pin nombre="8" nodo="J1.8"/>   <!-- I0 -->
+    <pin nombre="9" nodo="J1.9"/>   <!-- I1 -->
+    <pin nombre="10" nodo="J1.10"/> <!-- I2 -->
+    <pin nombre="11" nodo="J1.11"/> <!-- I3 -->
+    <pin nombre="12" nodo="J1.12"/> <!-- I4 -->
+    <pin nombre="13" nodo="J1.13"/> <!-- I5 -->
     <pin nombre="14" nodo="J1.14"/> <!-- VCC -->
   </componente>
 </placa>
