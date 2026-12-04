@@ -1336,6 +1336,20 @@ dos placas llevan el mismo giro, y lo comprueban `mcu-sim` (al validar) y
 `mcu-sim-build` (al acoplar, al girar y en las propiedades del acople). En
 la ventana, el panel y la línea lo dicen.
 
+### P-24 — Analizador lógico y osciloscopio de la simulación
+
+**Analizado en `doc/analisis_analizador_logico.md`** (04-12-2026), sin
+código. Ver cada cambio de unas señales elegidas, no solo las instantáneas.
+Dos opciones: grabar en `mcu-sim` a un fichero de ondas (VCD) con control
+del tiempo, como ModelSim (unas 2 semanas, con GTKWave de visor), o mandar
+la historia de cambios por el protocolo (`T_CAPTURA`, `T_CAMBIOS`) y verla
+en un visor de la ventana (unas 4 semanas). Comparten el grabador; la
+propuesta es hacerlas por fases, A a F, empezando por el grabador con
+salida a VCD. Ampliado (§9) con las sondas que mandan la LEY de la curva
+—recta o exponencial, exacta para un RC— en vez de sus puntos, para que la
+ventana interpole (fase B2, 6-11 días más). Nueve decisiones pendientes
+(§8).
+
 ---
 
 ## 3. Funciones no modeladas — "bits sin máquina" (F)

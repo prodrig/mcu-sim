@@ -1,0 +1,417 @@
+# Analizador lógico y osciloscopio de la simulación
+
+**Estado:** análisis del 04-12-2026, sin código. Compara dos maneras de
+ver la simulación como en un analizador lógico o un osciloscopio digital
+—cada flanco en su nanosegundo, con zoom, cursores y disparo—, con lo que
+cambia en `mcu-sim` y en `mcu-sim-gui` y su coste (§6), y propone un camino
+por fases (§7). Lo que hay que decidir, en §8. **Ampliado el mismo día**
+con las sondas que no mandan cada valor sino la LEY de la curva —un tramo
+lineal, cuadrático o exponencial— para que la ventana la interpole (§9).
+
+## 1. La pregunta
+
+Hoy la ventana ve la simulación a **instantáneas**: `T_INSTANTANEA` lleva el
+valor de cada observable suscrito en los múltiplos de `periodo_ns` (unos
+16,7 ms simulados a 60 Hz; `doc/protocolo.md` §4.1 de `mcu-sim-gui`). Es lo
+que ve el ojo, y basta para un LED o un servo; pero entre dos instantáneas
+pueden pasar diez mil flancos de un SPI, y la ventana no ve ninguno. Para
+depurar un protocolo, medir un PWM o ver un rebote hace falta otra cosa:
+**la historia completa** de unas pocas señales elegidas.
+
+Las dos opciones planteadas:
+
+1. **Como ModelSim**: que la simulación avance según evolucionan los
+   componentes, sin instantáneas, y que se pueda ver cada cambio.
+2. **Por el protocolo**: que con cada instantánea `mcu-sim` mande también
+   la historia de cambios desde la anterior de los observables elegidos
+   para captura detallada, y que la ventana la reconstruya.
+
+## 2. Lo que hay hoy
+
+* **`mcu-sim` ya es un simulador de eventos discretos**, como ModelSim: es
+  SystemC. El tiempo no avanza a pasos fijos, sino de evento en evento, y
+  cada nodo cambia exactamente cuando cambia. Las instantáneas **no son
+  cómo simula**: son cómo se lo cuenta a la ventana. Un proceso
+  (`EnlaceGui`, `parts/enlace_gui.h`) despierta cada `periodo_ns`, lee los
+  observables suscritos y los manda. Lo que pasa entre dos lecturas se
+  simula, pero no se cuenta.
+* **Cada nodo eléctrico sabe cuándo cambia.** `AnalogNet::update()`
+  (`common/analog_net.h`) resuelve el nodo y, si la tensión cambia más de
+  0,1 mV o el nodo pasa a flotar o deja de flotar, notifica su evento. Ese es
+  el sitio natural de una sonda: un instante exacto por cambio, sin mirar
+  nada más. Y el nodo flotante es la «Z» de un analizador.
+* **Los observables de una pieza** (`valor_observable(i)`,
+  `parts/part_base.h`) se calculan **al leerlos**: no avisan cuando cambian.
+  Un LED, un motor, el estado de un 74HC4518 o la persistencia de un
+  segmento solo se pueden ver muestreándolos. Son 77 tipos de pieza.
+* **El protocolo** ya sabe mandar «lo que ha pasado desde la anterior» sin
+  perderlo: `T_SERIE` lleva los bytes de un puerto serie desde la vuelta
+  anterior, a trozos, y no tira nada. `T_IMAGEN_RECT`, solo lo que cambió.
+  Un tipo nuevo de mensaje **no sube la versión**: el que no lo conoce lo
+  salta por su longitud.
+* **SystemC trae `sc_trace` y escribe VCD**, pero solo de `sc_signal` y
+  tipos simples dados **antes** de arrancar; los nodos (`AnalogNet`) son un
+  canal propio, y los pads solo exponen su `PadDrive` (`pins/pad.h`). Una
+  traza útil necesita un escritor propio, que es poco código.
+* **Lo que el modelo no publica**: curvas continuas. Una tensión cambia a
+  saltos, en los eventos. La carga de un condensador se calcula exacta
+  entre dos cambios del nodo, pero el nodo solo se pone al día cada τ/5:
+  un osciloscopio que mire el nodo verá escalones donde uno de verdad vería
+  una curva. La curva exacta sí existe, dentro de la pieza; §9 estudia cómo
+  mandarla sin mandar sus puntos.
+* **La velocidad**: el modelo va de 55 veces más rápido que el tiempo real
+  a más de 800 veces más lento, según la placa y lo que haga el firmware
+  (`doc/analisis_gui.md`, `doc/analisis_puente_ethernet.md`). Esto decide
+  cuánto tráfico genera una captura por segundo de reloj de pared.
+
+## 3. Opción 1: como ModelSim
+
+### 3.1 Lo que significa aquí
+
+Como `mcu-sim` ya simula por eventos, lo que da ModelSim y aquí falta es:
+
+1. **La grabación** de cada cambio de las señales elegidas, con su
+   instante exacto (el `log` de ModelSim y su base de datos de ondas, WLF);
+2. **el control del tiempo**: «avanza 200 µs», «para en t = 3 ms», «para
+   cuando SCK baje con CS a 0», y ver las ondas hasta ese instante;
+3. **un visor de ondas** que lea la grabación.
+
+Lo que NO es: que la ventana reciba **cada evento a medida que ocurre**, en
+paso cerrado con la simulación. Una ida y vuelta por TCP local cuesta
+decenas de microsegundos; un SPI a 1 MHz son dos millones de flancos por
+segundo simulado. En paso cerrado, un segundo simulado tardaría minutos solo
+en esperas. Se descarta: el modelo graba en su proceso y manda o guarda la
+grabación por lotes.
+
+### 3.2 Cómo se haría
+
+* **Un grabador** en `mcu-sim`: una lista de sondas —un nodo por su nombre
+  (`N/u0.PA5`, `S/J5.3`), un pad, o un observable de una pieza— y, por
+  cada una, una cola de cambios `(t_ns, valor)`. Las de nodo se enganchan a
+  `AnalogNet::update()`: una comprobación de un puntero cuando el nodo no se
+  graba, nada más. Las de observable, por muestreo fino (§5.2).
+* **Un escritor de ondas**: VCD (texto; `real` para las analógicas, `wire`
+  con `z` para las flotantes) o FST (binario, comprimido, el de GTKWave).
+  `--ondas fichero.vcd --sonda N/u0.PA5 --sonda S/J5.3 ...`, o una lista en
+  el XML de la placa o del sistema (`<sonda>`).
+* **El control del tiempo**: órdenes nuevas en el protocolo —`T_AVANZA`
+  (hasta un instante o durante un tiempo) y `T_PARA_SI` (una condición
+  sobre las sondas)— sobre la pausa que ya existe (`T_PAUSA`).
+* **El visor**: el que haya. **GTKWave, Surfer o PulseView** abren un VCD
+  sin escribir nada; o el visor propio de la ventana (§4.3) leyendo el
+  fichero.
+
+### 3.3 Lo bueno y lo malo
+
+* **Bueno**: la grabación es completa y exacta por construcción —no hay
+  cola que se llene, el fichero crece—; sirve sin ventana, en lote y en
+  integración continua (un VCD de referencia contra el que comparar); y con
+  un visor externo el coste en la ventana es cero.
+* **Malo**: no es en vivo, o lo es mal (un visor que relee el fichero). La
+  onda no está junto a la ilustración, ni comparte su tiempo, ni se puede
+  pulsar un botón y ver el rebote en el mismo sitio. Un VCD de muchas
+  señales rápidas crece deprisa (cientos de MB por segundo simulado con un
+  bus a varios MHz); FST lo reduce mucho, pero es un formato más que
+  escribir.
+
+## 4. Opción 2: la historia, por el protocolo
+
+### 4.1 En `mcu-sim`
+
+* **El mismo grabador** de §3.2, con las sondas que pide la ventana: una
+  orden nueva, **`T_CAPTURA`** (como `T_SUSCRIBE`), con los observables y
+  nodos elegidos, y para cada uno si es digital (con su umbral) o
+  analógico (con una banda muerta, para no mandar cada 0,1 mV).
+* **Un mensaje nuevo, `T_CAMBIOS`**, detrás de cada instantánea: los
+  cambios de cada sonda desde la anterior, en orden de tiempo. El cuerpo,
+  compacto —el tiempo, relativo a la instantánea anterior y en un entero de
+  longitud variable; el valor, un bit en una sonda digital (0, 1 o Z) o un
+  `float` en una analógica—: unos **3 bytes por flanco digital** y 6 por
+  cambio analógico. Si una vuelta trae mucho, va a trozos, como `T_SERIE`.
+* **Qué pasa si la ventana no da abasto**, que es la decisión de fondo. Hoy
+  las instantáneas se tiran y se cuentan (`perdidas`). Con la historia hay
+  dos maneras:
+  * **Huecos dichos**: si la cola de cambios pasa de su máximo, se tira lo
+    nuevo y el siguiente `T_CAMBIOS` dice «falta de t₁ a t₂». La ventana
+    pinta el hueco rayado. La simulación no se frena.
+  * **Captura completa**: con la cola llena, **la simulación espera** a que
+    la ventana lea. No se pierde nada, y el modelo va al paso de la
+    ventana, que es lo que hace ModelSim (que no deja de grabar). Lo elige
+    quien captura.
+* **El volumen**: las cuatro líneas de un SPI a 1 MHz transmitiendo sin
+  parar son unos 4 millones de flancos por segundo SIMULADO (2 de SCK, hasta
+  1 de MOSI y 1 de MISO), unos 12 MB. Con el modelo 100 veces más lento que
+  el tiempo real, 120 kB/s de pared: nada. Con el modelo más
+  rápido que el tiempo real y un bus a decenas de MHz, MB/s: ahí entra la
+  captura completa o los huecos. Las sondas de una señal lenta (un botón, un
+  LED, un PWM de 1 kHz) no cuestan nada.
+
+### 4.2 En la ventana
+
+* **Lo que guarda**: por sonda, los cambios en orden en un búfer circular
+  con un presupuesto de memoria (64 MB, configurable); el valor en un
+  instante es una búsqueda binaria. Los observables que no se capturan
+  siguen como hoy.
+* **Elegir qué se captura**: con el botón derecho sobre una pieza o un pin
+  de la ilustración, o desde el panel: «capturar». Se guarda con la
+  disposición, como lo demás.
+
+### 4.3 El visor (en las dos opciones)
+
+Es lo que más cuesta, sea cual sea la opción, si se hace en la ventana:
+
+* un eje de tiempo con zoom de nanosegundos a segundos y desplazamiento;
+* las **digitales** como en un analizador (alto, bajo, Z, X), con el umbral;
+  las **analógicas** como en un osciloscopio, dibujando por columna de
+  píxeles el mínimo y el máximo de lo que cae en ella (sin eso, un millón
+  de puntos no se pinta);
+* **cursores** y medidas: periodo, frecuencia, ciclo de trabajo, el tiempo
+  entre dos flancos;
+* **disparo**: flanco, nivel o patrón de varias señales, con antes y
+  después del disparo; modos único, normal y automático; «en marcha» y
+  «parado»;
+* y después, **decodificadores** de UART, SPI e I²C sobre las digitales.
+
+Hecho a mano con `QPainter`, sin QtCharts: un `QWidget` en un panel
+acoplable, junto a la ilustración, con el mismo tiempo.
+
+### 4.4 Lo bueno y lo malo
+
+* **Bueno**: en vivo, junto a la ilustración —se pulsa un botón y se ve el
+  rebote—, con el mismo tiempo; aprovecha el protocolo y su manera de
+  crecer sin cambiar de versión; la ventana elige qué sondas mientras
+  corre.
+* **Malo**: hay que decidir qué hacer cuando la ventana no da abasto (los
+  huecos o frenar la simulación); y sin la opción 1, la captura vive solo
+  en la ventana: para guardarla, la ventana exporta un VCD.
+
+## 5. Lo que comparten
+
+### 5.1 El grabador es el mismo
+
+En las dos opciones el trabajo de `mcu-sim` es el mismo grabador; cambia
+dónde va lo grabado —a un fichero o al protocolo—. Por eso no son
+excluyentes: lo razonable es hacer el grabador una vez y darle las dos
+salidas.
+
+### 5.2 Los observables de las piezas
+
+Los nodos avisan de cada cambio; las piezas no. Tres caminos, de menos a
+más trabajo:
+
+1. **Muestreo fino**: el grabador lee los observables de captura cada
+   `periodo_captura` (1 µs, configurable) y apunta solo los que cambian.
+   Cero cambios en las piezas; la resolución es la del periodo, y el coste,
+   un despertar por periodo.
+2. **Que la pieza avise**: un `notifica_cambio(i)` opcional en
+   `ExtPartBase`, que llaman las piezas con estado propio cuando les cambia
+   —la `Logica` al cambiar su estado, un motor al dar un paso—. Exacto, y
+   pieza a pieza.
+3. **Derivarlo del nodo**: casi todo lo que interesa en un analizador está
+   en un nodo (la salida de un chip, el pin de un MCU, un segmento). Para
+   esos, la sonda es el nodo y no hace falta la pieza.
+
+Para empezar basta el 3 y el 1; el 2, para las piezas que lo pidan.
+
+### 5.3 Lo que no cambia
+
+La simulación: el grabador solo lee. Sin sondas, `AnalogNet::update()`
+hace una comprobación más y nada más, así que **ningún invariante se mueve**
+(`test407` y los demás, con el mismo resto). Las instantáneas siguen para
+la ilustración.
+
+## 6. Coste
+
+| | Opción 1 (ondas a fichero, visor externo) | Opción 2 (historia por el protocolo y visor en la ventana) |
+| :--- | :--- | :--- |
+| `mcu-sim`: grabador, sondas en `AnalogNet` y muestreo fino | 3-4 días | 3-4 días (el mismo) |
+| `mcu-sim`: salida | VCD (y FST): 1-2 días | `T_CAPTURA` y `T_CAMBIOS`, huecos y captura completa: 2-3 días |
+| `mcu-sim`: control del tiempo (`T_AVANZA`, `T_PARA_SI`) | 2-3 días | Opcional (§7, fase E) |
+| Ventana: búfer y selección de sondas | — | 2-3 días |
+| Ventana: visor (eje, digitales, analógicas, cursores, medidas) | — (GTKWave) | 6-8 días |
+| Ventana: disparo | — | 2-3 días |
+| Decodificadores UART, SPI, I²C | Los del visor externo | 3-5 días (aparte) |
+| Pruebas y documentación | 2 días | 4-5 días |
+| **Total** | **unas 2 semanas** | **unas 4 semanas** (sin decodificadores) |
+
+**Riesgos.** En las dos: el rendimiento del grabador con muchas sondas
+rápidas, que se mide antes de seguir (fase A). En la 2: la cola y su
+política, y pintar millones de puntos sin que la ventana se arrastre (el
+mínimo y máximo por columna lo resuelve). En la 1: el tamaño de los
+ficheros, y que un visor externo no sabe nada de la placa (los nombres son
+los de los nodos).
+
+## 7. Propuesta: por fases
+
+| Fase | Qué | Para qué |
+| :--- | :--- | :--- |
+| **A** | El grabador en `mcu-sim`: sondas de nodo en `AnalogNet::update()`, muestreo fino de observables, y salida a **VCD** (`--ondas`, `--sonda`) | Lo de la opción 1, con GTKWave como visor. Valida el grabador contra un visor que ya existe y mide su coste. Sirve en lote y en pruebas: un VCD de referencia |
+| **B** | `T_CAPTURA` y `T_CAMBIOS`, con huecos dichos y la captura completa como opción | La opción 2 en el modelo |
+| **B2** | Los tramos (§9): recta y exponencial en `T_CAMBIOS`, el compresor de tramos rectos y la ley en las piezas que la conocen | Curvas exactas con pocos registros |
+| **C** | En la ventana, el búfer, la selección de sondas y un visor **digital**: eje, zoom, cursores, medidas, exportar a VCD | El analizador lógico |
+| **D** | Las analógicas (mínimo y máximo por columna) y el **disparo** | El osciloscopio |
+| **E** | `T_AVANZA` y `T_PARA_SI`: avanzar un tiempo, y parar la simulación en el disparo | Lo que falta de ModelSim: parar donde pasa |
+| **F** | Decodificadores UART, SPI e I²C | Leer el protocolo en las ondas |
+
+Así la opción 1 sale casi gratis al principio (fase A) y la 2 se construye
+encima, sin hacer dos veces el trabajo del modelo.
+
+## 8. Lo que hay que decidir
+
+1. **¿Las dos opciones, por fases (§7), o solo una?** Propuesta: las dos,
+   por fases, empezando por A.
+2. **¿Huecos o captura completa cuando la ventana no da abasto?**
+   Propuesta: huecos dichos por omisión, y captura completa a elección.
+3. **¿VCD o FST?** Propuesta: VCD primero (texto, lo lee todo el mundo); FST
+   si el tamaño molesta.
+4. **¿Las sondas en la placa (`<sonda>`) o solo en la línea de órdenes y en
+   la ventana?** Propuesta: las tres; en la placa, para que un ejemplo venga
+   con sus sondas puestas.
+5. **¿Muestreo fino de observables, o que avisen las piezas?** Propuesta:
+   muestreo fino para todas, y `notifica_cambio` solo en las que lo pidan
+   (la `Logica`, los motores).
+6. **¿El visor en un panel acoplable de la ventana o en otra ventana?**
+   Propuesta: panel acoplable, con el mismo tiempo que la ilustración.
+7. **¿Qué tramos?** (§9.2) Propuesta: escalón, lineal y exponencial; la
+   cuadrática, no (§9.4).
+8. **¿Con qué error por omisión comprime una sonda analógica?** (§9.3)
+   Propuesta: 1 mV, o el 0,1 % de la escala del observable si es mayor.
+9. **¿La ley en el nodo, o solo en la pieza?** (§9.5) Propuesta: en la
+   pieza primero; en el nodo, si hace falta, en una fase aparte.
+
+## 9. Sondas que mandan la ley, no los puntos
+
+*Ampliación del 04-12-2026.* Una sonda analógica no tiene por qué mandar
+cada valor: le basta mandar lo necesario para que la ventana **interpole**
+la curva entre dos registros. Con un tramo lineal —{valor inicial, valor
+final, tiempo}— o uno más rico, la carga de un condensador se manda con
+unos pocos números en vez de un punto por cada 0,1 mV.
+
+### 9.1 Cuántos puntos hay, de verdad
+
+El ejemplo: un condensador que se carga a 3,3 V con τ = 1 ms, durante 5τ.
+
+| Cómo se manda | Registros | Error máximo |
+| :--- | ---: | :--- |
+| Un punto por cada 0,1 mV de cambio (el umbral de `AnalogNet`) | 32 777 | 0,1 mV |
+| Lo que hace hoy el modelo: el nodo se pone al día cada τ/5 | 25 | **0,6 V** (el primer escalón) |
+| Tramos lineales con un error de 1 mV | 38 | 1 mV |
+| Tramos cuadráticos con un error de 1 mV | 8 | 1 mV |
+| **Un tramo exponencial** {t₀, v₀, v∞, τ} | **1** | **0** (la ley del modelo) |
+
+(Contados con una segmentación voraz sobre la curva exacta.)
+
+Dos conclusiones. La primera: el problema de hoy no son los demasiados
+puntos, sino **los pocos**. El `Condensador` (`parts/bus_potencia.h`) se pone
+al día en cada cambio del nodo y, mientras le queda camino, cada τ/5 (entre
+1 µs y 1 ms); entre medias, el nodo no cambia. La segunda: **la curva exacta
+ya está en la pieza**, y es exponencial: `vc = vx + (vc₀ − vx)·e^{−(t−t₀)/τ}`,
+válida mientras no cambie lo de fuera. Mandar esa ley es mandar la verdad
+del modelo, con cuatro números, una vez.
+
+No es un caso aislado. La misma ley la usan el RC del reinicio automático
+del ESP32 (`parts/auto_reset_esp.h`), la persistencia de un LED
+(`parts/ext_parts.h`), los modelos térmicos y las corrientes medias de los
+drivers (`parts/driver_pap.h`, `parts/controlador_motor.h`,
+`parts/potencia.h`, `parts/puente_h.h`, `parts/motor_cc.h`). Las rampas
+—la posición de un servo, un motor a par constante— son lineales.
+
+### 9.2 Los tramos
+
+| Tramo | Lo que se manda | Para qué |
+| :--- | :--- | :--- |
+| **Escalón** | {t, v} | Lo digital, y lo de hoy: el valor se queda hasta el siguiente |
+| **Lineal** | {t₁, v₁}: del final del tramo anterior a este punto en recta | Rampas, y cualquier curva aproximada (§9.3) |
+| **Exponencial** | {t₀, v₀, v∞, τ} | La carga y descarga de un RC, las medias, lo térmico: **exacto** |
+| Cuadrático | {t₁, v₁, curvatura}, o Hermite cúbico con las pendientes | Curvas sin ley conocida, aproximadas con menos tramos que la recta |
+
+Cada tramo vale **hasta el siguiente registro de su sonda**, y no hace falta
+cerrarlo: un exponencial que empezó hace un rato y sigue sigue valiendo, y la
+ventana lo evalúa hasta el instante de la última instantánea. La curva se
+dibuja en cada fotograma sin que llegue nada nuevo.
+
+En `T_CAMBIOS` (§4.1) cada registro lleva un tipo de tramo: el escalón, como
+estaba (3 a 6 bytes); el lineal, unos 8; el exponencial, unos 12 (el tiempo
+en un entero de longitud variable, v∞ y τ en `float`; v₀ es el final del
+tramo anterior, y si no lo es va también). Pintarlo cuesta lo mismo: el
+mínimo y el máximo de una exponencial o una recta en una columna de
+píxeles están en sus extremos.
+
+### 9.3 De dónde salen los tramos
+
+**a) La pieza dice su ley (exacto).** Una función opcional en
+`ExtPartBase`, `tramo_observable(i, Tramo&)`, que devuelve la ley vigente
+del observable *i* —escalón, recta o exponencial, con sus números—, y un
+aviso cuando cambia, el `notifica_cambio(i)` de §5.2. El `Condensador` ya
+calcula `vx_` y `tau_` en `mira_fuera()`: avisa ahí si cambian, y en sus
+pasos de τ/5 no manda nada, porque siguen la misma ley. Las piezas sin ley
+siguen como estaban. Es pieza a pieza: el condensador, el RC del ESP32, la
+persistencia del LED y las medias, unas pocas familias.
+
+**b) La sonda comprime (aproximado, para todo).** El grabador recibe los
+valores como hoy —cada cambio de un nodo, o el muestreo fino de un
+observable— y solo manda los extremos de los tramos rectos que caben en
+un error ε: el algoritmo de la «puerta giratoria» (*swinging door*) de los
+historiadores de proceso, que va punto a punto, sin memoria de los
+anteriores, y cierra un tramo cuando el siguiente punto se sale. No toca
+ninguna pieza, sirve para cualquier sonda analógica, y el error es el que
+se elige (§8.8). Lo que no puede es inventar lo que no hay: de los
+escalones de τ/5 de hoy saca escalones bien comprimidos, no la curva.
+
+Se complementan: (a) da la curva exacta donde la pieza la conoce; (b) quita
+el exceso de puntos donde no la conoce —un observable muestreado cada 1 µs,
+una señal filtrada—. Las sondas digitales no usan ninguna de las dos: un
+flanco ya es un registro.
+
+### 9.4 ¿Y la cuadrática?
+
+Aproxima la exponencial con muchos menos tramos que la recta (8 frente a
+38 en el ejemplo de §9.1), pero **la exponencial es exacta con uno**, y las
+curvas del modelo son casi todas exponenciales o rectas. Donde no hay ley,
+un compresor cuadrático gana a la recta, pero es más difícil de hacer en
+línea y bien —ajustar una parábola a una ventana que crece, decidir cuándo
+cortar— y su error es menos fácil de garantizar. Propuesta: escalón, recta y
+exponencial ahora; la cuadrática (o un Hermite cúbico, que empalma sin
+picos) solo si aparece una curva que lo pida.
+
+### 9.5 La ley en el nodo
+
+Lo de §9.3a da la ley de un **observable** de la pieza —la `tension` del
+condensador—, no la del **nodo** que lo une a lo demás. Que el nodo también
+la tenga es posible: un nodo es la superposición de los Thévenin de sus
+drivers, y si uno solo sigue una exponencial y los demás están quietos, el
+nodo sigue una exponencial con la misma τ. Habría que llevar la ley en
+`AnalogDrive` y combinarla en `AnalogNet::update()`; con dos exponenciales
+de distinta τ en el mismo nodo ya no es una sola, y se vuelve a los puntos.
+Es más delicado y toca el corazón eléctrico: mejor aparte, si hace falta.
+
+Mientras tanto hay una diferencia que conviene enseñar, no esconder: la
+curva de la pieza es la verdad del condensador, pero **lo que ven las demás
+piezas** es el nodo, a escalones de τ/5. Un comparador conectado al
+condensador conmuta cuando el escalón cruza su umbral, no cuando lo cruza la
+curva. El visor puede pintar las dos —la curva y, en tenue, los escalones
+del nodo—: es un aviso honesto de la precisión del modelo.
+
+### 9.6 En la opción 1
+
+Un VCD no sabe de leyes: solo de valores en instantes. Al escribirlo, el
+grabador **muestrea cada ley** con el error ε (o la convierte en tramos
+rectos, que el visor externo une). La ventaja de mandar leyes es sobre todo
+de la opción 2, o de un formato propio.
+
+### 9.7 Coste
+
+| | Días |
+| :--- | ---: |
+| `mcu-sim`: los tipos de tramo en el grabador y en `T_CAMBIOS` | 1-2 |
+| `mcu-sim`: el compresor de tramos rectos (puerta giratoria), con su ε por sonda | 1-2 |
+| `mcu-sim`: `tramo_observable` y `notifica_cambio` en `ExtPartBase`, y la ley en el condensador, el RC del ESP32, la persistencia del LED y las medias | 2-3 |
+| Ventana: evaluar y pintar rectas y exponenciales hasta la última instantánea; las medidas sobre la ley | 1-2 |
+| Pruebas: la carga del ejemplo de §9.1 llega en un registro y la ventana la evalúa con error cero; el compresor respeta ε | 1-2 |
+| **Total** | **6-11 días**, sobre los de §6 |
+| (Aparte) la ley en el nodo (§9.5) | 3-5, con más riesgo |
+| (Aparte) el compresor cuadrático | 2-3 |
+
+En las fases de §7 entra como **B2**, detrás de `T_CAMBIOS` (B) y antes de
+las analógicas en la ventana (D): sin tramos, la fase D pintaría los
+escalones de hoy.
