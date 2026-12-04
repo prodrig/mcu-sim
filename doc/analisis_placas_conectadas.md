@@ -394,3 +394,26 @@ hizo falta una numeración más, `dip` (en U), y las placas de chip de
 `placas/logica/` pasaron a ella sin cambiar los números de sus pines. Lo de
 §9 no cambia: el acople sigue siendo una lista de pares para la
 unión-búsqueda. Las pilas siguen exigiendo los mismos pines.
+
+## 17. Una placa vista desde abajo: `giro="180"`
+
+*04-12-2026.* Dos placas se superponen viéndose las dos desde arriba
+(top-view), o una se ve desde abajo (bottom-view) y la unión entre pines va
+**girada 180 grados**: `<acopla a="A/J1" b="B/J1" giro="180"/>`. El pin en
+(fila, columna) cae sobre el de (filas − 1 − fila, columnas − 1 − columna)
+del otro (`GeomConector::gira`): en una tira, el 1 sobre el último; en un
+2×N, el 1 sobre el N; en un DIP, el 1 sobre la otra punta de la U. Se
+combina con `espejo` (primero el espejo, luego el giro) y con `primer_pin`
+(el pequeño, girado antes de colocarlo).
+
+El giro es de las **dos placas**, no de un conector: todos los acoples entre
+las mismas dos placas llevan el mismo, y una pila cuenta como sin girar.
+`resuelve_alias` lo mira después de los acoples (paso 2b) y dice los dos que
+no casan. En `T_PLACA` y en `--netlist`, `giro="180"`; en `--valida`,
+«girado 180». `mcu-sim-build` lo comprueba también: un acople nuevo toma el
+giro de los que ya hay entre esas placas, la casilla «Girado 180°» de sus
+propiedades cambia todos a la vez (y no deja si hay una pila entre ellas), y
+un fichero que no casa lo avisa en el panel.
+
+No es el `giro` de una `<placa>` (fase de los dibujos girados), que gira su
+dibujo y no toca los pines.

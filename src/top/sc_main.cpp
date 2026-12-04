@@ -13756,14 +13756,15 @@ SC_MODULE(F1Tb) {
                 // Dos de DISTINTO tamano, con primer_pin
                 // (doc/analisis_acople_compatible.md)
                 std::unique_ptr<Netlist> pn;
-                auto monta = [&](const std::string& pa, const std::string& pb, bool espejo, const char* pp) {
+                auto monta = [&](const std::string& pa, const std::string& pb, bool espejo, const char* pp,
+                                 bool giro = false) {
                     pn.reset(new Netlist());
                     Netlist& n = *pn;
                     const std::string x = std::string("<placa><componente tipo=\"Conector\" id=\"A\" ") + pa +
                                           "/><componente tipo=\"Conector\" id=\"B\" " + pb + "/></placa>";
                     std::vector<std::string> e{netlist_desde_texto(n, x)};
                     if (!e[0].empty()) return e;
-                    n.acopla("A", "B", espejo, pp);
+                    n.acopla("A", "B", espejo, pp, giro);
                     return n.resuelve_alias();
                 };
                 auto junto = [&](const char* a, const char* b) { return pn->canonico(a) == pn->canonico(b); };
@@ -13823,6 +13824,36 @@ SC_MODULE(F1Tb) {
                 check(monta("filas=\"2\" columnas=\"10\"", "columnas=\"20\"", false, "").empty() &&
                           junto("A.2", "B.2"),
                       "dos de 20 pines de distinta forma, sin primer_pin: el k con el k, como siempre");
+                // GIRADO 180 (giro="180": una placa vista desde abajo)
+                check(monta(idc20, idc20, false, "", true).empty() && junto("A.1", "B.20") && junto("A.2", "B.19") &&
+                          junto("A.20", "B.1"),
+                      "dos IDC20 girados 180: el 1 sobre el 20 y el 2 sobre el 19");
+                check(monta("columnas=\"10\"", "columnas=\"10\"", false, "", true).empty() && junto("A.1", "B.10") &&
+                          junto("A.4", "B.7"),
+                      "dos tiras de 10 giradas 180: el 1 sobre el 10");
+                check(monta(dip20, dip20, false, "", true).empty() && junto("A.1", "B.11") && junto("A.10", "B.20"),
+                      "dos DIP20 girados 180: el 1 sobre el 11 (la otra punta de la U)");
+                check(monta(idc20, idc20, true, "", true).empty() && junto("A.1", "B.19") && junto("A.2", "B.20"),
+                      "en espejo y girado: el 1 sobre el 19 (solo se dan la vuelta las columnas)");
+                check(monta(idc40, idc20, false, "20", true).empty() && junto("B.1", "A.20") && junto("B.20", "A.1"),
+                      "un IDC20 girado en un IDC40, con su 1 en el 20: su 20 cae en el 1");
+                check(alguno(monta(idc40, idc20, false, "1", true), "se sale"),
+                      "y girado con el 1 en el 1, se sale");
+                check(alguno(monta(idc20, "columnas=\"20\"", false, "", true),
+                             "girado 180 hace falta la misma forma"),
+                      "girados, dos de 20 pines de distinta forma: error");
+                check(alguno(monta("perfil=\"arduino_uno_r3.digital_bajo\"",
+                                   "perfil=\"arduino_uno_r3.digital_bajo\"", false, "", true), "no son compatibles"),
+                      "dos perfiles iguales girados: los pines ya no casan");
+                {
+                    Netlist m;
+                    netlist_desde_texto(m, "<placa><componente tipo=\"Conector\" id=\"A\" columnas=\"8\"/>"
+                                           "<componente tipo=\"Conector\" id=\"B\" columnas=\"8\"/>"
+                                           "<componente tipo=\"Conector\" id=\"C\" columnas=\"8\"/></placa>");
+                    m.acopla({"A", "B", "C"}, false, "", true);
+                    check(alguno(m.resuelve_alias(), "girado 180, dos y solo dos"),
+                          "girado 180 en una pila: error");
+                }
                 {
                     Netlist m;
                     netlist_desde_texto(m, "<placa><componente tipo=\"Conector\" id=\"A\" columnas=\"8\"/>"

@@ -165,9 +165,9 @@ mismos pines (§8).
   conector es macho, hembra o con caja; si hiciera falta, un atributo
   `caja="si"` que exija el mismo tamaño.
 * **Pilas de tamaños distintos** (§8).
-* **Girado 180°** (el pequeño al revés en el grande, el pin 1 abajo a la
-  derecha): es otro `espejo`; se puede decir con `giro="180"` si aparece un
-  caso.
+* ~~**Girado 180°**~~ **Hecho** (04-12-2026): `giro="180"` en el acople,
+  una placa vista desde abajo; el mismo en todos los acoples entre dos placas
+  (`doc/analisis_placas_conectadas.md` §17).
 
 ## 7. Coste e impacto
 
@@ -245,4 +245,5 @@ distinto tamaño, que pasa a decir dónde cabría.
   cinco acoples escritos a mano. En `mcu-sim-gui`, `prueba_ilustracion`
   (I11b), `prueba_ventana` (G7b) y `prueba_build`.
 * **Lo que queda** (§6): el paso y la separación de filas, la llave de un
-  IDC con caja, las pilas de distinto tamaño y el giro de 180°.
+  IDC con caja y las pilas de distinto tamaño. El giro de 180°, hecho después
+  (`doc/analisis_placas_conectadas.md` §17).

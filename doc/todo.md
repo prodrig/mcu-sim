@@ -8,7 +8,7 @@ extraído de los veintidós informes de `doc/` y contrastado contra el código d
 **Puesto al día con los planes posteriores** —el del F446, el del F415/F417,
 y después el puente serie, la ventana, los MSP432, el STM32F303 y la fresadora
 CNC—, que cerraron puntos y abrieron otros. Estado de hoy (2026-11-03): **ocho
-bancos**, `test407` (2216), `test446` (204), `test417` (165), `testf3` (428),
+bancos**, `test407` (2225), `test446` (204), `test417` (165), `testf3` (428),
 `testp4` (406), `teste4` (296), `testserie` (189) y `testgui` (145), **0
 fallos**, y sus invariantes intactos al picosegundo **en las cuatro
 plataformas de la integración continua** (`src/verif/invariantes.txt`).
@@ -1325,7 +1325,16 @@ pequeño cabe en el grande —un IDC20 en un IDC40, un DIP14 en un zócalo de
 (`resuelve_alias`, `GeomConector`), la ventana (`T_PLACA`, el panel) y
 `mcu-sim-build` (`AcopleSis`, Ctrl+K). Queda (§6 del análisis): el paso y
 la separación de filas, la llave de un IDC con caja, las pilas de distinto
-tamaño y el giro de 180°.
+tamaño. El giro de 180°, hecho: P-23.
+
+### P-23 — Una placa vista desde abajo: `giro="180"` en el acople
+
+**Hecho** (04-12-2026, `doc/analisis_placas_conectadas.md` §17). Un
+`<acopla giro="180">` dice que una de las dos placas se ve desde abajo y la
+unión entre pines va girada 180 grados; todos los acoples entre las mismas
+dos placas llevan el mismo giro, y lo comprueban `mcu-sim` (al validar) y
+`mcu-sim-build` (al acoplar, al girar y en las propiedades del acople). En
+la ventana, el panel y la línea lo dicen.
 
 ---
 

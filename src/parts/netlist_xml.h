@@ -1018,6 +1018,8 @@ inline std::string netlist_desde_texto(Netlist& nl, const std::string& texto,
 //     <placa id="B" nombre="shield"> ... </placa>     u otra, escrita aquí
 //     <acopla a="A/CN9" b="B/J1"/>                    dos conectores enchufados
 //     <acopla a="A/CN5" b="B/J2" espejo="si"/>        cara a cara
+//     <acopla a="A/J1" b="B/J1" giro="180"/>          una placa, desde abajo: la
+//                                                     union de pines, girada 180
 //     <acopla a="Z/ZIF" b="U/J1" primer_pin="1"/>     de distinto tamano: el 1
 //                                                     del pequeno, en ese pin
 //     <hilo a="A/CN10.3" b="B/J3.5"/>                 un cable, pin a pin
@@ -1214,7 +1216,7 @@ inline std::string sistema_desde_xml(Netlist& nl, const XmlNodo& raiz,
             // conectores="A/J1 B/J1 C/J1". Las dos formas no a la vez.
             for (const auto& a : h.attrs)
                 if (a.first != "a" && a.first != "b" && a.first != "espejo" &&
-                    a.first != "conectores" && a.first != "primer_pin")
+                    a.first != "conectores" && a.first != "primer_pin" && a.first != "giro")
                     return donde(h) + "<acopla>: atributo desconocido: " + a.first;
             const bool lista = h.tiene("conectores");
             if (lista && (h.tiene("a") || h.tiene("b")))
@@ -1255,7 +1257,14 @@ inline std::string sistema_desde_xml(Netlist& nl, const XmlNodo& raiz,
             if (!pp.empty() && lista)
                 return donde(h) + "<acopla>: primer_pin es de un acople de dos conectores, con "
                        "a= y b=, no de una pila";
-            nl.acopla(q, es == "si", pp);
+            const std::string gi = h.attr_o("giro", "0");
+            if (gi != "0" && gi != "180")
+                return donde(h) + "<acopla>: giro debe ser 0 (las dos placas se ven desde arriba) "
+                       "o 180 (una se ve desde abajo)";
+            if (gi == "180" && lista)
+                return donde(h) + "<acopla>: giro=\"180\" es de un acople de dos conectores, con "
+                       "a= y b=, no de una pila";
+            nl.acopla(q, es == "si", pp, gi == "180");
         } else if (h.nombre == "hilo") {
             for (const auto& a : h.attrs)
                 if (a.first != "a" && a.first != "b")

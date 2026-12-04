@@ -515,6 +515,12 @@ REGISTRA_PARTE(Conector,
             "b=\"B/J1\"/>: el pin k de uno queda unido al k del otro, o en "
             "espejo -espejo=\"si\", dos placas cara a cara- al que le cae "
             "enfrente. Un cable que cruza pines es <hilo a=\"..\" b=\"..\"/>.")
+      .nota("GIRADO 180: <acopla a=\"A/J1\" b=\"B/J1\" giro=\"180\"/> si una de "
+            "las dos placas se ve DESDE ABAJO (bottom-view): la union entre pines "
+            "va girada 180 grados (el 1 cae sobre el ultimo en una tira, y sobre el "
+            "N en un 2xN). Sin giro (o giro=\"0\"), las dos se ven desde arriba. "
+            "Todos los acoples entre las mismas dos placas tienen el mismo giro: "
+            "si no, es un error.")
       .nota("DOS DE DISTINTO TAMANO se enchufan si el pequeno cabe en el "
             "grande -un IDC20 en un IDC40, un DIP14 en un zocalo de 20-: "
             "<acopla a=\"Z/ZIF\" b=\"U/J1\" primer_pin=\"1\"/>. primer_pin es el "

@@ -1765,6 +1765,67 @@ def c25_primer_pin(sim, cp):
             check(rc != 0 and debe in (out + err), "%s: error (%s)" % (que, debe))
 
 
+# ---------------------------------------------------------------------------
+# C26
+# ---------------------------------------------------------------------------
+SIS_GIRO = """<sistema nombre="g">
+  <placa id="A" nombre="a">
+    <componente tipo="Conector" id="J1" filas="2" columnas="5"/>
+    <componente tipo="Conector" id="J2" columnas="4"/>
+  </placa>
+  <placa id="B" nombre="b">
+    <componente tipo="Conector" id="J1" filas="2" columnas="5"/>
+    <componente tipo="Conector" id="J2" columnas="4"/>
+  </placa>
+  <placa id="C" nombre="c">
+    <componente tipo="Conector" id="J1" columnas="4"/>
+  </placa>
+  %s
+</sistema>
+"""
+
+
+def c26_giro(sim, cp):
+    grupo("C26 Una placa vista desde abajo: giro=\"180\" en el acople")
+    f = cp.escribe("giro.xml", SIS_GIRO % '<acopla a="A/J1" b="B/J1" giro="180"/>\n'
+                                        '  <acopla a="A/J2" b="B/J2" giro="180"/>')
+    rc, out, err = corre(sim, [f, "--valida"])
+    check(rc == 0 and "[acopla] A/J1 con B/J1, girado 180" in out and "[acopla] A/J2 con B/J2, girado 180" in out,
+          "dos acoples entre A y B, los dos girados 180: valida, y lo dice")
+    rc, out, err = corre(sim, [f, "--netlist"])
+    check(rc == 0 and re.search(r"\[red\] A/J1\.1 B/J1\.10\b", out) and re.search(r"\[red\] A/J2\.1 B/J2\.4\b", out),
+          "girado: el 1 del 2x5 sobre el 10, y el 1 de la tira de 4 sobre el 4")
+    placa, cat = catalogo_de(sim, [f])
+    r = ET.fromstring(placa) if placa else None
+    ac = r.findall("acopla") if r is not None else []
+    check(len(ac) == 2 and all(a.get("giro") == "180" for a in ac), "T_PLACA: los dos <acopla>, con giro=\"180\"")
+    for acoples, debe, que in (
+            ('<acopla a="A/J1" b="B/J1" giro="180"/>\n  <acopla a="A/J2" b="B/J2"/>',
+             "todos los conectores entre dos placas van con el mismo giro",
+             "uno girado y otro no entre las mismas placas"),
+            ('<acopla a="A/J1" b="B/J1"/>\n  <acopla a="B/J2" b="A/J2" giro="180"/>',
+             "entre las mismas placas A y B", "escritos en el otro orden, igual"),
+            ('<acopla conectores="A/J2 B/J2 C/J1"/>\n  <acopla a="A/J1" b="B/J1" giro="180"/>',
+             "sin girar", "una pila de A, B y C (sin girar) y un acople girado entre A y B"),
+            ('<acopla a="A/J1" b="B/J1" giro="90"/>', "giro debe ser 0", "giro=\"90\""),
+            ('<acopla conectores="A/J2 B/J2 C/J1" giro="180"/>', "no de una pila", "giro en una pila")):
+        g = cp.escribe("giro_mal.xml", SIS_GIRO % acoples)
+        rc, out, err = corre(sim, [g, "--valida"])
+        check(rc != 0 and debe in (out + err), "%s: error (%s)" % (que, debe))
+    g = cp.escribe("giro_ok.xml", SIS_GIRO % '<acopla a="A/J1" b="B/J1" giro="180"/>\n'
+                                             '  <acopla a="A/J2" b="C/J1"/>')
+    rc, out, err = corre(sim, [g, "--valida"])
+    check(rc == 0, "girado entre A y B y sin girar entre A y C: cada par de placas, el suyo")
+    g = cp.escribe("giro_dip.xml", '<sistema nombre="gz">\n  <placa id="Z" fichero="%s"/>\n'
+                                   '  <placa id="U" fichero="%s"/>\n'
+                                   '  <acopla a="Z/ZIF" b="U/J1" primer_pin="14" giro="180"/>\n</sistema>\n'
+                   % (os.path.join(SRC, "placas", "zocalo_dip20.xml"), os.path.join(SRC, "placas", "logica", "74hc00.xml")))
+    rc, out, err = corre(sim, [g, "--netlist"])
+    check(rc == 0 and re.search(r"\[red\] U/J1\.1 U/U1\.1 Z/TIRA\.14 Z/ZIF\.14\b", out) and
+          re.search(r"\[red\] U/J1\.8 U/U1\.8 Z/TIRA\.1 Z/ZIF\.1\b", out),
+          "un 74HC00 girado 180 en el zocalo de 20, con su 1 en el 14: su 8 cae en el 1 (como en mcu-sim-build)")
+
+
 def main():
     a = argparse.ArgumentParser(description="conectores y sistemas de placas")
     exe = "build/mcu-sim.exe" if os.name == "nt" else "build/mcu-sim"
@@ -1801,6 +1862,7 @@ def main():
         c23_msp430(sim, cp)
         c24_logica(sim, cp)
         c25_primer_pin(sim, cp)
+        c26_giro(sim, cp)
     finally:
         cp.borra()
     return ventana.resumen("SISTEMA")

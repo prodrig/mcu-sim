@@ -206,6 +206,19 @@ struct GeomConector {
         else            c = columnas - 1 - c;
         return pin(f, c);
     }
+    // GIRADO 180 grados: el pin que queda en el sitio del k (giro="180": una
+    // de las dos placas se ve desde abajo). En un 2xN en zigzag, el 1 cae
+    // sobre el N; en una tira, el 1 sobre el último
+    unsigned gira(unsigned k) const {
+        unsigned f = 0, c = 0;
+        fila_col(k, f, c);
+        return pin(filas - 1 - f, columnas - 1 - c);
+    }
+    // Lo que hace un acople con el pin k: en espejo y/o girado
+    unsigned transforma(unsigned k, bool espejo, bool giro) const {
+        if (espejo) k = this->espejo(k);
+        return giro ? gira(k) : k;
+    }
 };
 
 // Un entero sin signo escrito entero: "17" sí, "17a", "-1" o "" no.
@@ -814,6 +827,10 @@ public:
         std::vector<std::string> conectores;   // dos o más: "A/J1", "B/J1"...
         bool espejo = false;
         std::string primer_pin;                // vacío: el de siempre, pin k con pin k
+        // giro="180": una de las dos placas se ve DESDE ABAJO (bottom-view) y
+        // la unión entre pines va girada 180 grados. Todos los acoples entre
+        // las mismas dos placas tienen el mismo giro: resuelve_alias() lo mira
+        bool giro = false;
         // Lo que deja resuelve_alias() de uno de distinto tamaño: el grande y
         // sus pines que tocan algo (por su nombre: `21`, `D8`), para que la
         // ventana enganche la línea del acople a esos y no a todo el conector
@@ -833,13 +850,23 @@ public:
         return *this;
     }
     Netlist& acopla(const std::string& a, const std::string& b, bool espejo,
-                    const std::string& primer_pin = std::string()) {
-        acoples_.push_back(Acople{{a, b}, espejo, primer_pin});
+                    const std::string& primer_pin = std::string(), bool giro = false) {
+        Acople x;
+        x.conectores = {a, b};
+        x.espejo = espejo;
+        x.primer_pin = primer_pin;
+        x.giro = giro;
+        acoples_.push_back(x);
         return *this;
     }
     Netlist& acopla(const std::vector<std::string>& conectores, bool espejo = false,
-                    const std::string& primer_pin = std::string()) {
-        acoples_.push_back(Acople{conectores, espejo, primer_pin});
+                    const std::string& primer_pin = std::string(), bool giro = false) {
+        Acople x;
+        x.conectores = conectores;
+        x.espejo = espejo;
+        x.primer_pin = primer_pin;
+        x.giro = giro;
+        acoples_.push_back(x);
         return *this;
     }
 
@@ -850,7 +877,8 @@ public:
     // vale de lado y de pie. `primer` vacío: el problema dice dónde cabe.
     static std::string coloca(const GeomConector& g, const GeomConector& p, bool espejo,
                               const std::string& primer, const std::string& nom_g,
-                              const std::string& nom_p, std::vector<unsigned>& m) {
+                              const std::string& nom_p, std::vector<unsigned>& m,
+                              bool giro = false) {
         const bool tira_p = p.filas == 1 || p.columnas == 1;
         // Las dimensiones del pequeño, tal cual o traspuesto si es una tira
         // que solo cabe de la otra manera
@@ -863,7 +891,7 @@ public:
                        std::to_string(g.columnas) + ")";
         }
         auto pos = [&](unsigned k, unsigned& f, unsigned& c) {
-            p.fila_col(espejo ? p.espejo(k) : k, f, c);
+            p.fila_col(p.transforma(k, espejo, giro), f, c);
             if (tr) std::swap(f, c);
         };
         // Con el 1 del pequeño en el pin `q` del grande: los pines, o false
@@ -1269,6 +1297,11 @@ public:
                               "estar cara a cara");
                 continue;
             }
+            if (a.giro && cs.size() != 2) {
+                err.push_back(que + "girado 180, dos y solo dos: en una pila todas se ven "
+                              "desde arriba");
+                continue;
+            }
             std::set<std::string> vistos;
             for (const std::string& x : cs) {
                 if (!vistos.insert(x).second) {
@@ -1306,7 +1339,7 @@ public:
                 const std::string& ng = cs[ig], & np = cs[1 - ig];
                 const GeomConector& gg = conectores[ng], & gp = conectores[np];
                 std::vector<unsigned> m;
-                const std::string e = coloca(gg, gp, a.espejo, a.primer_pin, ng, np, m);
+                const std::string e = coloca(gg, gp, a.espejo, a.primer_pin, ng, np, m, a.giro);
                 if (!e.empty()) { err.push_back(que + e); continue; }
                 // B14: los perfiles, en los pines que se tocan
                 if (gg.perfil && gp.perfil)
@@ -1339,10 +1372,10 @@ public:
                                   std::to_string(g0.n()) + " y " + cs[k] + " " +
                                   std::to_string(gk.n()) + ")");
                     bien = false;
-                } else if (a.espejo && (gk.filas != g0.filas || gk.columnas != g0.columnas ||
-                                        gk.zigzag != g0.zigzag || gk.dip != g0.dip)) {
-                    err.push_back(que + "en espejo hace falta la misma forma en los dos "
-                                  "(filas, columnas y numeracion)");
+                } else if ((a.espejo || a.giro) && (gk.filas != g0.filas || gk.columnas != g0.columnas ||
+                                                    gk.zigzag != g0.zigzag || gk.dip != g0.dip)) {
+                    err.push_back(que + (a.espejo ? "en espejo" : "girado 180") +
+                                  " hace falta la misma forma en los dos (filas, columnas y numeracion)");
                     bien = false;
                 }
             }
@@ -1352,7 +1385,7 @@ public:
                 const GeomConector& gk = conectores[cs[c]];
                 if (!g0.perfil || !gk.perfil) continue;
                 for (unsigned k = 1; k <= g0.n(); ++k) {
-                    const unsigned kk = a.espejo ? g0.espejo(k) : k;
+                    const unsigned kk = g0.transforma(k, a.espejo, a.giro);
                     const std::string u0 = g0.perfil->pines[k - 1].uso, uk = gk.perfil->pines[kk - 1].uso;
                     if (u0 == uk) continue;
                     err.push_back(que + "no son compatibles: el pin " + std::to_string(k) + " de " + cs[0] +
@@ -1367,7 +1400,34 @@ public:
             for (size_t c = 1; c < cs.size(); ++c)
                 for (unsigned k = 1; k <= g0.n(); ++k)
                     pares.emplace_back(g0.nodo(cs[0], k),
-                                       conectores[cs[c]].nodo(cs[c], a.espejo ? g0.espejo(k) : k));
+                                       conectores[cs[c]].nodo(cs[c], g0.transforma(k, a.espejo, a.giro)));
+        }
+
+        // 2b. EL GIRO: todos los acoples entre las mismas dos placas, iguales
+        // (o las dos se ven desde arriba, o una se ve desde abajo). La placa
+        // de un conector, la del sistema (placa_de); en una pila, cada par de
+        // placas, sin girar
+        {
+            std::map<std::pair<std::string, std::string>, std::pair<bool, std::string>> giro_de;
+            for (const Acople& a : acoples_) {
+                for (size_t i = 0; i < a.conectores.size(); ++i)
+                    for (size_t j = i + 1; j < a.conectores.size(); ++j) {
+                        std::string p = placa_de(a.conectores[i]), q = placa_de(a.conectores[j]);
+                        if (p == q) continue;
+                        if (q < p) std::swap(p, q);
+                        const auto it = giro_de.find({p, q});
+                        if (it == giro_de.end()) {
+                            giro_de[{p, q}] = {a.giro, a.texto()};
+                            continue;
+                        }
+                        if (it->second.first == a.giro) continue;
+                        err.push_back("acopla " + a.texto() + ": " + (a.giro ? "girado 180" : "sin girar") +
+                                      ", y el acople " + it->second.second + ", entre las mismas placas " + p +
+                                      " y " + q + ", " + (it->second.first ? "girado 180" : "sin girar") +
+                                      ": todos los conectores entre dos placas van con el mismo giro (las dos "
+                                      "se ven desde arriba, o una desde abajo)");
+                    }
+            }
         }
 
         // 3. Los hilos: los dos extremos tienen que ser nodos de verdad
@@ -2153,7 +2213,7 @@ public:
                 if (a.conectores.size() == 2)
                     os << " a=\"" << xml_escapa(a.conectores[0]) << "\" b=\""
                        << xml_escapa(a.conectores[1]) << "\"";
-                os << (a.espejo ? " espejo=\"si\"" : "");
+                os << (a.espejo ? " espejo=\"si\"" : "") << (a.giro ? " giro=\"180\"" : "");
                 if (!a.primer_pin.empty()) os << " primer_pin=\"" << xml_escapa(a.primer_pin) << "\"";
                 if (!a.grande.empty()) {
                     std::string l;
