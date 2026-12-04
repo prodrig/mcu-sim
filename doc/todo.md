@@ -8,7 +8,7 @@ extraído de los veintidós informes de `doc/` y contrastado contra el código d
 **Puesto al día con los planes posteriores** —el del F446, el del F415/F417,
 y después el puente serie, la ventana, los MSP432, el STM32F303 y la fresadora
 CNC—, que cerraron puntos y abrieron otros. Estado de hoy (2026-11-03): **ocho
-bancos**, `test407` (2196), `test446` (204), `test417` (165), `testf3` (428),
+bancos**, `test407` (2216), `test446` (204), `test417` (165), `testf3` (428),
 `testp4` (406), `teste4` (296), `testserie` (189) y `testgui` (145), **0
 fallos**, y sus invariantes intactos al picosegundo **en las cuatro
 plataformas de la integración continua** (`src/verif/invariantes.txt`).
@@ -1276,7 +1276,7 @@ con los datasheets de TI; la pieza con las 16 funciones de puertas
 (`doc/parts.md` §4.27, `make logica`); y una placa por chip en
 `placas/logica/`, con el dibujo de su función (C24 de `make gui-sistema`,
 208 → **216**). Ningún invariante se mueve: `make logica` es un programa
-aparte, y `test407` sigue en 2196 con su resto al picosegundo.
+aparte, y `test407` sigue con su resto al picosegundo.
 
 Lo que la pieza no hace todavía, del nivel A:
 
@@ -1317,14 +1317,15 @@ función (HC, LS o CD4000B).
 
 ### P-22 — Acoples entre conectores compatibles: `primer_pin`
 
-**Analizado en `doc/analisis_acople_compatible.md`** (04-12-2026), sin
-código. Que un `<acopla>` admita dos conectores de distinto tamaño si el
+**Hecho** (04-12-2026, `doc/analisis_acople_compatible.md` §9), en
+`mcu-sim`, la ventana y `mcu-sim-build`. Que un `<acopla>` admita dos conectores de distinto tamaño si el
 pequeño cabe en el grande —un IDC20 en un IDC40, un DIP14 en un zócalo de
 20—, con `primer_pin` diciendo dónde cae su pin 1; y la numeración
 `numeracion="dip"` (en U) que hace falta para el zócalo. Toca `mcu-sim`
 (`resuelve_alias`, `GeomConector`), la ventana (`T_PLACA`, el panel) y
-`mcu-sim-build` (`AcopleSis`, Ctrl+K). Unos dos días; seis decisiones
-pendientes (§8 del análisis).
+`mcu-sim-build` (`AcopleSis`, Ctrl+K). Queda (§6 del análisis): el paso y
+la separación de filas, la llave de un IDC con caja, las pilas de distinto
+tamaño y el giro de 180°.
 
 ---
 

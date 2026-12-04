@@ -380,3 +380,17 @@ por un hilo y un pulsador normalmente cerrado en una de las placas: el reset
 sujeto en una para también a la otra, y sin el hilo la otra arranca. También
 el VDD, el VSS y el BOOT0 de dos chips unidos, el LED de alimentación del
 shield, y una masa de conector unida a `VSS`.
+
+## 16. Conectores de distinto tamaño: `primer_pin`
+
+*04-12-2026* (`doc/analisis_acople_compatible.md`). Un `<acopla>` de dos
+conectores admite que sean de distinto tamaño si el pequeño cabe en el
+grande —un IDC20 en un IDC40, un DIP14 en un zócalo de 20—, con
+`primer_pin`: el pin del grande donde cae el 1 del pequeño. El emparejado es
+por la POSICIÓN de cada pin (`GeomConector::fila_col` y `pin`), con el
+pequeño volteado si va en espejo; los pines del grande que no tocan nada
+quedan al aire, como cualquier pin de conector sin acoplar. Para el zócalo
+hizo falta una numeración más, `dip` (en U), y las placas de chip de
+`placas/logica/` pasaron a ella sin cambiar los números de sus pines. Lo de
+§9 no cambia: el acople sigue siendo una lista de pares para la
+unión-búsqueda. Las pilas siguen exigiendo los mismos pines.

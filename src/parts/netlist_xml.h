@@ -1018,6 +1018,8 @@ inline std::string netlist_desde_texto(Netlist& nl, const std::string& texto,
 //     <placa id="B" nombre="shield"> ... </placa>     u otra, escrita aquí
 //     <acopla a="A/CN9" b="B/J1"/>                    dos conectores enchufados
 //     <acopla a="A/CN5" b="B/J2" espejo="si"/>        cara a cara
+//     <acopla a="Z/ZIF" b="U/J1" primer_pin="1"/>     de distinto tamano: el 1
+//                                                     del pequeno, en ese pin
 //     <hilo a="A/CN10.3" b="B/J3.5"/>                 un cable, pin a pin
 //     <mcu ref="A/u0" firmware="demo.bin"/>           lo que el montaje decide
 //   </sistema>
@@ -1212,7 +1214,7 @@ inline std::string sistema_desde_xml(Netlist& nl, const XmlNodo& raiz,
             // conectores="A/J1 B/J1 C/J1". Las dos formas no a la vez.
             for (const auto& a : h.attrs)
                 if (a.first != "a" && a.first != "b" && a.first != "espejo" &&
-                    a.first != "conectores")
+                    a.first != "conectores" && a.first != "primer_pin")
                     return donde(h) + "<acopla>: atributo desconocido: " + a.first;
             const bool lista = h.tiene("conectores");
             if (lista && (h.tiene("a") || h.tiene("b")))
@@ -1246,7 +1248,14 @@ inline std::string sistema_desde_xml(Netlist& nl, const XmlNodo& raiz,
                 if (!e.empty()) return donde(h) + "<acopla>: " + e;
                 q.push_back(pl + "/" + rs);
             }
-            nl.acopla(q, es == "si");
+            const std::string pp = h.attr_o("primer_pin");
+            if (h.tiene("primer_pin") && pp.empty())
+                return donde(h) + "<acopla>: primer_pin vacio; el pin del conector grande donde "
+                       "cae el 1 del pequeno";
+            if (!pp.empty() && lista)
+                return donde(h) + "<acopla>: primer_pin es de un acople de dos conectores, con "
+                       "a= y b=, no de una pila";
+            nl.acopla(q, es == "si", pp);
         } else if (h.nombre == "hilo") {
             for (const auto& a : h.attrs)
                 if (a.first != "a" && a.first != "b")

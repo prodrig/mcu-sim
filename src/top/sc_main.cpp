@@ -13752,6 +13752,87 @@ SC_MODULE(F1Tb) {
                              "no son compatibles"),
                       "dos boosterpack.j1 en espejo, tampoco: el 1 caeria sobre el 10");
             }
+            {
+                // Dos de DISTINTO tamano, con primer_pin
+                // (doc/analisis_acople_compatible.md)
+                std::unique_ptr<Netlist> pn;
+                auto monta = [&](const std::string& pa, const std::string& pb, bool espejo, const char* pp) {
+                    pn.reset(new Netlist());
+                    Netlist& n = *pn;
+                    const std::string x = std::string("<placa><componente tipo=\"Conector\" id=\"A\" ") + pa +
+                                          "/><componente tipo=\"Conector\" id=\"B\" " + pb + "/></placa>";
+                    std::vector<std::string> e{netlist_desde_texto(n, x)};
+                    if (!e[0].empty()) return e;
+                    n.acopla("A", "B", espejo, pp);
+                    return n.resuelve_alias();
+                };
+                auto junto = [&](const char* a, const char* b) { return pn->canonico(a) == pn->canonico(b); };
+                const char* idc40 = "filas=\"2\" columnas=\"20\"";
+                const char* idc20 = "filas=\"2\" columnas=\"10\"";
+                check(monta(idc40, idc20, false, "1").empty() && junto("B.1", "A.1") && junto("B.20", "A.20") &&
+                          !junto("A.21", "A.22") && !junto("A.21", "B.1"),
+                      "un IDC20 en un IDC40 con primer_pin=1: el 1 con el 1 y el 20 con el 20; del 21 al 40, al aire");
+                check(monta(idc40, idc20, false, "21").empty() && junto("B.1", "A.21") && junto("B.20", "A.40"),
+                      "con primer_pin=21, en la segunda mitad: el 1 en el 21 y el 20 en el 40");
+                check(monta(idc20, idc40, false, "21").empty() && junto("A.1", "B.21"),
+                      "y escritos al reves (a= el pequeno), igual: primer_pin cuenta en el grande");
+                check(alguno(monta(idc40, idc20, false, "2"), "con primer_pin=\"2\", B se sale de A"),
+                      "con primer_pin=2 (la fila de abajo) se saldria: error");
+                check(alguno(monta(idc40, idc20, false, "41"), "A no tiene ese pin"),
+                      "primer_pin=41 en un IDC40: no existe");
+                check(alguno(monta(idc40, idc20, false, ""),
+                             "no tienen los mismos pines (A tiene 40 y B 20): di con primer_pin en que pin de A cae el 1 de B; "
+                             "cabe con primer_pin 1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21"),
+                      "sin primer_pin y de distinto tamano: el error dice donde cabe (1, 3 ... 21)");
+                check(monta(idc40, idc20, true, "2").empty() && junto("B.1", "A.2") && junto("B.2", "A.1") &&
+                          junto("B.19", "A.20"),
+                      "en espejo, con primer_pin=2: el pequeno volteado, su 1 sobre el 2 del grande y su 2 sobre el 1");
+                check(alguno(monta(idc40, idc20, true, "1"), "se sale"),
+                      "y en espejo con primer_pin=1, su 2 caeria fuera: error");
+                check(monta("columnas=\"20\"", "filas=\"10\" columnas=\"1\"", false, "5").empty() &&
+                          junto("B.1", "A.5") && junto("B.10", "A.14"),
+                      "una tira de 10x1 en una de 1x20: vale de pie y de lado (el 1 en el 5, el 10 en el 14)");
+                check(monta("filas=\"2\" columnas=\"3\" nombres=\"a b c d e f\"", "columnas=\"2\"", false, "c").empty() &&
+                          junto("B.1", "A.c") && junto("B.2", "A.e"),
+                      "primer_pin por su nombre: \"c\", el 3 de una cabecera 2x3 con nombres (el 2 cae en el e)");
+                check(alguno(monta("columnas=\"12\"", "filas=\"2\" columnas=\"5\"", false, "1"),
+                             "B (2x5) no cabe en A (1x12)"),
+                      "un 2x5 en una tira de 12: no cabe, y lo dice");
+                // El zocalo: un DIP14 en un DIP20, los dos en U
+                const char* dip20 = "filas=\"2\" columnas=\"10\" numeracion=\"dip\"";
+                const char* dip14 = "filas=\"2\" columnas=\"7\" numeracion=\"dip\"";
+                check(monta(dip20, dip14, false, "1").empty() && junto("B.1", "A.1") && junto("B.7", "A.7") &&
+                          junto("B.8", "A.14") && junto("B.14", "A.20") && !junto("A.8", "B.8"),
+                      "un DIP14 en un zocalo de 20 con primer_pin=1: del 1 al 7 igual, y el 8 al 14, el 14 al 20 (en U)");
+                check(monta(dip20, dip14, false, "4").empty() && junto("B.1", "A.4") && junto("B.14", "A.17"),
+                      "con primer_pin=4, tres mas alla: el 1 en el 4 y el 14 en el 17");
+                check(alguno(monta(dip20, dip14, false, "5"), "se sale"),
+                      "con primer_pin=5 se saldria por la derecha");
+                check(alguno(monta(dip20, dip14, false, "20"), "se sale"),
+                      "y con el 20 (la fila de arriba), por arriba");
+                check(alguno(monta("filas=\"1\" columnas=\"14\" numeracion=\"dip\"", dip14, false, "1"),
+                             "numeracion=\"dip\" es de dos filas"),
+                      "numeracion=\"dip\" en una fila: error");
+                // Los perfiles, solo donde se tocan
+                check(monta("perfil=\"arduino_uno_r3.digital_alto\"", "columnas=\"4\"", false, "3").empty(),
+                      "una tira sin perfil en un conector con perfil: vale");
+                check(alguno(monta("perfil=\"arduino_uno_r3.alimentacion\"",
+                                   "perfil=\"arduino_uno_r3.digital_bajo\"", false, "1"), "no son compatibles"),
+                      "dos perfiles de 8 que no casan, con primer_pin: tampoco");
+                // Lo de siempre no cambia
+                check(monta("filas=\"2\" columnas=\"10\"", "columnas=\"20\"", false, "").empty() &&
+                          junto("A.2", "B.2"),
+                      "dos de 20 pines de distinta forma, sin primer_pin: el k con el k, como siempre");
+                {
+                    Netlist m;
+                    netlist_desde_texto(m, "<placa><componente tipo=\"Conector\" id=\"A\" columnas=\"8\"/>"
+                                           "<componente tipo=\"Conector\" id=\"B\" columnas=\"8\"/>"
+                                           "<componente tipo=\"Conector\" id=\"C\" columnas=\"8\"/></placa>");
+                    m.acopla({"A", "B", "C"}, false, "1");
+                    check(alguno(m.resuelve_alias(), "primer_pin es de un acople de dos conectores"),
+                          "primer_pin en una pila: error");
+                }
+            }
         }
         {
             // Referirse a un componente que se declara DESPUES: el netlist se

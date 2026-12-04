@@ -1714,6 +1714,57 @@ def c24_logica(sim, cp):
           "y simulando: el reset al encender (CR) pone la cuenta a 0, y el display dice 0 (%s)" % segs)
 
 
+# ---------------------------------------------------------------------------
+# C25
+# ---------------------------------------------------------------------------
+SIS_PRIMER = """<sistema nombre="p">
+  <placa id="A" nombre="a">
+    <componente tipo="Conector" id="J" filas="2" columnas="20"/>
+  </placa>
+  <placa id="B" nombre="b">
+    <componente tipo="Conector" id="J" filas="2" columnas="10"/>
+  </placa>
+  %s
+</sistema>
+"""
+
+
+def c25_primer_pin(sim, cp):
+    grupo("C25 Conectores de distinto tamano (primer_pin) y el zocalo DIP")
+    rc, out, err = corre(sim, ["placas/logica_zocalo.xml", "--valida"])
+    check(rc == 0 and "3 placas: Z (zocalo-dip20), U (74hc00), B (banco)" in out and
+          "[acopla] Z/ZIF con U/J1, desde el pin 1" in out and "0 avisos" in out,
+          "placas/logica_zocalo.xml: el 74HC00 (DIP14) en un zocalo de 20, sin un aviso")
+    rc, out, err = corre(sim, ["placas/logica_zocalo.xml", "--netlist"])
+    check(rc == 0 and re.search(r"\[red\] B/F1\.pin U/J1\.14 U/U1\.14 Z/TIRA\.20 Z/ZIF\.20", out) and
+          re.search(r"\[red\] U/J1\.8 U/U1\.8 Z/TIRA\.14 Z/ZIF\.14", out),
+          "en U: la 14 del chip (VCC) es la 20 del zocalo, y la 8 del chip, la 14")
+    rc, out, err = corre(sim, ["placas/logica_zocalo.xml", "--ms=20"])
+    check(rc == 0 and "LED B/LD1 en B/y: encendido" in out,
+          "y simulando, el banco cableado al zocalo: la NAND da 1 y el LED luce")
+    placa, cat = catalogo_de(sim, ["placas/logica_zocalo.xml"])
+    r = ET.fromstring(placa) if placa else None
+    ac = r.findall("acopla") if r is not None else []
+    zif = [c for c in r.iter("conector") if c.get("ref") == "Z/ZIF"] if r is not None else []
+    check(len(ac) == 1 and ac[0].get("primer_pin") == "1" and ac[0].get("a") == "Z/ZIF" and
+          ac[0].get("grande") == "Z/ZIF" and
+          ac[0].get("ocupados") == "1 2 3 4 5 6 7 14 15 16 17 18 19 20" and
+          zif and zif[0].get("numeracion") == "dip",
+          "T_PLACA: el <acopla> con primer_pin=\"1\", el grande y los pines suyos que toca, y el conector del zocalo con numeracion=\"dip\"")
+    for acopla, debe, que in (
+            ('<acopla a="A/J" b="B/J" primer_pin="21"/>', None, "un IDC20 en la segunda mitad de un IDC40"),
+            ('<acopla a="A/J" b="B/J"/>', "cabe con primer_pin 1, 3, 5", "sin primer_pin: dice donde cabe"),
+            ('<acopla a="A/J" b="B/J" primer_pin="22"/>', "se sale", "con primer_pin=22, se sale"),
+            ('<acopla a="A/J" b="B/J" primer_pin=""/>', "primer_pin vacio", "primer_pin vacio"),
+            ('<acopla conectores="A/J B/J" primer_pin="1"/>', "no de una pila", "primer_pin en conectores=")):
+        f = cp.escribe("primer.xml", SIS_PRIMER % acopla)
+        rc, out, err = corre(sim, [f, "--valida"])
+        if debe is None:
+            check(rc == 0 and "desde el pin 21" in out, "%s: valida" % que)
+        else:
+            check(rc != 0 and debe in (out + err), "%s: error (%s)" % (que, debe))
+
+
 def main():
     a = argparse.ArgumentParser(description="conectores y sistemas de placas")
     exe = "build/mcu-sim.exe" if os.name == "nt" else "build/mcu-sim"
@@ -1749,6 +1800,7 @@ def main():
         c22_esp(sim, cp)
         c23_msp430(sim, cp)
         c24_logica(sim, cp)
+        c25_primer_pin(sim, cp)
     finally:
         cp.borra()
     return ventana.resumen("SISTEMA")

@@ -1,8 +1,9 @@
 # Acoples entre conectores compatibles: `primer_pin`
 
-**Estado:** análisis del 04-12-2026, sin código. Propuesta de la regla y de
-lo que cambia en `mcu-sim`, en la ventana (`mcu-sim-gui`) y en
-`mcu-sim-build`, con su coste (§7) y las decisiones pendientes (§8).
+**Estado:** análisis del 04-12-2026; las decisiones de §8, tomadas como se
+proponen, salvo la 6 (la línea desde los pines que toca), que se hizo
+también. **Hecho el mismo día** (§9), en `mcu-sim`, la ventana y
+`mcu-sim-build`.
 
 ## 1. La pregunta
 
@@ -201,3 +202,47 @@ distinto tamaño, que pasa a decir dónde cabría.
    falta, `primer_pin` por conector: `conectores="A/J1 B/J1@21"`.
 6. **¿La línea del acople desde `primer_pin` en la ventana?** Propuesta: sí,
    pero en un segundo paso; es lo único visible que dice qué mitad se usa.
+
+**Decidido el 04-12-2026**: todo como se propone, y la 6 en este mismo paso.
+
+## 9. Lo hecho
+
+* **`mcu-sim`**: `GeomConector` con `numeracion="dip"` (solo con dos filas)
+  y `busca_pin` (número, nombre o uso de su perfil); `Netlist::coloca`, la
+  regla de §3, con el pequeño volteado en espejo y la tira de pie o de
+  lado; en `resuelve_alias`, un acople de dos de distinto tamaño (o con
+  `primer_pin`) va por ahí, y los de siempre por el camino de siempre. Sin
+  `primer_pin`, el error dice dónde cabe («cabe con primer_pin 1, 3, 5...»).
+  `<acopla primer_pin>` se lee del XML (no en una pila) y sale en
+  `--netlist`, en la línea `[acopla] ..., desde el pin 1` y en `T_PLACA`,
+  con dos atributos que el análisis no tenía: **`grande` y `ocupados`**, los
+  pines del grande que toca el pequeño. Así la ventana engancha la línea a
+  ellos sin repetir la cuenta.
+* **Las placas de chip** (`dibuja_logica.py`), `J1` de 2×(N/2) en U; los
+  números de pin no cambian. **`placas/zocalo_dip20.xml`**: el zócalo, `ZIF`
+  en U y una tira `TIRA` de 20 soldada pin a pin (una placa sin redes no
+  pasa la ida y vuelta de `mcu-sim-build`, `prueba_exporta`). Y
+  **`placas/logica_zocalo.xml`**: el 74HC00 en el zócalo con
+  `primer_pin="1"` y el banco de siempre cableado al zócalo.
+* **La ventana**: `primer_pin`, `grande` y `ocupados` en `AcopleGui`; la
+  línea del acople sale de la caja de los pines que toca; el panel y la
+  ayuda de la línea dicen «desde el pin 3 de N/CN5»; el dibujo generado de
+  un conector `dip`, en U (plan §54 de `mcu-sim-gui`).
+* **`mcu-sim-build`**: `AcopleSis::primer_pin`, leído y escrito en su sitio;
+  `GeomCon` y `coloca_acople`, la misma cuenta para avisar antes; Ctrl+K
+  calcula `primer_pin` de los dos pines elegidos —el 14 del chip sobre el 17
+  del zócalo da `primer_pin="4"`— y no acopla si se sale; las propiedades del
+  acople lo enseñan y lo cambian; la línea del lienzo, desde los pines que
+  toca; `ficha.cpp`, el conector `dip` en U (`doc/analisis_build.md`, B15).
+* **Las pruebas**: `test407`, en T-netlist, veinte más (2196 → 2216; el
+  tiempo simulado, igual): un IDC20 en un IDC40 en 1 y en 21, escrito al
+  revés, uno que se sale, uno que no existe, sin `primer_pin`, en espejo, una
+  tira de pie en una de lado, por nombre, uno que no cabe, el DIP14 en el
+  DIP20 (el 8 en el 14, el 14 en el 20), con desplazamiento y saliéndose,
+  `dip` de una fila, los perfiles solo donde se tocan, lo de siempre igual y
+  `primer_pin` en una pila. C25 de `make gui-sistema`: el zócalo valida, en
+  U, simula, y `T_PLACA` trae `primer_pin`, `grande`, `ocupados` y `dip`; y
+  cinco acoples escritos a mano. En `mcu-sim-gui`, `prueba_ilustracion`
+  (I11b), `prueba_ventana` (G7b) y `prueba_build`.
+* **Lo que queda** (§6): el paso y la separación de filas, la llave de un
+  IDC con caja, las pilas de distinto tamaño y el giro de 180°.

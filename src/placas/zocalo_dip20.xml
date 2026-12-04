@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- =========================================================================
+     UN ZOCALO DIP DE 20 PATILLAS (un ZIF, o uno torneado): un conector de 2x10
+     numerado en U, como el chip que recibe (numeracion="dip"), y una tira de
+     20 pines, TIRA, con su pin n soldado a la patilla n del zocalo. Lo que va
+     a cada patilla lo dicen los <hilo> del sistema, a Z/ZIF.n (o Z/TIRA.n).
+
+     Un chip de 20 patillas o MENOS entra con <acopla a="Z/ZIF" b="U/J1"
+     primer_pin="1"/>: el pin 1 del chip en el 1 del zocalo, y los demas en U.
+     Uno de 14 lleva su 8 al 14 del zocalo y su 14 (VCC en un 74HC00) al 20; con
+     primer_pin="4", tres patillas mas alla (doc/analisis_acople_compatible.md).
+
+         ./build/mcu-sim placas/logica_zocalo.xml --valida
+     ========================================================================= -->
+<placa nombre="zocalo-dip20">
+  <componente tipo="Conector" id="ZIF" filas="2" columnas="10" numeracion="dip"/>
+  <!-- La tira, de 1 a 20: cada pin a la patilla del zocalo de su numero -->
+  <componente tipo="Conector" id="TIRA" filas="1" columnas="20">
+    <pin nombre="1" nodo="ZIF.1"/>
+    <pin nombre="2" nodo="ZIF.2"/>
+    <pin nombre="3" nodo="ZIF.3"/>
+    <pin nombre="4" nodo="ZIF.4"/>
+    <pin nombre="5" nodo="ZIF.5"/>
+    <pin nombre="6" nodo="ZIF.6"/>
+    <pin nombre="7" nodo="ZIF.7"/>
+    <pin nombre="8" nodo="ZIF.8"/>
+    <pin nombre="9" nodo="ZIF.9"/>
+    <pin nombre="10" nodo="ZIF.10"/>
+    <pin nombre="11" nodo="ZIF.11"/>
+    <pin nombre="12" nodo="ZIF.12"/>
+    <pin nombre="13" nodo="ZIF.13"/>
+    <pin nombre="14" nodo="ZIF.14"/>
+    <pin nombre="15" nodo="ZIF.15"/>
+    <pin nombre="16" nodo="ZIF.16"/>
+    <pin nombre="17" nodo="ZIF.17"/>
+    <pin nombre="18" nodo="ZIF.18"/>
+    <pin nombre="19" nodo="ZIF.19"/>
+    <pin nombre="20" nodo="ZIF.20"/>
+  </componente>
+</placa>

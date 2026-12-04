@@ -499,7 +499,9 @@ REGISTRA_PARTE(Conector,
       .atr("numeracion", "zigzag",
            "zigzag: el 1 y el 2 enfrentados, impares en una fila y pares en "
            "la otra (IDC, Raspberry Pi, morpho). filas: la primera fila "
-           "entera, del 1 a columnas, y luego la siguiente.")
+           "entera, del 1 a columnas, y luego la siguiente. dip: en U, como "
+           "un DIP o su zocalo (dos filas): del 1 al N/2 por abajo, de "
+           "izquierda a derecha, y vuelta por arriba; el N, encima del 1.")
       .atr("nombres", "(ninguno)",
            "LOS NOMBRES DE LOS PINES, uno por pin y en orden, separados por "
            "espacios; '-' para uno que se sigue llamando por su numero. Con "
@@ -513,6 +515,13 @@ REGISTRA_PARTE(Conector,
             "b=\"B/J1\"/>: el pin k de uno queda unido al k del otro, o en "
             "espejo -espejo=\"si\", dos placas cara a cara- al que le cae "
             "enfrente. Un cable que cruza pines es <hilo a=\"..\" b=\"..\"/>.")
+      .nota("DOS DE DISTINTO TAMANO se enchufan si el pequeno cabe en el "
+            "grande -un IDC20 en un IDC40, un DIP14 en un zocalo de 20-: "
+            "<acopla a=\"Z/ZIF\" b=\"U/J1\" primer_pin=\"1\"/>. primer_pin es el "
+            "pin del grande (numero o nombre) donde cae el 1 del pequeno, y los "
+            "demas caen con el mismo desplazamiento en filas y columnas; una "
+            "tira vale de lado y de pie. Sin primer_pin, el error dice donde "
+            "cabe. Los pines del grande que no tocan nada quedan al aire.")
       .nota("Una PILA -PC/104, cabeceras apilables: el conector atraviesa la "
             "placa y el pin k es el mismo en todas- es un solo acople con todos: "
             "<acopla conectores=\"A/J1 B/J1 C/J1\"/>.")

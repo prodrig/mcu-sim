@@ -103,10 +103,13 @@ inline bool alim_desde_nombre(const std::string& s, std::string& mcu,
 //   zigzag  el 1 y el 2 enfrentados, impares en una fila y pares en la otra:
 //           un IDC, una cabecera de Raspberry Pi, un morpho de las Nucleo
 //   filas   la primera fila entera (1..columnas), luego la segunda
+//   dip     en U, como un DIP (dos filas): del 1 al N/2 por la de abajo, de
+//           izquierda a derecha, y vuelta por la de arriba; el N, encima del 1
 //
-// Solo importa al acoplar EN ESPEJO -dos placas cara a cara-, que da la
-// vuelta a las filas (el 1 cae sobre el 2 en un 2xN) o, si solo hay una, a
-// las columnas (el 1 cae sobre el último).
+// Importa al acoplar EN ESPEJO -dos placas cara a cara-, que da la vuelta a
+// las filas (el 1 cae sobre el 2 en un 2xN) o, si solo hay una, a las
+// columnas (el 1 cae sobre el último); y al acoplar dos conectores de
+// distinto tamaño (`primer_pin`), que se hace por la posición de cada pin.
 //
 // LOS NOMBRES DE LOS PINES (`nombres="COM D1 D2 ..."`), si los tiene: el del
 // pin k, o vacío si ese pin se sigue llamando por su número. Un pin con
@@ -127,6 +130,8 @@ inline bool es_conector(const std::string& tipo) {
 struct GeomConector {
     unsigned filas = 1, columnas = 0;
     bool     zigzag = true;
+    bool     dip = false;      // numeracion="dip" (con zigzag a false)
+    const char* numeracion() const { return dip ? "dip" : zigzag ? "zigzag" : "filas"; }
     std::vector<std::string> nombres;     // vacío: todos por número
     std::vector<std::pair<unsigned, unsigned>> puentes;  // un Jumper: cada par unido
     // `acodado="si"`: los pines salen de lado, por el borde de la placa, y no
@@ -176,11 +181,23 @@ struct GeomConector {
     // El nodo del pin k del conector `id`: `CN7.17` o `P1.COM`
     std::string nodo(const std::string& id, unsigned k) const { return id + "." + pin_k(k); }
     void fila_col(unsigned k, unsigned& f, unsigned& c) const {
-        if (zigzag) { f = (k - 1) % filas;    c = (k - 1) / filas; }
-        else        { f = (k - 1) / columnas; c = (k - 1) % columnas; }
+        if (dip) {
+            // La fila 0 es la de arriba: del 1 al N/2 van por la 1
+            if (k <= columnas) { f = 1; c = k - 1; }
+            else               { f = 0; c = 2 * columnas - k; }
+        }
+        else if (zigzag) { f = (k - 1) % filas;    c = (k - 1) / filas; }
+        else             { f = (k - 1) / columnas; c = (k - 1) % columnas; }
     }
     unsigned pin(unsigned f, unsigned c) const {
+        if (dip) return f == 1 ? c + 1 : 2 * columnas - c;
         return zigzag ? c * filas + f + 1 : f * columnas + c + 1;
+    }
+    // El pin que se llama `s` -su número, su nombre o el uso de su perfil-, o 0
+    unsigned busca_pin(const std::string& s) const {
+        for (unsigned k = 1; k <= n(); ++k)
+            if (s == std::to_string(k) || s == pin_k(k) || (!s.empty() && s == alias_k(k))) return k;
+        return 0;
     }
     unsigned espejo(unsigned k) const {
         unsigned f = 0, c = 0;
@@ -787,9 +804,21 @@ public:
     // Un acople puede juntar MÁS DE DOS conectores: es una PILA, como la de
     // PC/104, donde cada placa lleva un conector pasante y el pin k es el mismo
     // en todas. En espejo solo dos: tres placas no pueden estar cara a cara.
+    //
+    // Dos conectores de DISTINTO tamaño se acoplan si el pequeño cabe en el
+    // grande -un IDC20 en un IDC40, un DIP14 en un zócalo de 20-:
+    // `primer_pin` es el pin del grande (número o nombre) donde cae el 1 del
+    // pequeño, y los demás caen con el mismo desplazamiento en filas y
+    // columnas (doc/analisis_acople_compatible.md).
     struct Acople {
         std::vector<std::string> conectores;   // dos o más: "A/J1", "B/J1"...
         bool espejo = false;
+        std::string primer_pin;                // vacío: el de siempre, pin k con pin k
+        // Lo que deja resuelve_alias() de uno de distinto tamaño: el grande y
+        // sus pines que tocan algo (por su nombre: `21`, `D8`), para que la
+        // ventana enganche la línea del acople a esos y no a todo el conector
+        mutable std::string grande;
+        mutable std::vector<std::string> ocupados;
         // "A/J1 con B/J1", o "A/J1, B/J1 y C/J1", para los mensajes
         std::string texto() const {
             if (conectores.size() == 2) return conectores[0] + " con " + conectores[1];
@@ -803,13 +832,73 @@ public:
         hilos_.emplace_back(nombre_canonico_pad(a), nombre_canonico_pad(b));
         return *this;
     }
-    Netlist& acopla(const std::string& a, const std::string& b, bool espejo) {
-        acoples_.push_back(Acople{{a, b}, espejo});
+    Netlist& acopla(const std::string& a, const std::string& b, bool espejo,
+                    const std::string& primer_pin = std::string()) {
+        acoples_.push_back(Acople{{a, b}, espejo, primer_pin});
         return *this;
     }
-    Netlist& acopla(const std::vector<std::string>& conectores, bool espejo = false) {
-        acoples_.push_back(Acople{conectores, espejo});
+    Netlist& acopla(const std::vector<std::string>& conectores, bool espejo = false,
+                    const std::string& primer_pin = std::string()) {
+        acoples_.push_back(Acople{conectores, espejo, primer_pin});
         return *this;
+    }
+
+    // DOS CONECTORES DE DISTINTO TAMAÑO (o con primer_pin): a qué pin del
+    // grande `g` va cada pin del pequeño `p` (m[k - 1]), o el problema.
+    // Por posición: el pequeño, volteado si va en espejo, se pone con su pin
+    // 1 sobre el `primer_pin` del grande, sin girar; una tira (1xN o Nx1)
+    // vale de lado y de pie. `primer` vacío: el problema dice dónde cabe.
+    static std::string coloca(const GeomConector& g, const GeomConector& p, bool espejo,
+                              const std::string& primer, const std::string& nom_g,
+                              const std::string& nom_p, std::vector<unsigned>& m) {
+        const bool tira_p = p.filas == 1 || p.columnas == 1;
+        // Las dimensiones del pequeño, tal cual o traspuesto si es una tira
+        // que solo cabe de la otra manera
+        bool tr = false;
+        if (p.filas > g.filas || p.columnas > g.columnas) {
+            if (tira_p && p.columnas <= g.filas && p.filas <= g.columnas) tr = true;
+            else
+                return nom_p + " (" + std::to_string(p.filas) + "x" + std::to_string(p.columnas) +
+                       ") no cabe en " + nom_g + " (" + std::to_string(g.filas) + "x" +
+                       std::to_string(g.columnas) + ")";
+        }
+        auto pos = [&](unsigned k, unsigned& f, unsigned& c) {
+            p.fila_col(espejo ? p.espejo(k) : k, f, c);
+            if (tr) std::swap(f, c);
+        };
+        // Con el 1 del pequeño en el pin `q` del grande: los pines, o false
+        auto prueba = [&](unsigned q, std::vector<unsigned>& r) {
+            unsigned f0, c0, f1, c1;
+            g.fila_col(q, f0, c0);
+            pos(1, f1, c1);
+            r.assign(p.n(), 0);
+            for (unsigned k = 1; k <= p.n(); ++k) {
+                unsigned f, c;
+                pos(k, f, c);
+                const long ff = long(f) + long(f0) - long(f1), cc = long(c) + long(c0) - long(c1);
+                if (ff < 0 || cc < 0 || ff >= long(g.filas) || cc >= long(g.columnas)) return false;
+                r[k - 1] = g.pin(unsigned(ff), unsigned(cc));
+            }
+            return true;
+        };
+        if (primer.empty()) {
+            std::vector<std::string> caben;
+            std::vector<unsigned> r;
+            for (unsigned q = 1; q <= g.n(); ++q)
+                if (prueba(q, r)) caben.push_back(g.pin_k(q));
+            std::string l;
+            for (size_t k = 0; k < caben.size() && k < 12; ++k) l += (k ? ", " : "") + caben[k];
+            if (caben.size() > 12) l += ", ... " + caben.back();
+            return "no tienen los mismos pines (" + nom_g + " tiene " + std::to_string(g.n()) +
+                   " y " + nom_p + " " + std::to_string(p.n()) + "): di con primer_pin en que pin de " +
+                   nom_g + " cae el 1 de " + nom_p +
+                   (caben.empty() ? std::string(" (no cabe en ninguno)") : "; cabe con primer_pin " + l);
+        }
+        const unsigned q = g.busca_pin(primer);
+        if (!q) return "primer_pin=\"" + primer + "\": " + nom_g + " no tiene ese pin";
+        if (!prueba(q, m))
+            return "con primer_pin=\"" + primer + "\", " + nom_p + " se sale de " + nom_g;
+        return std::string();
     }
     const std::vector<std::pair<std::string, std::string>>& hilos() const { return hilos_; }
     const std::vector<Acople>& acoples() const { return acoples_; }
@@ -853,15 +942,18 @@ public:
         if (f * c > 1000)
             return std::to_string(f * c) + " pines son demasiados (el tope es 1000)";
         const std::string nu = i.txt("numeracion", "zigzag");
-        if (nu != "zigzag" && nu != "filas")
-            return "numeracion=\"" + nu + "\" no vale: zigzag o filas";
-        g.filas = f; g.columnas = c; g.zigzag = (nu == "zigzag");
+        if (nu != "zigzag" && nu != "filas" && nu != "dip")
+            return "numeracion=\"" + nu + "\" no vale: zigzag, filas o dip";
+        if (nu == "dip" && f != 2)
+            return "numeracion=\"dip\" es de dos filas, y este tiene " + std::to_string(f);
+        g.filas = f; g.columnas = c; g.zigzag = (nu == "zigzag"); g.dip = (nu == "dip");
         if (pf) {
             if (f != pf->filas || c != pf->columnas)
                 return "es de " + std::to_string(f) + "x" + std::to_string(c) + " y su perfil " +
                        pf->nombre + " de " + std::to_string(pf->filas) + "x" + std::to_string(pf->columnas);
             if (f > 1 && c > 1 && !g.zigzag)
-                return std::string("su perfil ") + pf->nombre + " va numerado en zigzag, no por filas";
+                return std::string("su perfil ") + pf->nombre + " va numerado en zigzag, no por " +
+                       (g.dip ? "dip" : "filas");
             if (pf->pines.size() != g.n())
                 return std::string("el perfil ") + pf->nombre + " esta mal: no tiene un uso por pin";
             g.perfil = pf;
@@ -1203,6 +1295,42 @@ public:
                 }
             }
             if (!bien) continue;
+            if (!a.primer_pin.empty() && cs.size() != 2) {
+                err.push_back(que + "primer_pin es de un acople de dos conectores, no de una pila");
+                continue;
+            }
+            // Dos de distinto tamaño, o con primer_pin: por posición
+            if (cs.size() == 2 && (!a.primer_pin.empty() ||
+                                   conectores[cs[0]].n() != conectores[cs[1]].n())) {
+                const size_t ig = conectores[cs[1]].n() > conectores[cs[0]].n() ? 1 : 0;
+                const std::string& ng = cs[ig], & np = cs[1 - ig];
+                const GeomConector& gg = conectores[ng], & gp = conectores[np];
+                std::vector<unsigned> m;
+                const std::string e = coloca(gg, gp, a.espejo, a.primer_pin, ng, np, m);
+                if (!e.empty()) { err.push_back(que + e); continue; }
+                // B14: los perfiles, en los pines que se tocan
+                if (gg.perfil && gp.perfil)
+                    for (unsigned k = 1; k <= gp.n() && bien; ++k) {
+                        const std::string up = gp.perfil->pines[k - 1].uso,
+                                          ug = gg.perfil->pines[m[k - 1] - 1].uso;
+                        if (up == ug) continue;
+                        err.push_back(que + "no son compatibles: el pin " + std::to_string(k) + " de " + np +
+                                      " (" + gp.perfil->nombre + ") es " + up + ", y el que le cae encima, el " +
+                                      std::to_string(m[k - 1]) + " de " + ng + " (" + gg.perfil->nombre +
+                                      "), es " + ug);
+                        bien = false;
+                    }
+                if (!bien) continue;
+                for (const std::string& x : cs) acoplado[x] = a.texto();
+                a.grande = ng;
+                a.ocupados.clear();
+                std::vector<unsigned> orden(m);
+                std::sort(orden.begin(), orden.end());
+                for (unsigned q : orden) a.ocupados.push_back(gg.pin_k(q));
+                for (unsigned k = 1; k <= gp.n(); ++k)
+                    pares.emplace_back(gp.nodo(np, k), gg.nodo(ng, m[k - 1]));
+                continue;
+            }
             const GeomConector& g0 = conectores[cs[0]];
             for (size_t k = 1; k < cs.size() && bien; ++k) {
                 const GeomConector& gk = conectores[cs[k]];
@@ -1212,7 +1340,7 @@ public:
                                   std::to_string(gk.n()) + ")");
                     bien = false;
                 } else if (a.espejo && (gk.filas != g0.filas || gk.columnas != g0.columnas ||
-                                        gk.zigzag != g0.zigzag)) {
+                                        gk.zigzag != g0.zigzag || gk.dip != g0.dip)) {
                     err.push_back(que + "en espejo hace falta la misma forma en los dos "
                                   "(filas, columnas y numeracion)");
                     bien = false;
@@ -1946,7 +2074,7 @@ public:
                     if (!geometria(i, g).empty()) continue;
                     os << "    <conector ref=\"" << xml_escapa(i.id) << "\" filas=\""
                        << g.filas << "\" columnas=\"" << g.columnas << "\" numeracion=\""
-                       << (g.zigzag ? "zigzag" : "filas") << "\"";
+                       << g.numeracion() << "\"";
                     if (g.acodado) os << " acodado=\"si\"";
                     if (!g.nombres.empty()) {
                         os << " nombres=\"";
@@ -2025,7 +2153,14 @@ public:
                 if (a.conectores.size() == 2)
                     os << " a=\"" << xml_escapa(a.conectores[0]) << "\" b=\""
                        << xml_escapa(a.conectores[1]) << "\"";
-                os << (a.espejo ? " espejo=\"si\"" : "") << "/>\n";
+                os << (a.espejo ? " espejo=\"si\"" : "");
+                if (!a.primer_pin.empty()) os << " primer_pin=\"" << xml_escapa(a.primer_pin) << "\"";
+                if (!a.grande.empty()) {
+                    std::string l;
+                    for (const std::string& q : a.ocupados) l += (l.empty() ? "" : " ") + q;
+                    os << " grande=\"" << xml_escapa(a.grande) << "\" ocupados=\"" << xml_escapa(l) << "\"";
+                }
+                os << "/>\n";
             }
             for (const auto& h : hilos_)
                 os << "  <hilo a=\"" << xml_escapa(h.first) << "\" b=\""

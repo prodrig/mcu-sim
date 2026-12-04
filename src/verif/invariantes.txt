@@ -84,7 +84,9 @@
 #  2026-11-28, en T-netlist, que un <pin> con un nombre que la pieza no tiene
 #  es un error de declaracion: cinco comprobaciones puras mas, 2179 -> 2184.
 #  Y el 2026-12-01, B14 -los perfiles de conector: perfil=, el alias por uso y
-#  los acoples compatibles-, doce mas, tambien puras: 2184 -> 2196.)
+#  los acoples compatibles-, doce mas, tambien puras: 2184 -> 2196. Y el
+#  2026-12-04, los acoples de distinto tamano (primer_pin) y la numeracion
+#  dip, veinte mas, puras: 2196 -> 2216.)
 #
 # O sea que contrastar el total generaba un fallo falso en una plataforma y
 # tapaba el criterio de verdad. Contrastar `resto` no afloja nada: quita del
@@ -97,7 +99,7 @@
 # mas lo que T96 y T97 gasten sin esperar a nadie.
 
 # suite      comprobaciones   tiempo simulado (ps)   cifra
-test407               2196      2281249034555        resto
+test407               2216      2281249034555        resto
 test446                204      1033367277932        total
 test417                165           718988288        total
 # El banco del puente UART (P-14). Crece con cada fase del plan de

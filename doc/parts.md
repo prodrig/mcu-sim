@@ -434,6 +434,7 @@ y lo que las une se dice en el sistema, que es donde se sabe.
 | `<placa id="A" fichero="x.xml"/>` | Una placa, de su fichero (relativo a la carpeta del sistema) |
 | `<placa id="A" nombre="..."> ... </placa>` | O escrita dentro, con lo mismo que una `<placa>` suelta |
 | `<acopla a="A/CN9" b="B/J9" [espejo="si"]/>` | Dos `Conector` (§4.1) enchufados: el pin *k* de uno con el *k* del otro; en espejo, con el que le cae enfrente. Si los dos tienen `perfil`, cada pin tiene que caer sobre uno con el mismo uso |
+| `<acopla a="Z/ZIF" b="U/J1" primer_pin="1"/>` | Dos conectores de **distinto tamaño**: el pequeño en el grande, como un IDC20 en un IDC40 o un DIP14 en un zócalo de 20. `primer_pin` es el pin del **grande** (número o nombre) donde cae el 1 del pequeño; los demás caen con el mismo desplazamiento en filas y columnas, por su posición (en espejo, con el pequeño volteado). Una tira (1×N o N×1) vale de lado y de pie. Los pines del grande que no tocan nada quedan al aire. Sin `primer_pin` es un error que dice dónde cabe; uno con el que se sale, también. Los perfiles se comparan en los pines que se tocan. Solo con `a=` y `b=`, no en una pila |
 | `<acopla conectores="A/J1 B/J1 C/J1"/>` | Una **pila** (PC/104, cabeceras apilables): el pin *k* es el mismo en todos. Un conector va en un acople solo |
 | `<hilo a="A/CN9.2" b="B/PA3"/>` | Dos nodos cualesquiera, unidos: un cable, un cruce TX↔RX |
 | `<mcu ref="A/u0" firmware= depuracion= puerto_gdb= contenido=/>` | Lo que el montaje decide de un chip de una placa, sin tocar su fichero |
@@ -448,7 +449,8 @@ sistema lleve varios. La barra no puede aparecer en un nombre de la placa.
 Lo demás funciona igual: con un solo MCU en todo el sistema, el firmware de la
 línea de órdenes, `--gdb` y `--mcu` valen y mandan; con varios, cada chip lleva
 lo suyo, aquí en `<mcu ref>`. `placas/nucleo_y_shield.xml` y
-`placas/pila_pc104.xml` son los ejemplos, y el
+`placas/pila_pc104.xml` son los ejemplos —y `placas/logica_zocalo.xml`, un
+74HC00 en un zócalo de 20 con `primer_pin`—, y el
 porqué de cada decisión está en `doc/analisis_placas_conectadas.md`.
 
 ### 2.6 El dibujo de la placa: `ilustracion`
@@ -1302,7 +1304,7 @@ que se puede colgar otra pieza. Dos conectores se enchufan en un `<sistema>`
 | `filas` | `1` | Cuántas filas: 2 en un IDC, en un morpho o en la cabecera de una Raspberry Pi. Con `perfil`, el del perfil |
 | `perfil` | *(ninguno)* | **El conector con nombre que es** (abajo): `arduino_uno_r3.digital_alto`, `st_morpho.cn7`, `boosterpack.j1`... `mcu-sim --help perfiles` los dice |
 | `acodado` | `no` | `si`: los pines salen **de lado**, por el borde de la placa —una tira acodada, como la del KY-040, la pantalla TFT, el servo o el FT232RL—; `no`: hacia arriba, como los de la Nucleo. Solo cambia el dibujo de `mcu-sim-gui`: un hilo llega al **borde** de un pin acodado y al **centro** de uno derecho, con un círculo. Va en su `<conector>` de `T_PLACA`. Otro valor es un error |
-| `numeracion` | `zigzag` | `zigzag`: el 1 y el 2 enfrentados, impares en una fila y pares en la otra. `filas`: la primera fila entera, del 1 a `columnas`, y luego la siguiente |
+| `numeracion` | `zigzag` | `zigzag`: el 1 y el 2 enfrentados, impares en una fila y pares en la otra. `filas`: la primera fila entera, del 1 a `columnas`, y luego la siguiente. `dip`: **en U**, como un DIP o su zócalo (solo con `filas="2"`): del 1 al N/2 por la fila de abajo, de izquierda a derecha, y vuelta por la de arriba; el N, encima del 1. Las placas de chip de `placas/logica/` van así |
 | `nombres` | *(ninguno)* | **Los nombres de los pines**, uno por pin y en orden, separados por espacios; `-` para uno que se sigue llamando por su número (abajo) |
 
 ```xml
@@ -3861,7 +3863,8 @@ y `TCD`, los de su hoja. Del 47, no se modela que la salida aguante 15 V.
 **Una placa por chip** (fases L2, L4 a L6): `placas/logica/74hc00.xml` y las
 otras 61 funciones, cada una en la familia en que se fabrica (`74ls47.xml`,
 `cd4026b.xml`; las demás en HC), son un `Conector` `J1` de 14, 16 o 20 patillas —las
-del DIP, por su número— con la `Logica` `U1` soldada a ellas, sin alimentación: se enchufan
+del DIP, por su número, en U como en el chip (`numeracion="dip"`), así que
+entran en un zócalo igual o mayor con `<acopla primer_pin>`— con la `Logica` `U1` soldada a ellas, sin alimentación: se enchufan
 en un `<sistema>` con un `<hilo>` por patilla que se use. Su dibujo es el de
 la **función**: cada puerta con su símbolo o, en el nivel B, un bloque con
 las entradas a la izquierda y las salidas a la derecha —la burbuja de las

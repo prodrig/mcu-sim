@@ -121,7 +121,7 @@ plataformas. Cada uno da sus comprobaciones y el tiempo simulado que tarda,
 que es su **invariante** (en `resto`, sin lo que hablan con un GDB de verdad):
 
 ```
-make test407     # 2196 comprobaciones    2281249034555 ps (resto)   STM32F407
+make test407     # 2216 comprobaciones    2281249034555 ps (resto)   STM32F407
 make test446     #  204                   1033367277932 ps           STM32F446
 make test417     #  165                       718988288 ps           STM32F417
 make testf3      #  428                 116875480154660 ps (resto)   STM32F303
@@ -212,7 +212,7 @@ Esto es la portada; lo que hay debajo es bastante más largo.
 | `doc/puente_serie.md` | El puerto serie del MCU en tu ordenador: terminales, puertos COM y herramientas de carga |
 | `doc/multi_mcu.md` | Placas con varios chips, y depurar dos a la vez |
 | `doc/fuentes.md` | Qué manual, qué revisión y de dónde se baja. Los PDF de ST y de TI **no** están en el repositorio: son suyos, y **los informes técnicos internos tampoco**, por la razón que explica su §0 |
-| `doc/analisis_*.md` | Los análisis y planes de cada ampliación, con su estado al principio: los MSP432, el STM32F303, los ESP32-C3 y C6, los MSP430, el puente serie, el USB y el Ethernet, las placas enchufadas, la ventana, la sonda XDS110, la fresadora CNC, la radio, los chips lógicos de la serie 7400 y los acoples entre conectores compatibles (`primer_pin`, el zócalo DIP) |
+| `doc/analisis_*.md` | Los análisis y planes de cada ampliación, con su estado al principio: los MSP432, el STM32F303, los ESP32-C3 y C6, los MSP430, el puente serie, el USB y el Ethernet, las placas enchufadas, la ventana, la sonda XDS110, la fresadora CNC, la radio, los chips lógicos de la serie 7400 y los acoples entre conectores de distinto tamaño (`primer_pin`, el zócalo DIP; hecho) |
 | `doc/stm32f4xx/` | Los planes de fase que originaron cada parte del modelo del F4, las comparativas entre piezas y los prompts con que se escribieron los informes |
 | `src/README.md` | El recorrido por el código: qué hay en cada carpeta y por qué |
 | `doc/chat.md` | El diario de trabajo, sin editar. Incluye los diagnósticos equivocados |

@@ -710,9 +710,11 @@ SC_MODULE(Sim) {
             std::printf("sistema '%s': %u placas: %s\n", g_nombre.c_str(),
                         unsigned(placa.placas().size()), l.c_str());
             for (const Netlist::Acople& a : placa.acoples())
-                std::printf("  [acopla] %s%s\n", a.texto().c_str(),
+                std::printf("  [acopla] %s%s%s\n", a.texto().c_str(),
                             a.espejo ? ", en espejo"
-                                     : (a.conectores.size() > 2 ? ", en pila" : ""));
+                                     : (a.conectores.size() > 2 ? ", en pila" : ""),
+                            a.primer_pin.empty() ? ""
+                                : (", desde el pin " + a.primer_pin).c_str());
         }
         // En un sistema, el nombre ya se ha dicho arriba: aquí van los totales
         const std::string cab = placa.es_sistema() ? std::string("  en total")

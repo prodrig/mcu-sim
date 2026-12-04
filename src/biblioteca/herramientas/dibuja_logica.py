@@ -6,7 +6,9 @@
 # fuentes/ti/logica/funciones.xml y cada familia pedida, escribe en
 # placas/logica/:
 #
-#   74hc00.xml   la placa: un Conector J1 de 14 patillas -las del DIP, por su
+#   74hc00.xml   la placa: un Conector J1 de 2x7 en U (numeracion="dip"), las
+#                patillas del DIP; un zocalo la recibe con <acopla primer_pin>.
+#                Las 14 patillas -las del DIP, por su
 #                número- y la pieza `Logica` U1 soldada a ellas. Sin
 #                alimentación ni estímulos: es un chip, y se enchufa en un
 #                <sistema> como cualquier módulo (§6.4);
@@ -418,8 +420,10 @@ def placa(fun, familia):
          "     %s: %s." % (chip, fun["titulo"]),
          "",
          "     UNA PLACA POR CHIP (doc/analisis_logica_7400.md, fases L2, L4 a L6): el conector J1",
-         "     son las %d patillas del DIP, por su numero -J1.%d es VCC y J1.%d GND-, y la"
+         "     son las %d patillas del DIP, por su numero -J1.%d es VCC y J1.%d GND-, en U"
          % (n, fun["vcc"], fun["gnd"]),
+         "     como en el chip (numeracion=\"dip\"): entra en un zocalo igual o mayor con",
+         "     <acopla primer_pin>, como placas/logica_zocalo.xml. Y la",
          "     pieza Logica U1 esta soldada a ellas. No lleva alimentacion: se enchufa en",
          "     un <sistema>, con un <hilo> de cada patilla que se use. El dibujo,",
          "     %s.svg, es el de la funcion: cada patilla con senal, U1.<nombre>, y la" % chip.lower(),
@@ -428,7 +432,7 @@ def placa(fun, familia):
          "     Lo escribe biblioteca/herramientas/dibuja_logica.py: no se edita a mano.",
          "     ========================================================================= -->",
          '<placa nombre="%s">' % chip.lower(),
-         '  <componente tipo="Conector" id="J1" filas="1" columnas="%d"/>' % n,
+         '  <componente tipo="Conector" id="J1" filas="2" columnas="%d" numeracion="dip"/>' % (n // 2),
          '  <componente tipo="Logica" id="U1" ref="%s">' % chip]
     nombres = {fun["vcc"]: "VCC", fun["gnd"]: "GND"}
     for nm, p, *_ in fun.get("izq", []) + fun.get("der", []):
