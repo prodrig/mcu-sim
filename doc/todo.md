@@ -1338,8 +1338,9 @@ la ventana, el panel y la línea lo dicen.
 
 ### P-24 — Analizador lógico y osciloscopio de la simulación
 
-**Analizado en `doc/analisis_analizador_logico.md`** (04-12-2026), sin
-código. Ver cada cambio de unas señales elegidas, no solo las instantáneas.
+**Analizado en `doc/analisis_analizador_logico.md`** (04-12-2026). **Fase
+A hecha** (§10): `--vcd` y `--sonda`, `parts/grabador.h`,
+`placas/sondas_demo.xml`, `make ondas`. Siguiente: B. Ver cada cambio de unas señales elegidas, no solo las instantáneas.
 Dos opciones: grabar en `mcu-sim` a un fichero de ondas (VCD) con control
 del tiempo, como ModelSim (unas 2 semanas, con GTKWave de visor), o mandar
 la historia de cambios por el protocolo (`T_CAPTURA`, `T_CAMBIOS`) y verla
@@ -1349,6 +1350,17 @@ salida a VCD. Ampliado (§9) con las sondas que mandan la LEY de la curva
 —recta o exponencial, exacta para un RC— en vez de sus puntos, para que la
 ventana interpole (fase B2, 6-11 días más). Nueve decisiones pendientes
 (§8).
+
+### P-25 — Un condensador tras una resistencia no ve un cambio pequeño
+
+Visto al hacer la fase A del analizador lógico
+(`doc/analisis_analizador_logico.md` §10). Un `Condensador` cargado desde
+un reloj a través de una `Resistencia` de 10 kΩ no se carga nunca: su ESR
+(0,1 Ω) sujeta el nodo, el cambio que deja la resistencia es de unos 33 µV,
+por debajo de los 0,1 mV con que `AnalogNet` avisa, y el condensador solo
+vuelve a mirar con el evento del nodo. Con una fuente fija desde el
+principio sí se carga. Arreglo posible: que el condensador despierte también
+cuando cambian los drivers del nodo, no solo su tensión.
 
 ---
 

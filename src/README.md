@@ -718,6 +718,38 @@ veían. Con `--verbose` salen todos, como antes:
 La ventana recibe sus `T_AVISO` igual, con o sin `--verbose`: el interruptor es
 solo de la consola.
 
+**Las sondas y el fichero de ondas** (fase A del analizador lógico,
+`doc/analisis_analizador_logico.md`). La ventana ve la simulación a
+instantáneas; con `--vcd` y `--sonda`, `mcu-sim` graba **cada cambio** de las
+señales elegidas, en su instante exacto, en un fichero VCD que abre cualquier
+visor de ondas (GTKWave, Surfer, PulseView):
+
+```
+./build/mcu-sim placas/sondas_demo.xml --ms=1 --vcd ondas.vcd \
+    --sonda ck --sonda qa --sonda qd --sonda clr:analogica --sonda LD1.encendido
+```
+
+* **Una sonda de nodo** es un nodo por su nombre (`PA5`, `qa`; en un
+  sistema, `N/u0.PA5`, `S/J5.3`). Se engancha al nodo, que la llama en cada
+  cambio: no muestrea. **Digital** por omisión —1 por encima de 1,65 V, 0
+  por debajo, `z` flotando—, con otro umbral (`qa:digital:2.5`) o
+  **analógica**, en voltios (`clr:analogica`).
+* **Una sonda de observable** es lo que deja ver una pieza
+  (`LD1.encendido`, `CR.tension`): se calcula al leerlo, así que se
+  **muestrea** cada `--sonda-periodo` ns (1000 por omisión) y se apunta solo
+  si cambia. Digital si su escala es de 0 a 1.
+* **El VCD**: la escala de SystemC (1 ps), cada sonda en su ámbito
+  (`N/u0.PA5` es N > u0 > PA5), los valores iniciales y luego solo lo que
+  cambia; sin fecha, así que dos ejecuciones iguales dan el mismo fichero.
+  `--valida` dice las sondas sin grabar; Ctrl-C cierra el fichero bien.
+* **El coste**: una sonda de nodo, nada aparte del cambio que graba; sin
+  sondas, ni eso. Las de observable despiertan cada periodo: dos segundos
+  del blinky con una cada microsegundo tardan 0,85 s en vez de 0,05.
+* **Lo que se ve de lo analógico** son los escalones del modelo: un
+  condensador pone su nodo al día cada τ/5 (§9 del análisis, fase B2).
+
+`placas/sondas_demo.xml` es el ejemplo, y `make ondas` lo vigila.
+
 **Varios MCUs.** Una placa puede declarar los chips que lleva, cada uno con su
 firmware, su modo de depuración y su puerto de GDB:
 
@@ -865,6 +897,7 @@ Algunas de las de `placas/`:
 | `logica/74hc00.xml` … `logica/cd4510b.xml` | **Un chip de la serie 7400 por placa, sin MCU** (fases L2, L4 a L6 de `doc/analisis_logica_7400.md`): las 16 funciones de puertas, las 13 combinacionales, las 15 secuenciales y las 18 del nivel D (displays de 7 segmentos y contadores BCD), cada una en la familia en que se fabrica —HC; LS el 47, 48, 49, 247, 248 y 90 (`74ls47.xml`); la serie 4000B el 4026, 4033, 4510 y 4029 (`cd4026b.xml`)—, cada una un `Conector` `J1` con las patillas del DIP por su número y la pieza `Logica` `U1` soldada a ellas, sin alimentación. Su dibujo es el de la **función** —las puertas con su símbolo, o un bloque con las entradas a un lado y las salidas al otro; el hilo `U1.<patilla>` de cada señal y la punta `J1.<n>`—. **Generadas** por `biblioteca/herramientas/dibuja_logica.py` desde `funciones.xml` (`make biblioteca-logica`); otra familia es la misma placa con otro `ref=` |
 | `logica_banco.xml` | **Un `<sistema>` sin MCU**: el 74HC00 de `logica/74hc00.xml` con un banco —una `Fuente` de 5 V, dos pulsadores con pull-down en 1A y 1B y un LED en 1Y— y las entradas de las otras tres puertas a masa. El LED se apaga solo con los dos pulsados. Lo vigila C24 de `make gui-sistema` |
 | `display7_catodo_comun_rojo.xml`, `display7_anodo_comun_rojo.xml` | **Un display de 7 segmentos** (fase L6): ocho `Led` de dos patillas —`A`-`G` y `DP`, los ids de sus segmentos en `display7_rojo.svg`, que la ventana enciende con el efecto `brillo`— de 330 Ω y 20 ms de persistencia (multiplexado, se ve la media), con el común en `P1.COM`. Las escribe `dibuja_display7.py` |
+| `sondas_demo.xml` | **Una placa para mirar con sondas** (fase A del analizador lógico): un reloj de 100 kHz que cuenta un 74HC393, con el reset al encender de un condensador y un LED en la última salida. Su cabecera trae la orden con `--vcd` y las `--sonda`. Lo vigila `make ondas` |
 | `zocalo_dip20.xml` | **Un zócalo DIP de 20 patillas**: un `Conector` `ZIF` de 2×10 en U (`numeracion="dip"`) y una tira `TIRA` de 20 con cada pin soldado a la patilla de su número. Un chip de 20 o menos entra con `<acopla primer_pin>` |
 | `logica_zocalo.xml` | **Un `<sistema>` sin MCU**: el 74HC00 (DIP14) en el zócalo de 20 con `primer_pin="1"`, y el banco de `logica_banco.xml` cableado al zócalo: la VCC del chip (su 14) es la 20 del zócalo. Lo vigila C25 de `make gui-sistema` (`doc/analisis_acople_compatible.md`) |
 | `logica_contador7.xml` | **Un `<sistema>` sin MCU**: un 74HC4518 que cuenta las pulsaciones de SC, un 74HC4511 y el display de cátodo común; SR pone la cuenta a 0, y un condensador lo hace al encender (el estado de un chip arranca en X). Lo vigila C24 de `make gui-sistema` |

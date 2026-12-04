@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- =========================================================================
+     UNA PLACA PARA MIRAR CON SONDAS (fase A del analizador logico,
+     doc/analisis_analizador_logico.md): un reloj de 100 kHz que cuenta un
+     74HC393, con el reset al encender de un condensador, y un LED en la
+     ultima salida.
+
+         ck      el reloj, ExtClock de 0 a 3,3 V
+         qa..qd  las salidas del primer contador: 50, 25, 12,5 y 6,25 kHz,
+                 cada una con el retardo del chip tras la bajada de la anterior
+         clr     1CLR: el condensador CR, cargado a 3,3 V, se descarga por RR
+                 (10 kohm por 100 pF: tau = 1 us) y suelta la cuenta, que hasta
+                 entonces esta a 0 (sin el, arrancaria en X). Tiene que soltarla
+                 DEPRISA, antes de la primera bajada del reloj (a los 10 us): con
+                 tau = 100 us, CLR pasaria entre VIL y VIH con el reloj en marcha
+                 y la cuenta se quedaria en X, como en un chip de verdad con un
+                 reset lento. Con --sonda qa:analogica se ve: 1,65 V
+         LD1     un LED en qd
+
+     Para grabarla, cada cambio en su instante, y abrirla con GTKWave:
+
+         ./build/mcu-sim placas/sondas_demo.xml --ms=1 --vcd ondas.vcd \
+             --sonda ck --sonda qa --sonda qb --sonda qc --sonda qd \
+             --sonda clr:analogica --sonda CR.tension --sonda LD1.encendido
+
+     clr sale a ESCALONES, y CR.tension tambien aunque se muestree mas a
+     menudo: el condensador calcula su curva exacta, pero se pone al dia -el
+     nodo y lo que deja ver- cada tau/5, y cada 1 us como poco (aqui, tau). Mandar la curva y no los escalones es la fase B2
+     (doc/analisis_analizador_logico.md §9). Lo vigila `make ondas`.
+     ========================================================================= -->
+<placa nombre="sondas-demo">
+  <nodo id="vcc"/>
+  <nodo id="gnd" bus="si"/>
+  <nodo id="ck"/>
+  <nodo id="clr" bus="si"/>
+  <nodo id="qa"/>
+  <nodo id="qb"/>
+  <nodo id="qc"/>
+  <nodo id="qd" bus="si"/>
+  <componente tipo="Fuente" id="F1" v="3.3"><pin nombre="pin" nodo="vcc"/></componente>
+  <componente tipo="Gnd" id="G1"><pin nombre="pin" nodo="gnd"/></componente>
+  <componente tipo="ExtClock" id="OSC" hz="100000"><pin nombre="out" nodo="ck"/></componente>
+  <componente tipo="Condensador" id="CR" c_uf="0.0001" v_max="16" v_inicial="3.3">
+    <pin nombre="mas" nodo="clr"/><pin nombre="menos" nodo="gnd"/>
+  </componente>
+  <componente tipo="Rpull" id="RR" v="0" r="10000"><pin nombre="a" nodo="clr"/></componente>
+  <componente tipo="Logica" id="U1" ref="74HC393">
+    <pin nombre="1" nodo="ck"/>     <!-- 1CLK -->
+    <pin nombre="2" nodo="clr"/>    <!-- 1CLR -->
+    <pin nombre="3" nodo="qa"/>     <!-- 1QA -->
+    <pin nombre="4" nodo="qb"/>     <!-- 1QB -->
+    <pin nombre="5" nodo="qc"/>     <!-- 1QC -->
+    <pin nombre="6" nodo="qd"/>     <!-- 1QD -->
+    <pin nombre="7" nodo="gnd"/>    <!-- GND -->
+    <pin nombre="12" nodo="vcc"/>   <!-- 2CLR, a 1: el segundo, parado -->
+    <pin nombre="13" nodo="gnd"/>   <!-- 2CLK -->
+    <pin nombre="14" nodo="vcc"/>   <!-- VCC -->
+  </componente>
+  <componente tipo="Led" id="LD1" a_vss="si" vdd="3.3" vf="1.8" r="330"><pin nombre="anodo" nodo="qd"/></componente>
+</placa>

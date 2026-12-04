@@ -1,6 +1,6 @@
 # Analizador lógico y osciloscopio de la simulación
 
-**Estado:** análisis del 04-12-2026, sin código. Compara dos maneras de
+**Estado:** análisis del 04-12-2026. **La fase A, hecha** (§10). Compara dos maneras de
 ver la simulación como en un analizador lógico o un osciloscopio digital
 —cada flanco en su nanosegundo, con zoom, cursores y disparo—, con lo que
 cambia en `mcu-sim` y en `mcu-sim-gui` y su coste (§6), y propone un camino
@@ -415,3 +415,58 @@ de la opción 2, o de un formato propio.
 En las fases de §7 entra como **B2**, detrás de `T_CAMBIOS` (B) y antes de
 las analógicas en la ventana (D): sin tramos, la fase D pintaría los
 escalones de hoy.
+
+## 10. Lo hecho: la fase A
+
+*04-12-2026.* El grabador y su salida a VCD, en `mcu-sim`:
+
+* **`parts/grabador.h`**, el `Grabador`: las sondas, resueltas contra los
+  nodos y las piezas ya montados, y el VCD. Una sonda de nodo se engancha
+  con `analog_net_if::pon_sonda` (`common/analog_net.h`): `AnalogNet::update()`
+  la llama cuando su tensión cambia más de 0,1 mV o pasa a flotar o deja de
+  flotar, lo mismo que despierta a quien espera su evento. Sin sondas, un
+  puntero nulo que mirar; **ningún invariante se mueve** (`test407`, 2225
+  con el mismo resto). Una sonda de observable se muestrea cada
+  `--sonda-periodo` ns en un proceso propio, que no existe si no hay ninguna.
+* **La línea de órdenes**: `--vcd FICHERO`, `--sonda REF[:digital|analogica[:umbral]]`
+  (repetible) y `--sonda-periodo NS`. Se llama `--vcd` y no `--ondas`, como
+  decía §3.2, porque `--ondas` ya existía: es la onda cuadrada de los relojes
+  internos. Una sonda sin `--vcd`, un `--vcd` sin sondas, un nombre que no
+  existe —en un sistema, con la pista del cualificado: «¿Querias decir
+  N/u0.PA5?»—, un observable que la pieza no tiene —con los que tiene—, un
+  tipo o un umbral que no valen y una sonda repetida son errores que dicen
+  qué hacer.
+* **El VCD**: la escala de SystemC (1 ps); cada sonda en su ámbito, partida
+  por `/` y `.`; `wire` las digitales (0, 1, `z`) y `real` las analógicas; la
+  misma pedida digital y analógica, la analógica con `_v`; los valores
+  iniciales en `$dumpvars`; y a cada instante, solo lo que ha cambiado (los
+  deltas de un mismo instante se juntan y vale el último). Sin fecha: dos
+  ejecuciones dan el mismo fichero. Se cierra al acabar, también con Ctrl-C.
+* **`placas/sondas_demo.xml`**: un reloj de 100 kHz, un 74HC393, un
+  condensador de reset y un LED, con la orden en la cabecera.
+* **`make ondas`** (`verif/ondas.py`, 39 comprobaciones, también en la
+  integración continua): `--valida`, la cabecera y los tipos, el reloj cada
+  5 µs exactos, cada salida del contador tras la bajada de la anterior con
+  el mismo retardo y la mitad de flancos, el condensador a escalones (el
+  primero, 3,3/e tras un τ), el LED muestreado siguiendo a su nodo con el
+  periodo de retraso como mucho, el umbral y el tipo, el mismo fichero dos
+  veces, un sistema con el blinky en `N/u0.PA5` cada 200 ms, y once errores.
+
+**Lo que se vio al hacerlo**, y no es del grabador:
+
+* **Un reset lento deja el contador en X.** Con τ = 100 µs, el `CLR` del
+  393 pasa entre VIL y VIH con el reloj en marcha y la cuenta se queda en X
+  (1,65 V en una sonda analógica), como en un chip de verdad. En la demo el
+  condensador suelta el reset en 1 µs, antes del primer flanco.
+* **Un condensador tras una resistencia no se entera de un cambio pequeño.**
+  Con una `Resistencia` de 10 kΩ desde un reloj, el `Condensador` no se carga:
+  su ESR (0,1 Ω) sujeta el nodo, el cambio que deja la resistencia es de
+  33 µV, por debajo de los 0,1 mV con que el nodo avisa, y el condensador, que
+  solo despierta con el evento del nodo, no vuelve a mirar. Con una fuente
+  fija desde el principio sí se carga. Va a `doc/todo.md`.
+* **Lo que deja ver un condensador también va a escalones**: su `tension` es
+  la del último paso, no la de ahora. La curva, en la fase B2 (§9).
+
+**Lo que queda para otras fases**: las sondas en el XML de la placa
+(`<sonda>`; §8.4) van con la fase C, porque `mcu-sim-build` tiene que saber
+conservarlas; FST (§8.3), si el tamaño molesta.

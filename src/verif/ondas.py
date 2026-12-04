@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+# =============================================================================
+# ondas.py — Las sondas y el fichero de ondas VCD (fase A del analizador
+# lógico, doc/analisis_analizador_logico.md; parts/grabador.h)
+#
+#   python3 verif/ondas.py --sim build/mcu-sim          (make ondas)
+#
+# Contra el mcu-sim de verdad y placas/sondas_demo.xml -un reloj de 100 kHz,
+# un 74HC393, un condensador de reset y un LED-:
+#
+#   O1  --valida dice las sondas y no escribe nada
+#   O2  el VCD: cabecera, ámbitos, tipos y valores iniciales
+#   O3  los nodos digitales, cambio a cambio: el reloj cada 5 µs, cada
+#       salida del contador tras la bajada de la anterior con el mismo
+#       retardo, y la mitad de flancos que la anterior
+#   O4  lo analógico: el condensador de reset bajando a escalones
+#   O5  los observables, muestreados: el LED sigue a su nodo con el retraso
+#       del periodo de muestreo como mucho, también con --sonda-periodo
+#   O6  el umbral y el tipo de una sonda
+#   O7  dos ejecuciones dan el mismo fichero
+#   O8  en un sistema, con el MCU: el blinky en N/u0.PA5 y su LED
+#   O9  los errores, cada uno diciendo qué hacer
+# =============================================================================
+import argparse
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+SRC = os.path.dirname(AQUI)
+DEMO = os.path.join(SRC, "placas", "sondas_demo.xml")
+SONDAS = ["ck", "qa", "qb", "qc", "qd", "clr:analogica", "CR.tension", "LD1.encendido"]
+
+n_ok = 0
+n_mal = 0
+
+
+def grupo(t):
+    print("\n== %s" % t)
+
+
+def check(c, que):
+    global n_ok, n_mal
+    if c:
+        n_ok += 1
+        print("  ok    %s" % que)
+    else:
+        n_mal += 1
+        print("  FALLO %s" % que)
+
+
+def corre(sim, args):
+    r = subprocess.run([sim] + args, cwd=SRC, capture_output=True, text=True, timeout=600)
+    return r.returncode, r.stdout, r.stderr
+
+
+def lee_vcd(ruta):
+    """{nombre completo: [(t, valor)]}, la escala, y los tipos"""
+    with open(ruta, encoding="utf-8") as f:
+        t = f.read()
+    ids, tipos, ambito = {}, {}, []
+    cuerpo = t.split("$enddefinitions $end", 1)
+    for m in re.finditer(r"\$scope module (\S+) \$end|\$upscope \$end|\$var (\w+) (\d+) (\S+) (\S+) \$end",
+                         cuerpo[0]):
+        if m.group(1):
+            ambito.append(m.group(1))
+        elif m.group(0).startswith("$upscope"):
+            ambito.pop()
+        else:
+            nombre = ".".join(ambito[1:] + [m.group(5)])
+            ids[m.group(4)] = nombre
+            tipos[nombre] = m.group(2)
+    escala = re.search(r"\$timescale (\S+) \$end", cuerpo[0]).group(1)
+    ondas = {n: [] for n in ids.values()}
+    tiempos = []
+    ahora = None
+    for linea in cuerpo[1].splitlines():
+        linea = linea.strip()
+        if not linea or linea.startswith("$"):
+            continue
+        if linea.startswith("#"):
+            ahora = int(linea[1:])
+            tiempos.append(ahora)
+        elif linea[0] in "rR":
+            v, i = linea[1:].split()
+            ondas[ids[i]].append((ahora, float(v)))
+        else:
+            ondas[ids[linea[1:]]].append((ahora, linea[0]))
+    return ondas, escala, tipos, tiempos
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument("--sim", default=os.path.join(SRC, "build", "mcu-sim"))
+    sim = os.path.abspath(a.parse_args().sim)
+    tmp = tempfile.mkdtemp(prefix="ondas_")
+    vcd = os.path.join(tmp, "d.vcd")
+    args = [DEMO, "--ms=1", "--vcd", vcd] + sum([["--sonda", s] for s in SONDAS], [])
+
+    grupo("O1 --valida dice las sondas y no escribe nada")
+    rc, out, err = corre(sim, args + ["--valida"])
+    check(rc == 0 and out.count("[sonda] ") == 8 and not os.path.exists(vcd),
+          "las ocho sondas dichas, y ningun fichero")
+    check("[sonda] ck: nodo ck, digital, umbral 1.65 V" in out and
+          "[sonda] clr: nodo clr, analogica, en V" in out and
+          "[sonda] CR.tension: observable tension de CR, analogica, en V, muestreado cada 1000 ns" in out and
+          "[sonda] LD1.encendido: observable encendido de LD1, digital, umbral 0.5, muestreado cada 1000 ns" in out,
+          "cada una, con lo que es: nodo u observable, digital con su umbral o analogica")
+
+    grupo("O2 El VCD: cabecera, ambitos, tipos y valores iniciales")
+    rc, out, err = corre(sim, args)
+    check(rc == 0 and "ondas: 8 sondas a %s" % vcd in out and re.search(r"ondas: \d+ cambios en", out),
+          "simula, y dice cuantas sondas y cuantos cambios")
+    ondas, escala, tipos, tiempos = lee_vcd(vcd)
+    check(escala == "1ps", "la escala, la de SystemC: 1 ps (%s)" % escala)
+    check(tipos == {"ck": "wire", "qa": "wire", "qb": "wire", "qc": "wire", "qd": "wire", "clr": "real",
+                    "CR.tension": "real", "LD1.encendido": "wire"},
+          "cada sonda en su ambito (CR > tension) y con su tipo: wire las digitales, real las analogicas")
+    check(all(o and o[0][0] == 0 for o in ondas.values()), "todas con su valor inicial en #0 ($dumpvars)")
+    check(ondas["qa"][0][1] == "z" and abs(ondas["clr"][0][1] - 3.3) < 0.01,
+          "en el instante 0, el chip sin alimentar flota (z) y el condensador esta a 3,3 V")
+    check(tiempos == sorted(set(tiempos)) and tiempos[-1] >= 10 ** 9,
+          "los instantes, crecientes y sin repetir, hasta el final (1 ms)")
+    check(all(o[k][1] != o[k - 1][1] for o in ondas.values() for k in range(1, len(o))),
+          "cada sonda, solo cuando cambia")
+
+    grupo("O3 Los nodos digitales, cambio a cambio")
+    ck = ondas["ck"]
+    flancos = [t for t, v in ck[1:]]
+    check(flancos[0] == 5 * 10 ** 6 and all(b - a == 5 * 10 ** 6 for a, b in zip(flancos, flancos[1:])),
+          "el reloj de 100 kHz: un flanco cada 5 us exactos, el primero a los 5 us")
+    bajadas = [t for t, v in ck if v == "0" and t > 0]
+
+    def retardos(sal, de_bajada):
+        r = []
+        for t, v in ondas[sal]:
+            antes = [b for b in de_bajada if b < t]
+            if t > 0 and v in "01" and antes:
+                r.append(t - antes[-1])
+        return r
+
+    suelta = [t for t, v in ondas["qa"] if v in "01" and t > 0 and v == "1"][0]
+    ra = [d for d in retardos("qa", bajadas) if d < 5 * 10 ** 6]
+    da = [t for t, v in ondas["qa"] if v in "01" and t >= suelta]
+    check(len(set(ra[1:])) == 1 and 0 < ra[1] < 10 ** 6,
+          "qa cambia tras cada bajada del reloj, siempre con el mismo retardo (%s ps)" % (ra[1] if ra[1:] else "?"))
+    for ant, sal in (("qa", "qb"), ("qb", "qc"), ("qc", "qd")):
+        b_ant = [t for t, v in ondas[ant] if v == "0" and t > 0]
+        r = retardos(sal, b_ant)
+        n_ant = len([t for t, v in ondas[ant] if t >= suelta])
+        n_sal = len([t for t, v in ondas[sal] if t >= suelta])
+        check(r and all(0 < d < 10 ** 6 for d in r) and abs(n_ant - 2 * n_sal) <= 2,
+              "%s cambia tras cada bajada de %s, con el retardo del chip, y la mitad de veces (%d y %d)"
+              % (sal, ant, n_sal, n_ant))
+    check(len(da) > 80, "qa: %d flancos en 1 ms, desde que se suelta el reset" % len(da))
+
+    grupo("O4 Lo analogico: el condensador de reset")
+    clr = [v for t, v in ondas["clr"]]
+    tc = [v for t, v in ondas["CR.tension"]]
+    check(all(b < a for a, b in zip(clr, clr[1:])) and clr[-1] < 0.01,
+          "clr baja, y solo baja, de 3,3 V a casi 0 (%d escalones)" % len(clr))
+    pasos = [t for t, v in ondas["clr"][1:]]
+    check(pasos and all(abs((b - a) - 10 ** 6) < 10 ** 4 for a, b in zip(pasos[:4], pasos[1:5])),
+          "a escalones de 1 us: el condensador pone el nodo al dia cada tau/5, y cada 1 us como poco")
+    check(abs(clr[1] / clr[0] - 0.3679) < 0.005,
+          "el primero, tras un tau (1 us): de 3,3 V a 3,3/e (%.3f V)" % clr[1])
+    check(len(tc) > 5 and all(b < a for a, b in zip(tc, tc[1:])),
+          "CR.tension, muestreada, tambien baja (y tambien a escalones: la curva es la fase B2)")
+
+
+    grupo("O5 Los observables, muestreados")
+
+    def sigue(o_obs, o_nodo, margen):
+        # Los cambios del nodo entre 0 y 1 (de z a 0 al encender no lo es)
+        cambios, previo = [], o_obs[0][1] if o_obs else None
+        for t, v in o_nodo:
+            if t > 0 and v in "01" and v != previo:
+                cambios.append((t, v))
+                previo = v
+        obs = [(t, v) for t, v in o_obs if t > 0]
+        if len(cambios) != len(obs):
+            return False, "%d cambios del nodo y %d del observable" % (len(cambios), len(obs))
+        for (tn, vn), (to, vo) in zip(cambios, obs):
+            if vn != vo or not (0 <= to - tn <= margen):
+                return False, "el nodo a %s en %d y el LED en %d" % (vn, tn, to)
+        return True, "%d cambios" % len(obs)
+
+    ok, que = sigue(ondas["LD1.encendido"], ondas["qd"], 10 ** 6)
+    check(ok, "LD1.encendido sigue a qd con 1 us de retraso como mucho, el periodo de muestreo (%s)" % que)
+    vcd2 = os.path.join(tmp, "p.vcd")
+    rc, out, err = corre(sim, [DEMO, "--ms=1", "--vcd", vcd2, "--sonda", "qd", "--sonda", "LD1.encendido",
+                               "--sonda-periodo", "100"])
+    o2 = lee_vcd(vcd2)[0] if rc == 0 else {}
+    ok, que = sigue(o2.get("LD1.encendido", []), o2.get("qd", []), 10 ** 5) if o2 else (False, out + err)
+    check(ok and "muestreado cada 100 ns" in out, "con --sonda-periodo 100, con 100 ns como mucho (%s)" % que)
+
+    grupo("O6 El umbral y el tipo de una sonda")
+    vcd3 = os.path.join(tmp, "u.vcd")
+    rc, out, err = corre(sim, [DEMO, "--ms=1", "--vcd", vcd3, "--sonda", "qa:digital:3.5",
+                               "--sonda", "ck:analogica"])
+    o3, _, t3, _ = lee_vcd(vcd3) if rc == 0 else ({}, "", {}, [])
+    check(rc == 0 and [v for t, v in o3.get("qa", []) if v in "01"] == ["0"],
+          "qa con umbral 3,5 V: una salida de 3,3 V nunca llega, y se queda en 0")
+    check(t3.get("ck") == "real" and sorted(set(round(v, 3) for t, v in o3["ck"])) == [0.0, 3.3] if o3 else False,
+          "ck:analogica, en voltios: 0 y 3,3")
+    vcd4 = os.path.join(tmp, "dos.vcd")
+    rc, out, err = corre(sim, [DEMO, "--ms=0.1", "--vcd", vcd4, "--sonda", "qa", "--sonda", "qa:analogica"])
+    o4, _, t4, _ = lee_vcd(vcd4) if rc == 0 else ({}, "", {}, [])
+    check(t4 == {"qa": "wire", "qa_v": "real"}, "la misma, digital y analogica: la analogica, con _v (%s)" % t4)
+
+    grupo("O7 Dos ejecuciones dan el mismo fichero")
+    vcd5 = os.path.join(tmp, "otra.vcd")
+    rc, out, err = corre(sim, [DEMO, "--ms=1", "--vcd", vcd5] + sum([["--sonda", s] for s in SONDAS], []))
+    with open(vcd, "rb") as f1, open(vcd5, "rb") as f2:
+        check(rc == 0 and f1.read().replace(vcd.encode(), b"") == f2.read().replace(vcd5.encode(), b""),
+              "byte a byte: sin fecha en la cabecera")
+
+    grupo("O8 En un sistema, con el MCU")
+    vcd6 = os.path.join(tmp, "n.vcd")
+    rc, out, err = corre(sim, ["placas/nucleo_y_shield.xml", "--ms=450", "--vcd", vcd6,
+                               "--sonda", "N/u0.PA5", "--sonda", "N/LD2.encendido",
+                               "--sonda", "S/LD_D13.corriente", "--sonda-periodo", "10000"])
+    o6, _, t6, _ = lee_vcd(vcd6) if rc == 0 else ({}, "", {}, [])
+    pa5 = [(t, v) for t, v in o6.get("N.u0.PA5", []) if t > 0]
+    sube = [t for t, v in pa5 if v == "1"]
+    check(t6 == {"N.u0.PA5": "wire", "N.LD2.encendido": "wire", "S.LD_D13.corriente": "real"},
+          "las placas y el chip, en sus ambitos: N > u0 > PA5")
+    check(len(sube) >= 2 and all(abs((b - a) - 2 * 10 ** 11) < 10 ** 8 for a, b in zip(sube, sube[1:])),
+          "el blinky en PA5: sube cada 200 ms")
+    check(len([1 for t, v in o6.get("S.LD_D13.corriente", []) if v > 3.0]) >= 2,
+          "y el LED del shield, en la otra placa, da sus 3 mA cada vez")
+
+    grupo("O9 Los errores, cada uno diciendo que hacer")
+    for a2, debe, que in (
+            ([DEMO, "--sonda", "ck"], "--sonda sin --vcd", "una sonda sin fichero"),
+            ([DEMO, "--vcd", os.path.join(tmp, "x.vcd")], "sin ninguna --sonda no hay nada que grabar",
+             "un fichero sin sondas"),
+            ([DEMO, "--vcd", os.path.join(tmp, "x.vcd"), "--sonda", "nada"],
+             "--sonda nada: no es un nodo de la placa, ni el observable de una pieza", "una que no existe"),
+            ([DEMO, "--vcd", os.path.join(tmp, "x.vcd"), "--sonda", "LD1.brillo"],
+             "la pieza LD1 no deja ver 'brillo'. Deja ver: encendido", "un observable que la pieza no tiene"),
+            ([DEMO, "--vcd", os.path.join(tmp, "x.vcd"), "--sonda", "ck:rara"],
+             "el tipo es digital o analogica", "un tipo que no existe"),
+            ([DEMO, "--vcd", os.path.join(tmp, "x.vcd"), "--sonda", "ck:analogica:2"],
+             "una sonda analogica no tiene umbral", "un umbral en una analogica"),
+            ([DEMO, "--vcd", os.path.join(tmp, "x.vcd"), "--sonda", "ck:digital:alto"],
+             "el umbral es un numero, en voltios", "un umbral que no es un numero"),
+            ([DEMO, "--vcd", os.path.join(tmp, "x.vcd"), "--sonda", "ck", "--sonda", "ck"],
+             "--sonda ck: esta dos veces", "la misma dos veces"),
+            ([DEMO, "--vcd", os.path.join(tmp, "x.vcd"), "--sonda", "ck", "--sonda-periodo", "0"],
+             "--sonda-periodo: '0' no vale", "un periodo de 0 ns"),
+            ([DEMO, "--vcd", os.path.join(tmp, "no", "existe", "x.vcd"), "--sonda", "ck"],
+             "no se puede escribir", "un fichero que no se puede escribir"),
+            (["placas/nucleo_y_shield.xml", "--vcd", os.path.join(tmp, "x.vcd"), "--sonda", "PA5"],
+             "¿Querias decir N/u0.PA5?", "en un sistema, un pin sin su placa: dice cual")):
+        rc, out, err = corre(sim, a2)
+        check(rc != 0 and debe in out + err, "%s: %s" % (que, debe))
+
+    print("\nTOTAL: %d comprobaciones, %d fallos" % (n_ok + n_mal, n_mal))
+    sys.exit(1 if n_mal else 0)
+
+
+if __name__ == "__main__":
+    main()

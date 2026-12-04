@@ -73,6 +73,17 @@ struct SalidaCorriente {
     int polo = 0;            // +1: por aquí sale la consigna; -1: por aquí vuelve
 };
 
+// UNA SONDA EN EL NODO (fase A del analizador lógico,
+// doc/analisis_analizador_logico.md): quien quiere saber de CADA cambio, con
+// su instante exacto, y no solo del valor cuando lo mira. El nodo la llama
+// desde `update()`, cuando su tensión cambia más de 0,1 mV o pasa a flotar o
+// deja de flotar: lo mismo que despierta a quien espera su evento. Solo lee.
+class sonda_nodo_if {
+public:
+    virtual ~sonda_nodo_if() {}
+    virtual void cambia(float v, bool flotante) = 0;
+};
+
 class analog_net_if : virtual public sc_core::sc_interface {
 public:
     virtual int   register_driver(const char* name)            = 0;
@@ -103,6 +114,8 @@ public:
         return ninguna;
     }
     virtual void declara_salida_corriente(const SalidaCorriente&) {}
+    // La sonda del nodo: una o ninguna (el grabador reparte entre las suyas)
+    virtual void pon_sonda(sonda_nodo_if*) {}
 };
 
 class AnalogNet : public sc_core::sc_prim_channel, public analog_net_if {
@@ -181,8 +194,11 @@ protected:
         if (std::fabs(v - v_pin_) > 1e-4f || fl != float_prev_) {
             v_pin_ = v; float_prev_ = fl;
             ev_.notify(sc_core::SC_ZERO_TIME);
+            if (sonda_) sonda_->cambia(v, fl);
         }
     }
+public:
+    void pon_sonda(sonda_nodo_if* s) override { sonda_ = s; }
 
 private:
     double reloj_hz_ = 0.0;
@@ -192,6 +208,7 @@ private:
     double            g_tot_ = 0.0;
     bool              float_prev_ = true;
     sc_core::sc_event ev_;
+    sonda_nodo_if*    sonda_ = nullptr;   // sin sonda: una comprobación y nada más
 };
 
 } // namespace stm32

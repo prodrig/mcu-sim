@@ -142,6 +142,7 @@
 #include "../parts/frontera_gui.h"
 #include "../parts/enlace_gui.h"
 #include "../parts/exporta_piezas.h"
+#include "../parts/grabador.h"
 #include "exporta_mcu.h"
 #include "../soc/stm32f4_mcu.h"
 #include "../soc/stm32f446.h"
@@ -193,6 +194,12 @@ static bool        g_ms_dado = false;
 static bool        g_sin_fin = false;
 static bool        g_solo_valida = false;
 static bool        g_netlist = false;      // --netlist: --valida, y el volcado
+// `--vcd FICHERO`, `--sonda REF[:tipo[:umbral]]` y `--sonda-periodo NS`: las
+// sondas y su fichero de ondas (parts/grabador.h, fase A del analizador
+// logico, doc/analisis_analizador_logico.md)
+static std::string g_vcd;
+static std::vector<std::string> g_sondas;
+static double      g_sonda_periodo_ns = 1000.0;
 // `--espera-terminal` (P-14, fase D7): no arrancar el MCU hasta que haya un
 // terminal en cada puente serie por red. Sin esto, lo primero que imprime un
 // firmware -el saludo- sale cuando todavia no hay nadie y se descarta (D-6).
@@ -405,6 +412,9 @@ SC_MODULE(Sim) {
     // Y el enlace que atiende la conexion con la simulacion en marcha (fase
     // 4): lo mismo, construido siempre y quieto hasta que el saludo lo active.
     stm32::gui::EnlaceGui   enlace{"enlace", frontera};
+    // Las sondas: construido siempre, como la frontera; sin --sonda su
+    // proceso acaba en cuanto empieza y no engancha ningun nodo
+    stm32::Grabador grabador{"grabador"};
     // Los avisos de la placa -lo electrico y los puentes serie-, para la
     // ventana: los ve antes de pulsar «arranca», que es cuando ahorran tiempo.
     std::vector<std::string> avisos_placa;
@@ -739,6 +749,7 @@ SC_MODULE(Sim) {
             std::printf("  revision%s%s: %s\n", r.first.empty() ? "" : " de ",
                         r.first.c_str(), r.second.c_str());
         lee_dibujos();
+        prepara_sondas();
         // Sin MCU, sin ventana y sin --valida, simular es ver pasar el tiempo
         // sin que nada lo mueva: se dice, por si era un <mcu> olvidado que el
         // nombre de los nodos no ha delatado.
@@ -876,14 +887,50 @@ SC_MODULE(Sim) {
             std::printf("  contenido de %s (%s): %s%s\n", mm.id.c_str(), mm.nv->describe_nv().c_str(),
                         mm.ruta.c_str(), existe_fichero(mm.ruta) ? "" : ", que aun no existe: se "
                         "creara al acabar");
-        // Ctrl-C o SIGTERM acaban la simulacion en orden, para guardarlas
-        if (!memorias.empty() && !g_solo_valida) {
+        // Ctrl-C o SIGTERM acaban la simulacion en orden, para guardarlas (y
+        // para cerrar bien el fichero de ondas)
+        if ((!memorias.empty() || grabador.abierto()) && !g_solo_valida) {
             std::signal(SIGINT, al_recibir_senal);
 #ifdef SIGTERM
             std::signal(SIGTERM, al_recibir_senal);
 #endif
             SC_THREAD(vigila_senal);
         }
+    }
+    // -----------------------------------------------------------------------
+    // Las sondas (--sonda) y su fichero de ondas (--vcd): se resuelven contra
+    // los nodos y las piezas ya montados, se dicen, y con --vcd se enganchan
+    // y se abre el fichero. Con --valida solo se comprueban
+    // -----------------------------------------------------------------------
+    void prepara_sondas() {
+        if (g_sondas.empty()) {
+            if (!g_vcd.empty() && !g_solo_valida)
+                muere("--vcd " + g_vcd + ": sin ninguna --sonda no hay nada que grabar. Se piden "
+                      "como --sonda PA5 (un nodo) o --sonda LD1.encendido (lo que deja ver una pieza)");
+            return;
+        }
+        grabador.periodo(g_sonda_periodo_ns);
+        for (const std::string& q : g_sondas) {
+            const std::string e = grabador.anade(q, nodos, placa);
+            if (!e.empty()) muere(e);
+        }
+        for (const stm32::Grabador::Sonda& so : grabador.sondas())
+            std::printf("  [sonda] %s\n", grabador.describe(so).c_str());
+        if (g_solo_valida) return;
+        if (g_vcd.empty())
+            muere("--sonda sin --vcd: las sondas se graban en un fichero de ondas, como en "
+                  "--vcd ondas.vcd");
+        const std::string e = grabador.abre(g_vcd, g_nombre);
+        if (!e.empty()) muere(e);
+        std::printf("  ondas: %u sondas a %s\n", unsigned(grabador.sondas().size()), g_vcd.c_str());
+        std::fflush(stdout);
+    }
+    void cierra_ondas() {
+        if (!grabador.abierto()) return;
+        const std::string r = grabador.ruta();
+        grabador.cierra();
+        std::printf("ondas: %llu cambios en %s\n", grabador.cambios(), r.c_str());
+        std::fflush(stdout);
     }
     // Un milisegundo simulado tras otro, mirando si ha llegado una senal
     void vigila_senal() {
@@ -2413,6 +2460,14 @@ static const OpcionCli OPCIONES[] = {
      "solo comprueba la placa, sin simular"},
     {"--ondas", "bandera", "", "", "", "", false, true, "",
      "con la onda cuadrada de los relojes internos"},
+    {"--vcd", "valor", "fichero", "", "", "", false, true, "ondas.vcd",
+     "graba las --sonda en un fichero de ondas VCD, cada cambio en su instante, para "
+     "GTKWave, Surfer o PulseView"},
+    {"--sonda", "valor", "texto", "", "", "", true, true, "PD12",
+     "una sonda para --vcd: un nodo (PA5, N/u0.PA5, S/J5.3) o lo que deja ver una pieza "
+     "(LD1.encendido), como REF[:digital|analogica[:umbral]]"},
+    {"--sonda-periodo", "valor", "numero", "1000", "ns", "", false, true, "1000",
+     "cada cuanto se muestrean las sondas de observable (las de nodo graban cada cambio)"},
     {"--gdb", "bandera", "", "", "", "gdb", false, true, "",
      "stub de GDB por los pines SWD"},
     {"--gdb-dap", "bandera", "", "", "", "gdb", false, true, "",
@@ -2676,6 +2731,35 @@ int sc_main(int argc, char** argv) {
         else if (a == "--espera-terminal") g_espera_terminal = true;
         else if (a == "--ondas") g_ondas = true;
         else if (a == "--traza-gdb") g_traza_gdb = true;
+        // `--vcd FICHERO`, `--sonda REF[:tipo[:umbral]]` (repetible) y
+        // `--sonda-periodo NS` (parts/grabador.h)
+        else if (a == "--vcd" || a.rfind("--vcd=", 0) == 0 ||
+                 a == "--sonda" || a.rfind("--sonda=", 0) == 0 ||
+                 a == "--sonda-periodo" || a.rfind("--sonda-periodo=", 0) == 0) {
+            const std::string op = a.substr(0, a.find('='));
+            std::string v;
+            if (a.size() > op.size()) v = a.substr(op.size() + 1);
+            else if (i + 1 < argc && argv[i + 1][0] != '-') v = argv[++i];
+            if (v.empty()) {
+                std::fprintf(stderr, "%s: falta %s\n", op.c_str(),
+                             op == "--vcd" ? "el fichero, como en --vcd ondas.vcd"
+                             : op == "--sonda" ? "la sonda, como en --sonda PA5 o --sonda LD1.encendido"
+                                               : "el periodo en ns, como en --sonda-periodo 1000");
+                return 1;
+            }
+            if (op == "--vcd") g_vcd = v;
+            else if (op == "--sonda") g_sondas.push_back(v);
+            else {
+                char* fin = nullptr;
+                const double ns = std::strtod(v.c_str(), &fin);
+                if (!fin || *fin || !(ns >= 1.0)) {
+                    std::fprintf(stderr, "--sonda-periodo: '%s' no vale; es el periodo con que se "
+                                 "muestrean las sondas de observable, en ns (1 como poco)\n", v.c_str());
+                    return 1;
+                }
+                g_sonda_periodo_ns = ns;
+            }
+        }
         else if (a == "--verbose") stm32::verbose() = true;
         else if (a == "--argumentos") return vuelca_argumentos();
         // `-v` y `--version`, como `mcu-sim-gui` (QCommandLineParser::
@@ -3064,6 +3148,12 @@ int sc_main(int argc, char** argv) {
                 "                                en XML, para mcu-sim-gui\n"
                 "     sim placa.xml --ms=2       tiempo simulado (global: hay un\n"
                 "                                solo reloj por muchos chips)\n"
+                "     sim placa.xml --vcd ondas.vcd --sonda PA5 --sonda LD1.encendido\n"
+                "                                graba cada cambio de esas sondas en un\n"
+                "                                fichero de ondas (GTKWave, PulseView):\n"
+                "                                un nodo, digital -umbral 1,65 V- o con\n"
+                "                                :analogica; o lo que deja ver una pieza,\n"
+                "                                muestreado cada --sonda-periodo ns (1000)\n"
                 "     sim placa.xml --verbose    con los avisos por la consola (stderr):\n"
                 "                                lo declarado y no modelado de cada MCU\n"
                 "                                ([ojo]), las erratas, los conflictos\n"
@@ -3182,6 +3272,8 @@ int sc_main(int argc, char** argv) {
         if (r >= 0) return r;
     }
     sc_start();
+    // El fichero de ondas, cerrado con su instante final
+    s.cierra_ondas();
     // Las memorias con `contenido`, a sus ficheros: antes de despedirse de la
     // ventana, que puede lanzar otra simulacion en cuanto lo sepa
     s.guarda_memorias();
