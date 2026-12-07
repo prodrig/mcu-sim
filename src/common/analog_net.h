@@ -100,6 +100,13 @@ public:
     // abierto que propaga el cero de un pin a los demás sin realimentarse.
     virtual float voltage_excluding(int id, bool& floating_out) const = 0;
     virtual const sc_core::sc_event& value_changed_event() const = 0;
+    // CAMBIAN LOS DRIVERS: cada vez que cambia el Thévenin de alguno de los
+    // drivers del nodo, SIN el umbral de 0,1 mV de value_changed_event(). Lo
+    // necesita quien sujeta el nodo con poca resistencia y tiene que enterarse
+    // de lo de fuera aunque apenas mueva la tensión: un condensador de 0,1 ohm
+    // tras una resistencia de 10 kohm ve moverse su nodo unos microvoltios
+    // (doc/todo.md, P-25). Por omisión, el de la tensión.
+    virtual const sc_core::sc_event& drivers_changed_event() const { return value_changed_event(); }
     // UN RELOJ SIN ONDA (fase S1 del F303). Una fuente de reloj puede DECIR
     // su frecuencia en el nodo en vez de dar sus flancos: es el `ExtClock` con
     // onda="no", que hace el mismo trabajo para un oscilador en modo bypass
@@ -180,6 +187,7 @@ public:
     // sirve al encapsulado para acumular el consumo por VDD/VSS [IR, §2.4].
     float abs_current(int id) const { return std::fabs(current(id)); }
     const sc_core::sc_event& value_changed_event() const override { return ev_; }
+    const sc_core::sc_event& drivers_changed_event() const override { return ev_drv_; }
 
 protected:
     void update() override {
@@ -187,6 +195,12 @@ protected:
         double num = 0.0, den = 0.0;
         for (const AnalogDrive& d : drv_) { num += d.v_drv / d.r_out; den += 1.0 / d.r_out; }
         g_tot_ = den;
+        // Los drivers han cambiado (el Thévenin del conjunto), aunque la
+        // tensión no se mueva lo bastante para avisar: P-25 de doc/todo.md
+        if (num != num_prev_ || den != den_prev_) {
+            num_prev_ = num; den_prev_ = den;
+            ev_drv_.notify(sc_core::SC_ZERO_TIME);
+        }
         // Un nodo sin ningún driver que lo sujete queda flotante: su tensión no
         // está definida; se conserva la última resuelta para no inventar un 0 V.
         const float v = (den >= G_FLOAT) ? static_cast<float>(num / den) : v_pin_;
@@ -208,6 +222,8 @@ private:
     double            g_tot_ = 0.0;
     bool              float_prev_ = true;
     sc_core::sc_event ev_;
+    sc_core::sc_event ev_drv_;            // drivers_changed_event(), sin umbral
+    double            num_prev_ = 0.0, den_prev_ = 0.0;
     sonda_nodo_if*    sonda_ = nullptr;   // sin sonda: una comprobación y nada más
 };
 

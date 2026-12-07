@@ -109,9 +109,16 @@ private:
         }
     }
     void vigila() {
+        // Lo despiertan los DRIVERS de sus nodos, no solo su tensión: con su
+        // ESR de 0,1 ohm sujeta el nodo, y una resistencia de fuera que cambia
+        // lo mueve microvoltios, por debajo del umbral de value_changed_event()
+        // (doc/todo.md, P-25). Su propio set_drive también lo despierta: vuelve
+        // a mirar fuera, ve lo mismo y se vuelve a dormir.
         sc_core::sc_event_or_list l;
         l |= mas_->value_changed_event();
         l |= menos_->value_changed_event();
+        l |= mas_->drivers_changed_event();
+        l |= menos_->drivers_changed_event();
         l |= evento_conexion();
         t0_ = ahora();
         for (;;) {

@@ -3,7 +3,7 @@
      La genera mcu-sim con su opcion exporta-piezas: no se edita a mano,
      se regenera con `make biblioteca` (doc/analisis_build.md, B1). -->
 <pieza tipo="Condensador" version="1">
-  <resumen>EL CONDENSADOR DEL BUS de una maquina: la energia que devuelve un motor al frenar va a parar aqui si la fuente no la absorbe (absorbe=&quot;no&quot;), y su tension sube. Integra su carga, exacta entre dos cambios del nodo, tras su resistencia serie (ESR); por encima de v_max avisa: se hincha o revienta.</resumen>
+  <resumen>EL CONDENSADOR DEL BUS de una maquina: la energia que devuelve un motor al frenar va a parar aqui si la fuente no la absorbe (absorbe=&quot;no&quot;), y su tension sube. Integra su carga, exacta entre dos cambios del nodo, tras su resistencia serie (ESR); por encima de v_max avisa: se hincha o revienta. Se entera de lo de fuera aunque mueva su nodo microvoltios: un reloj tras 10 kohm, un pull-up al soltar un pulsador.</resumen>
   <terminales>
     <grupo fila="mas, menos" cuando="obligatorios">
       <terminal nombre="mas"/>

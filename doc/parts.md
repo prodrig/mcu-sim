@@ -3429,7 +3429,13 @@ sube.
 hay en el nodo sin él es otro Thevenin {vx, rx}, y mientras no cambia la
 tensión va hacia vx con τ = (rx + ESR)·C, exacto para cualquier paso. Se pone
 al día en cada cambio del nodo y, mientras le queda camino, cada τ/5 como mucho
-y cada milisegundo como poco. En equilibrio no cuesta nada.
+y cada milisegundo como poco. En equilibrio no cuesta nada. **Lo despiertan
+los drivers de su nodo, no solo su tensión** (`drivers_changed_event()` de
+`common/analog_net.h`): con su ESR de 0,1 Ω sujeta el nodo, y una resistencia
+de fuera que cambia —un reloj por 10 kΩ, un pull-up cuando se suelta el
+pulsador— lo mueve microvoltios, por debajo del umbral de 0,1 mV con que el
+nodo avisa. Hasta el 07-12-2026 no se enteraba y se quedaba donde estaba
+(`doc/todo.md`, P-25).
 
 **La protección de sobretensión** del `ControladorMotor`, `v_sobretension` —un
 10 % sobre su tensión máxima, 52,8 V en uno de 48—: corta el puente en el

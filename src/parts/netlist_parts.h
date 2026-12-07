@@ -1711,7 +1711,9 @@ REGISTRA_PARTE(Condensador,
     Ayuda("EL CONDENSADOR DEL BUS de una maquina: la energia que devuelve un motor al "
           "frenar va a parar aqui si la fuente no la absorbe (absorbe=\"no\"), y su "
           "tension sube. Integra su carga, exacta entre dos cambios del nodo, tras su "
-          "resistencia serie (ESR); por encima de v_max avisa: se hincha o revienta.")
+          "resistencia serie (ESR); por encima de v_max avisa: se hincha o revienta. "
+          "Se entera de lo de fuera aunque mueva su nodo microvoltios: un reloj "
+          "tras 10 kohm, un pull-up al soltar un pulsador.")
       .ejemplo("<componente tipo=\"Condensador\" id=\"CBUS\" c_uf=\"2200\" v_max=\"63\">\n"
                "  <pin nombre=\"mas\" nodo=\"BUS\"/> <pin nombre=\"menos\" nodo=\"GND\"/>\n"
                "</componente>")

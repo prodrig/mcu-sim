@@ -20,6 +20,9 @@
 #   O7  dos ejecuciones dan el mismo fichero
 #   O8  en un sistema, con el MCU: el blinky en N/u0.PA5 y su LED
 #   O9  los errores, cada uno diciendo qué hacer
+#   O10 P-25 (doc/todo.md): un condensador se entera de lo de fuera aunque
+#       su nodo apenas se mueva -un reloj por una resistencia, un pulsador
+#       que se suelta-, visto con las sondas
 # =============================================================================
 import argparse
 import os
@@ -89,6 +92,43 @@ def lee_vcd(ruta):
         else:
             ondas[ids[linea[1:]]].append((ahora, linea[0]))
     return ondas, escala, tipos, tiempos
+
+
+RC_RELOJ = """<placa nombre="p25">
+  <nodo id="ck" bus="si"/><nodo id="gnd" bus="si"/><nodo id="c"/>
+  <componente tipo="Gnd" id="G1"><pin nombre="pin" nodo="gnd"/></componente>
+  <componente tipo="ExtClock" id="OSC" hz="1000"><pin nombre="out" nodo="ck"/></componente>
+  <componente tipo="Resistencia" id="R1" r="%s"><pin nombre="a" nodo="ck"/><pin nombre="b" nodo="c"/></componente>
+  <componente tipo="Condensador" id="C1" c_uf="0.01" v_max="16"><pin nombre="mas" nodo="c"/><pin nombre="menos" nodo="gnd"/></componente>
+</placa>
+"""
+
+
+def pulsa_sr(sim, vcd):
+    """placas/logica_contador7.xml con SR pulsado de 60 a 70 ms por la ventana,
+    grabando B/mr y la tension de B/CR. (rc, salida)"""
+    sys.path.insert(0, os.path.join(AQUI, "gui"))
+    from ventana import Ventana, arranca, termina, saludo_hasta_listo, ordenes, arranque
+    from sin_mcu import piezas, hasta_fin
+    ms = 1000000
+    v = Ventana()
+    p = arranca(sim, [os.path.join(SRC, "placas", "logica_contador7.xml"), "--ms=120", "--vcd", vcd,
+                      "--sonda", "B/mr:analogica", "--sonda", "B/CR.tension",
+                      "--sonda-periodo", "100000"], v.puerto)
+    try:
+        if not v.acepta():
+            return 1, ""
+        _, _, cat, _ = saludo_hasta_listo(v)
+        b = piezas(cat)["B/SR"]
+        ordenes(v, [(60 * ms, b[0], b[1]["pulsar"], 1.0), (10 * ms, b[0], b[1]["pulsar"], 0.0)])
+        arranque(v)
+        hasta_fin(v)
+        rc, out, _ = termina(p)
+    finally:
+        if p.poll() is None:
+            p.kill()
+        v.cierra()
+    return rc, out
 
 
 def main():
@@ -257,6 +297,29 @@ def main():
              "¿Querias decir N/u0.PA5?", "en un sistema, un pin sin su placa: dice cual")):
         rc, out, err = corre(sim, a2)
         check(rc != 0 and debe in out + err, "%s: %s" % (que, debe))
+
+    grupo("O10 P-25: el condensador se entera de lo de fuera aunque su nodo apenas se mueva")
+    for r, que in (("10000", "10 kohm"), ("3300", "3,3 kohm, la frontera de antes")):
+        f = os.path.join(tmp, "rc%s.xml" % r)
+        with open(f, "w", encoding="utf-8") as fh:
+            fh.write(RC_RELOJ % r)
+        vr = os.path.join(tmp, "rc%s.vcd" % r)
+        rc, out, err = corre(sim, [f, "--ms=3", "--vcd", vr, "--sonda", "c:analogica", "--sonda", "C1.tension"])
+        o, _, _, _ = lee_vcd(vr) if rc == 0 else ({}, "", {}, [])
+        pico = max([v for t, v in o.get("C1.tension", [])] or [0])
+        check(pico > 3.2 and len(o.get("c", [])) > 20,
+              "un reloj de 0 a 3,3 V por %s carga el condensador: %.2f V, %d cambios en c "
+              "(antes, 0 V: el nodo se movia microvoltios y no lo despertaba)"
+              % (que, pico, len(o.get("c", []))))
+    vr = os.path.join(tmp, "c7.vcd")
+    rc, out = pulsa_sr(sim, vr)
+    o, _, _, _ = lee_vcd(vr) if rc == 0 else ({}, "", {}, [])
+    mr = o.get("B.mr", [])
+    antes = [v for t, v in mr if 60 * 10 ** 9 <= t < 70 * 10 ** 9]
+    luego = [v for t, v in mr if t >= 110 * 10 ** 9] or [v for t, v in mr][-1:]
+    check(antes and max(antes) > 4.9 and luego and luego[-1] < 0.1,
+          "logica_contador7.xml: con SR pulsado de 60 a 70 ms MR sube a 5 V, y al soltarlo RR descarga "
+          "CR y MR vuelve a 0 (%.2f V; antes, 4,99 V para siempre)" % (luego[-1] if luego else -1))
 
     print("\nTOTAL: %d comprobaciones, %d fallos" % (n_ok + n_mal, n_mal))
     sys.exit(1 if n_mal else 0)

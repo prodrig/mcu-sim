@@ -1353,9 +1353,10 @@ ventana interpole (fase B2, 6-11 días más). Nueve decisiones pendientes
 
 ### P-25 — Un condensador no se entera de lo que cambia fuera si su nodo apenas se mueve
 
-**Abierto.** Visto al hacer la fase A del analizador lógico
+**Hecho** (07-12-2026) con el arreglo 1: `drivers_changed_event()` (abajo,
+«Lo que se hizo»). Visto al hacer la fase A del analizador lógico
 (`doc/analisis_analizador_logico.md` §10); explicado y medido con sondas
-el 07-12-2026.
+el 07-12-2026. Lo que sigue es cómo era.
 
 **En una frase.** Un `Condensador` dormido solo despierta cuando la
 TENSIÓN de su nodo cambia más de 0,1 mV; pero es él quien sujeta esa
@@ -1483,10 +1484,35 @@ mucho τ/5 o 1 ms después: un retraso, no un cuelgue.
    10 kΩ y saltos de 3,3 o 5 V (medido en los tres ejemplos). Frente a
    10 kΩ, 1 Ω cambia τ en un 0,01 %.
 
-**Cómo se comprobaría**: los tres ejemplos como pruebas, con sondas en el
-nodo y en la `tension` del condensador —el reloj por la resistencia en
-`make ondas`, y el pulsador que se suelta en `make gui-sin-mcu`—, y C24
-pulsando también SR.
+#### Lo que se hizo
+
+El arreglo 1, el 07-12-2026:
+
+* **`analog_net_if::drivers_changed_event()`** (`common/analog_net.h`):
+  `AnalogNet::update()` lo notifica cada vez que cambia el Thévenin del
+  conjunto de sus drivers (la suma de las conductancias o la de las
+  corrientes de cortocircuito), sin el umbral de 0,1 mV. Por omisión, en
+  otras implementaciones, es el evento de la tensión. Sin nadie que lo
+  espere, notificarlo no cuesta casi nada.
+* **El `Condensador`** (`parts/bus_potencia.h`) lo espera, en sus dos
+  nodos, además del de la tensión. Al despertar vuelve a mirar fuera con
+  `voltage_excluding()`; si es su propio `set_drive` el que lo despertó, ve
+  lo mismo y se vuelve a dormir.
+* **Medido otra vez**: el reloj por 10 kΩ carga el condensador a 3,28 V
+  (antes, 0); el reset del pulsador vuelve a 3,28 V al soltarlo (antes, se
+  quedaba en 3,4 mV); y `logica_contador7.xml` baja MR a 0,03 V al soltar SR
+  (antes, 4,99 V para siempre). Sin la ESR de 1 Ω: con la de siempre.
+* **Lo que no se movió**: `test407` (2225, el mismo resto), `test446`,
+  `make gui-cnc` (192, con el condensador del bus de 48 V), `gui-sistema`,
+  `gui-sin-mcu`, `logica` y `ondas`.
+* **Las pruebas** (`make ondas`, O10; 42 comprobaciones en total): el reloj
+  por 10 kΩ y por 3,3 kΩ —la frontera de antes— cargan el condensador; y el
+  banco del contador, con SR pulsado de 60 a 70 ms por la ventana, baja MR
+  otra vez a 0 al soltarlo.
+
+Otras piezas que sujetan un nodo y duermen podrían tener lo mismo; se
+revisó el `ChopperFrenado`, que reacciona a voltios del bus y no lo
+necesita.
 
 ---
 

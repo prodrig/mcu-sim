@@ -466,7 +466,8 @@ escalones de hoy.
   fija desde el principio sí se carga. Le pasa también al reset de un
   pulsador al soltarlo, y al banco `placas/logica_contador7.xml`, que se
   queda en 0 después de pulsar SR: explicado, con las medidas, en
-  `doc/todo.md` (P-25).
+  `doc/todo.md` (P-25). Arreglado el 07-12-2026: el condensador se despierta
+  también cuando cambian los drivers de su nodo.
 * **Lo que deja ver un condensador también va a escalones**: su `tension` es
   la del último paso, no la de ahora. La curva, en la fase B2 (§9).
 
