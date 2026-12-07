@@ -251,18 +251,16 @@ SC_MODULE(FuenteTension), public ExtPart {
     // Las veces que ha entrado en sobrecorriente desde que se construyó
     unsigned episodios() const { return episodios_; }
     // La corriente, en A: la que entrega una Fuente; la que recibe una Gnd
+    // Sin el umbral de resolución del nodo (corriente_exacta del canal): con
+    // 0,1 ohm, current() no ve nada por debajo de 1 mA -y una fuente que
+    // alimenta un sensor, o el LDO de una sonda XDS110, tiene que ver
+    // microamperios-. P-25 de doc/todo.md
     double corriente() const {
-        const double i = double(pin_current());          // >0: entra al nodo
+        if (!conectada_) return 0.0;
+        const double i = net_->corriente_exacta(id_);    // >0: entra al nodo
         return masa_ ? -i : i;
     }
-    // La misma, sin el umbral de resolución del nodo (AnalogNet::corriente_exacta):
-    // la que mide el LDO de una sonda XDS110, que tiene que ver microamperios
-    double corriente_exacta() const {
-        const AnalogNet* a = dynamic_cast<const AnalogNet*>(net_);
-        if (!a || !conectada_) return corriente();
-        const double i = a->corriente_exacta(id_);
-        return masa_ ? -i : i;
-    }
+    double corriente_exacta() const { return corriente(); }
     void set_enabled(bool on) override {
         ExtPartBase::set_enabled(on);
         apartada_ = false;
@@ -296,10 +294,13 @@ private:
     double media(double med, double x) const {
         return x + (med - x) * std::exp(-(ahora() - t_med_) / media_s_);
     }
-    // Las medias: cada vez que el nodo cambia, lo que valian hasta ahora
+    // Las medias: cada vez que el nodo cambia, lo que valian hasta ahora. Lo
+    // despiertan los drivers del nodo, no solo su tensión: la fuente lo
+    // sujeta con 0,1 ohm, y una carga de menos de 1 mA lo mueve menos que el
+    // umbral de 0,1 mV (doc/todo.md, P-25)
     void promedia() {
         for (;;) {
-            wait(net_->value_changed_event() | evento_conexion());
+            wait(net_->value_changed_event() | net_->drivers_changed_event() | evento_conexion());
             i_med_ = media(i_med_, i_ant_);
             v_med_ = media(v_med_, v_ant_);
             t_med_ = ahora();
@@ -307,9 +308,12 @@ private:
             v_ant_ = double(pin_voltage());
         }
     }
+    // El límite y el apartarse: lo despiertan también los drivers del nodo
+    // (P-25): una carga que pide 0,7 mA de una fuente de 0,5 mA mueve el nodo
+    // 0,07 mV, y sin esto la fuente nunca se limitaba
     void vigila() {
         for (;;) {
-            wait(net_->value_changed_event() | evento_conexion());
+            wait(net_->value_changed_event() | net_->drivers_changed_event() | evento_conexion());
             if (conectada_) ajusta();
         }
     }

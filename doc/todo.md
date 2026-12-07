@@ -1510,9 +1510,84 @@ El arreglo 1, el 07-12-2026:
   banco del contador, con SR pulsado de 60 a 70 ms por la ventana, baja MR
   otra vez a 0 al soltarlo.
 
-Otras piezas que sujetan un nodo y duermen podrían tener lo mismo; se
-revisó el `ChopperFrenado`, que reacciona a voltios del bus y no lo
-necesita.
+#### Las demás piezas que sujetan un nodo (revisadas el 07-12-2026)
+
+El mismo mecanismo vale para cualquier pieza que **sujeta su nodo con poca
+resistencia y duerme esperando solo a su tensión**, y para cualquiera que
+**cuenta su corriente con `current()`**, que usa la tensión publicada —la
+que no se mueve por debajo de 0,1 mV— y con 0,1 Ω da basura por debajo de
+1 mA. Se montó cada una con una carga de menos de 1 mA que cambia —una
+resistencia a un reloj de 1 kHz— y se miró con las sondas:
+
+| Pieza | Antes | Ahora |
+| :--- | :--- | :--- |
+| `Fuente` con `limite_ma="0.5"` y 4,7 kΩ al reloj (pide 0,7 mA) | ni se limitaba ni avisaba; `corriente` 0 | se limita a 0,500 mA, `sobrecorriente` a 1 mientras el reloj está abajo |
+| `Fuente` con `media_ms="20"` y 10 kΩ al reloj | `corriente` 0 | 0,161 mA de media (la mitad de 0,33) |
+| `Regulador` de 5 V con 10 kΩ al reloj | `corriente` 0, y 0 en la fuente de su entrada | 0,498 mA abajo, 0,169 arriba, y la fuente de 9 V lo mismo |
+| `Mosfet` conduciendo, 10 kΩ del reloj al drenador | `corriente` 0 | 0,172 mA de media |
+| `Fuente` → `Resistencia` de 0,1 Ω (un shunt) → 10 kΩ al reloj | la fuente, 0: la resistencia no se entera | **sin arreglar**: P-26 |
+
+Lo que se cambió:
+
+* **`analog_net_if::corriente_exacta(id)`**: la corriente de un driver con
+  el nodo resuelto en ese instante, virtual —`AnalogNet` la tenía como
+  método suyo; por omisión, `current()`—. La usan la `Fuente`/`Gnd` en su
+  `corriente` (la de la ventana, la media y el límite), el `Regulador` en lo
+  que entrega, el `L298` en sus salidas y el `Mosfet`, el `MedioPuente` y el
+  `PuenteTrifasico` (`corriente_de()` de `parts/potencia.h`, que ya era
+  exacta solo con un `AnalogNet`).
+* **Esperan también `drivers_changed_event()`**: la `Fuente` en el límite
+  (`vigila`) y en la media (`promedia`); el `Regulador`, en su salida; el
+  `Mosfet`, en el drenador; el `MedioPuente`, el `PuenteTrifasico` y el
+  `L298`, en sus salidas.
+
+Revisadas y sin cambiar: el `ChopperFrenado`, que reacciona a voltios del
+bus; el `AutoResetEsp`, que sujeta EN solo mientras DTR/RTS lo piden y
+despierta por ellos; el `Amplificador`, que no sujeta su entrada —su
+resolución es la de 0,1 mV del nodo, que es la de un ADC de 15 bits a
+3,3 V, de sobra—; y las demás que usan `RamaDosNodos` (el `Led` de dos
+patillas, el `Encoder`, el `Optoacoplador`, las cargas de los drivers),
+cuyas ramas o no sujetan el nodo o llevan corrientes que mueven el nodo
+de sobra.
+
+Las pruebas: `make ondas`, O11 (4 comprobaciones; 46 en total). Lo que no
+se movió: `test407` (2225, el mismo resto), `test446`, `testf3`, `test417`,
+`testgui`, `xds110` (la corriente del LDO, que ya era exacta), `logica` y
+los `gui-*` (`gui-cnc`, 192, con el L6230 y sus shunts).
+
+### P-26 — Una resistencia pequeña no se entera de lo que cambia detrás
+
+**Pendiente.** Visto al revisar las piezas de P-25 el 07-12-2026. Es el
+mismo mecanismo con la `Resistencia` (y las demás piezas de
+`RamaDosNodos`): una resistencia de poco valor —un shunt de 0,1 Ω, un
+puente— sujeta cada uno de sus nodos con el otro, se vuelve a resolver solo
+cuando la TENSIÓN de uno de ellos cambia más de 0,1 mV, y lo que cambia
+detrás apenas la mueve. Medido: una `Fuente` de 3,3 V, una `Resistencia` de
+0,1 Ω y 10 kΩ a un reloj de 1 kHz: la fuente marca 0 mA siempre (deberían
+ser 0,33 con el reloj abajo). Con un consumo de más de 1 mA —un shunt
+de motor, el L6230 de la IHM07M1— no se nota.
+
+**Lo que se probó y no vale así.** Despertar la `Resistencia` también con
+`drivers_changed_event()` de sus nodos lo arregla —0,328 mA— pero rompe
+`gui-cnc` C13: con un shunt en la IHM07M1, PC1 y PC0 leen 0,82 A donde
+deben leer 0. Las ramas que se resuelven otra vez alargan los ciclos delta
+con que se asienta el nodo de masa tras cada flanco del PWM —salta unas
+decenas de mV y vuelve—, y el ADC, que muestrea en el mismo instante que
+el flanco, lee uno de esos pasos intermedios. Es una carrera entre ciclos
+delta que ya estaba —el ADC no debería depender de en qué delta lee—, y
+hay que arreglar las dos cosas juntas.
+
+**Lo que haría falta**, de menos a más:
+
+1. Que el ADC lea el nodo **asentado**: muestrear un delta —o un
+   `SC_ZERO_TIME` repetido hasta que el nodo no cambie— después del
+   disparo, como hace la conversión de verdad, que tarda.
+2. Despertar la `Resistencia` por los drivers solo si es **pequeña** frente
+   a lo que la rodea, y no volver a poner lo que cada nodo ya tiene a menos
+   de 1 µV (si no, en una cadena de resistencias el redondeo del `float`
+   las tiene despertándose unas a otras).
+3. A la larga, resolver los nodos unidos por ramas como un sistema, no rama
+   a rama.
 
 ---
 

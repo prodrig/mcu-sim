@@ -23,6 +23,9 @@
 #   O10 P-25 (doc/todo.md): un condensador se entera de lo de fuera aunque
 #       su nodo apenas se mueva -un reloj por una resistencia, un pulsador
 #       que se suelta-, visto con las sondas
+#   O11 P-25 en las demas piezas que sujetan su nodo con poca resistencia:
+#       la fuente con limite y con media, el regulador y el MOSFET, con una
+#       carga de menos de 1 mA que cambia
 # =============================================================================
 import argparse
 import os
@@ -102,6 +105,65 @@ RC_RELOJ = """<placa nombre="p25">
   <componente tipo="Condensador" id="C1" c_uf="0.01" v_max="16"><pin nombre="mas" nodo="c"/><pin nombre="menos" nodo="gnd"/></componente>
 </placa>
 """
+
+
+# O11: una carga de menos de 1 mA, por una resistencia desde un reloj, sobre
+# la pieza que sujeta el nodo
+P25_PIEZAS = {
+    "fl": """<placa nombre="fl">
+  <nodo id="vcc" bus="si"/><nodo id="ck" bus="si"/><nodo id="gnd" bus="si"/>
+  <componente tipo="Gnd" id="G1"><pin nombre="pin" nodo="gnd"/></componente>
+  <componente tipo="Fuente" id="F1" v="3.3" limite_ma="0.5"><pin nombre="pin" nodo="vcc"/></componente>
+  <componente tipo="ExtClock" id="OSC" hz="1000"><pin nombre="out" nodo="ck"/></componente>
+  <componente tipo="Resistencia" id="R1" r="4700"><pin nombre="a" nodo="vcc"/><pin nombre="b" nodo="ck"/></componente>
+</placa>
+""",
+    "fm": """<placa nombre="fm">
+  <nodo id="vcc" bus="si"/><nodo id="ck" bus="si"/><nodo id="gnd" bus="si"/>
+  <componente tipo="Gnd" id="G1"><pin nombre="pin" nodo="gnd"/></componente>
+  <componente tipo="Fuente" id="F1" v="3.3" media_ms="20"><pin nombre="pin" nodo="vcc"/></componente>
+  <componente tipo="ExtClock" id="OSC" hz="1000"><pin nombre="out" nodo="ck"/></componente>
+  <componente tipo="Resistencia" id="R1" r="10000"><pin nombre="a" nodo="vcc"/><pin nombre="b" nodo="ck"/></componente>
+</placa>
+""",
+    "rg": """<placa nombre="rg">
+  <nodo id="vin" bus="si"/><nodo id="vout" bus="si"/><nodo id="ck" bus="si"/><nodo id="gnd" bus="si"/>
+  <componente tipo="Gnd" id="G1"><pin nombre="pin" nodo="gnd"/></componente>
+  <componente tipo="Fuente" id="F1" v="9"><pin nombre="pin" nodo="vin"/></componente>
+  <componente tipo="Regulador" id="U1" v="5" caida="2" iq_ma="0"><pin nombre="entrada" nodo="vin"/><pin nombre="salida" nodo="vout"/><pin nombre="gnd" nodo="gnd"/></componente>
+  <componente tipo="ExtClock" id="OSC" hz="1000"><pin nombre="out" nodo="ck"/></componente>
+  <componente tipo="Resistencia" id="R1" r="10000"><pin nombre="a" nodo="vout"/><pin nombre="b" nodo="ck"/></componente>
+</placa>
+""",
+    "mo": """<placa nombre="mo">
+  <nodo id="d" bus="si"/><nodo id="ck" bus="si"/><nodo id="gnd" bus="si"/><nodo id="g" bus="si"/>
+  <componente tipo="Gnd" id="G1"><pin nombre="pin" nodo="gnd"/></componente>
+  <componente tipo="Fuente" id="FG" v="5"><pin nombre="pin" nodo="g"/></componente>
+  <componente tipo="Mosfet" id="Q1" diodo="no"><pin nombre="drenador" nodo="d"/><pin nombre="fuente" nodo="gnd"/><pin nombre="puerta" nodo="g"/></componente>
+  <componente tipo="ExtClock" id="OSC" hz="1000"><pin nombre="out" nodo="ck"/></componente>
+  <componente tipo="Resistencia" id="R1" r="10000"><pin nombre="a" nodo="ck"/><pin nombre="b" nodo="d"/></componente>
+</placa>
+""",
+}
+
+
+def p25_pieza(sim, tmp, cual, ms, sondas):
+    f = os.path.join(tmp, "%s.xml" % cual)
+    with open(f, "w", encoding="utf-8") as fh:
+        fh.write(P25_PIEZAS[cual])
+    v = os.path.join(tmp, "%s.vcd" % cual)
+    rc, out, err = corre(sim, [f, "--ms=%d" % ms, "--vcd", v] + sum([["--sonda", x] for x in sondas], []))
+    return lee_vcd(v)[0] if rc == 0 else {}
+
+
+def en(onda, t_ps):
+    """el valor de una onda en t (el ultimo cambio hasta t); -1 si no hay"""
+    v = -1
+    for t, x in onda:
+        if t > t_ps:
+            break
+        v = x
+    return v
 
 
 def pulsa_sr(sim, vcd):
@@ -320,6 +382,33 @@ def main():
     check(antes and max(antes) > 4.9 and luego and luego[-1] < 0.1,
           "logica_contador7.xml: con SR pulsado de 60 a 70 ms MR sube a 5 V, y al soltarlo RR descarga "
           "CR y MR vuelve a 0 (%.2f V; antes, 4,99 V para siempre)" % (luego[-1] if luego else -1))
+
+    grupo("O11 P-25 en las demas piezas: la fuente, el regulador y el MOSFET ven una carga de menos de 1 mA")
+    US = 10 ** 6
+    o = p25_pieza(sim, tmp, "fl", 3, ["F1.sobrecorriente", "F1.corriente", "ck"])
+    sc, i = o.get("F1.sobrecorriente", []), o.get("F1.corriente", [])
+    check(en(sc, 250 * US) == "1" and abs(en(i, 250 * US) - 0.5) < 0.01
+          and en(sc, 750 * US) == "0" and abs(en(i, 750 * US)) < 0.01,
+          "una fuente de 3,3 V limitada a 0,5 mA, con 4,7 kohm a un reloj: con el reloj abajo pide 0,7 mA, "
+          "se limita a %.3f mA y avisa; con el reloj arriba, 0 (antes, ni avisaba ni media: 0 mA)"
+          % en(i, 250 * US))
+    o = p25_pieza(sim, tmp, "fm", 100, ["F1.corriente"])
+    i = en(o.get("F1.corriente", []), 99 * 1000 * US)
+    check(0.15 < i < 0.18,
+          "una fuente con media_ms=20 y 10 kohm a un reloj de 1 kHz: la media, %.3f mA "
+          "(la mitad de 0,33 mA; antes, 0)" % i)
+    o = p25_pieza(sim, tmp, "rg", 3, ["U1.corriente", "F1.corriente"])
+    u, f = o.get("U1.corriente", []), o.get("F1.corriente", [])
+    check(abs(en(u, 250 * US) - 0.5) < 0.01 and abs(en(u, 750 * US) - 0.17) < 0.01
+          and abs(en(f, 250 * US) - en(u, 250 * US)) < 0.001,
+          "un regulador de 5 V con 10 kohm a un reloj: %.3f mA con el reloj abajo, %.3f arriba, y la "
+          "fuente de 9 V lo ve en su entrada (antes, 0 en los dos)"
+          % (en(u, 250 * US), en(u, 750 * US)))
+    o = p25_pieza(sim, tmp, "mo", 100, ["Q1.corriente"])
+    i = en(o.get("Q1.corriente", []), 99 * 1000 * US)
+    check(0.15 < i < 0.19,
+          "un MOSFET conduciendo, con 10 kohm a un reloj en el drenador: la corriente media, %.3f mA "
+          "(antes, 0)" % i)
 
     print("\nTOTAL: %d comprobaciones, %d fallos" % (n_ok + n_mal, n_mal))
     sys.exit(1 if n_mal else 0)

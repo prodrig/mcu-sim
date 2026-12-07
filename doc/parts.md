@@ -1249,6 +1249,15 @@ haría falta para el límite lo hundiría, se pone la resistencia que deja pasar
 la corriente que la carga sujeta con el nodo a 0 V, `v / I`, y las dos partes
 están de acuerdo a la primera, sin oscilar.
 
+**Ve las cargas pequeñas.** Con 0,1 Ω, una carga de menos de 1 mA que cambia
+mueve el nodo menos que el umbral de 0,1 mV con que avisa; por eso el límite y
+la media los despiertan también los drivers del nodo
+(`drivers_changed_event()`, `common/analog_net.h`), y la `corriente` se
+calcula con el nodo resuelto en ese instante (`corriente_exacta()`), no con la
+tensión que publicó. Hasta el 07-12-2026 una fuente de 0,5 mA con una carga de
+0,7 mA que entraba y salía no se limitaba nunca, y la de un sensor marcaba
+0 mA (`doc/todo.md`, P-25).
+
 **Un nodo con una fuente y varias cargas es un raíl, no un cortocircuito**: la
 validación eléctrica no cuenta la fuente como otra pieza conduciendo, así que no
 hace falta `bus="si"`. Dos fuentes —o una fuente y una masa— en el mismo nodo, en
@@ -1489,6 +1498,12 @@ no es la resistencia es un Thevenin, y la rama entre los dos se calcula exacta
 corriente, y ese extremo se queda a la tensión del otro: el pin que solo tiene
 su pull-up lee la VCC. Con los dos al aire, no hace nada. `corriente()` es la
 que va de `a` a `b`.
+
+**Una resistencia pequeña** —un shunt de 0,1 Ω, un puente— sujeta cada nodo
+con el otro, y se vuelve a resolver solo cuando la tensión de uno de ellos
+cambia más de 0,1 mV: una carga de menos de 1 mA que cambia detrás no llega
+a la fuente de delante, que no la ve. Con las corrientes de un motor no se
+nota. Pendiente: `doc/todo.md`, P-26.
 
 ```xml
 <componente tipo="Resistencia" id="R2" r="10000">
@@ -2653,7 +2668,9 @@ Un **regulador lineal** de tres patillas, como el 78M05 de los módulos L298N:
 da `v` voltios mientras la entrada le deje `caida` de margen; con menos, la
 entrada menos la caída, y lo deja ver como una alarma, `sin_margen`, cuando se
 queda 50 mV corto. Lo que entrega lo pide a la entrada, más su corriente de
-reposo.
+reposo. Lo que entrega lo cuenta con la salida resuelta en ese instante y lo
+despiertan también los drivers de la salida: una carga de menos de 1 mA que
+cambia se ve, en su `corriente` y en la entrada (`doc/todo.md`, P-25).
 
 | Terminal | | |
 | :--- | :--- | :--- |
@@ -3003,7 +3020,11 @@ avisa en el primer hueco.
 | `vth`, `rds_on`, `vgs_ref`, `vgs_plena`, `i_max` | según el modelo | Las cifras del modelo, cambiadas |
 | `diodo` | `si` | El diodo de libre circulación |
 
-Deja ver `conduce`, `corriente` (mA, de media), `disipacion` (W) y `vgs`. Al
+Deja ver `conduce`, `corriente` (mA, de media), `disipacion` (W) y `vgs`. La
+corriente se cuenta con el nodo resuelto en ese instante y lo despiertan
+también los drivers del drenador, así que ve una carga de microamperios
+(`doc/todo.md`, P-25); igual el `MedioPuente`, el `PuenteTrifasico` y el
+`L298`, en sus salidas. Al
 terminar: `MOSFET Q/Q1 (IRLZ44N): conduce, Vgs 5.00 V, 500 mA de media,
 25 mohm; disipa 0.01 W`.
 

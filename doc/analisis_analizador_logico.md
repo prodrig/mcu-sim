@@ -467,7 +467,11 @@ escalones de hoy.
   pulsador al soltarlo, y al banco `placas/logica_contador7.xml`, que se
   queda en 0 después de pulsar SR: explicado, con las medidas, en
   `doc/todo.md` (P-25). Arreglado el 07-12-2026: el condensador se despierta
-  también cuando cambian los drivers de su nodo.
+  también cuando cambian los drivers de su nodo. Revisadas con las sondas
+  las demás piezas que sujetan un nodo con poca resistencia: tenían
+  lo mismo —la `Fuente` con límite o con media, el `Regulador` y el
+  `Mosfet`—: arregladas igual (`make ondas`, O11). La `Resistencia` pequeña
+  también, y queda pendiente (`doc/todo.md`, P-26).
 * **Lo que deja ver un condensador también va a escalones**: su `tension` es
   la del último paso, no la de ahora. La curva, en la fase B2 (§9).
 

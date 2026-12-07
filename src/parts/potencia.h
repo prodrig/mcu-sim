@@ -50,8 +50,7 @@ namespace stm32 {
 // 14 mA de error, y lo que se pide a la alimentación con esa corriente
 // volvería a mover el nodo, en bucle
 inline double corriente_de(const analog_net_if* n, int id) {
-    if (const AnalogNet* a = dynamic_cast<const AnalogNet*>(n)) return a->corriente_exacta(id);
-    return double(n->current(id));
+    return n->corriente_exacta(id);
 }
 
 // ---------------------------------------------------------------------------
@@ -200,9 +199,12 @@ private:
                               pieza().c_str(), i_, c_.modelo.c_str(), c_.i_max);
                 avisa("sobrecorriente", b);
             }
-            if (k_) wait(d_->value_changed_event() | s_->value_changed_event() |
+            // El drenador, también por sus drivers: conduciendo lo sujeta con
+            // RDS (0,1 ohm como poco en el nodo), y una carga de menos de 1 mA
+            // que cambia no lo mueve lo bastante (doc/todo.md, P-25)
+            if (k_) wait(d_->value_changed_event() | d_->drivers_changed_event() | s_->value_changed_event() |
                          g_->value_changed_event() | k_->value_changed_event() | evento_conexion());
-            else    wait(d_->value_changed_event() | s_->value_changed_event() |
+            else    wait(d_->value_changed_event() | d_->drivers_changed_event() | s_->value_changed_event() |
                          g_->value_changed_event() | evento_conexion());
         }
     }
@@ -399,6 +401,7 @@ private:
             *despierta_ |= in_->value_changed_event();
             *despierta_ |= inh_->value_changed_event();
             *despierta_ |= out_->value_changed_event();
+            *despierta_ |= out_->drivers_changed_event();   // P-25
             if (is_) *despierta_ |= is_->value_changed_event();
             if (vdd_) *despierta_ |= vdd_->value_changed_event();
             *despierta_ |= evento_conexion();
@@ -750,6 +753,7 @@ private:
                 *despierta_ |= m.in->value_changed_event();
                 *despierta_ |= m.en->value_changed_event();
                 *despierta_ |= m.out->value_changed_event();
+                *despierta_ |= m.out->drivers_changed_event();   // P-25
             }
             if (diag_) *despierta_ |= diag_->value_changed_event();
             *despierta_ |= evento_conexion();

@@ -107,6 +107,11 @@ public:
     // tras una resistencia de 10 kohm ve moverse su nodo unos microvoltios
     // (doc/todo.md, P-25). Por omisión, el de la tensión.
     virtual const sc_core::sc_event& drivers_changed_event() const { return value_changed_event(); }
+    // La corriente de un driver con el nodo resuelto AHORA, sin el umbral de
+    // 0,1 mV de voltage(): la de quien sujeta el nodo con poca resistencia
+    // (una fuente de 0,1 ohm) es basura por debajo de 1 mA con current().
+    // Por omisión, current().
+    virtual double corriente_exacta(int id) const { return double(current(id)); }
     // UN RELOJ SIN ONDA (fase S1 del F303). Una fuente de reloj puede DECIR
     // su frecuencia en el nodo en vez de dar sus flancos: es el `ExtClock` con
     // onda="no", que hace el mismo trabajo para un oscilador en modo bypass
@@ -173,7 +178,7 @@ public:
     // Con una fuente de 0,1 ohm ese umbral es 1 mA: un consumo de microamperios
     // no mueve `voltage()` y `current()` daría cero. Es para MEDIR (el LDO de
     // una sonda XDS110, EnergyTrace); no cambia el nodo ni avisa a nadie.
-    double corriente_exacta(int id) const {
+    double corriente_exacta(int id) const override {
         double num = 0.0, den = 0.0;           // en double desde el principio:
         for (const AnalogDrive& d : drv_) {    // el cociente en float ya tiene un
             num += double(d.v_drv) / double(d.r_out);   // error de 1 uA con 0,1 ohm
