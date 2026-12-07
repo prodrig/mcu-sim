@@ -828,11 +828,16 @@ private:
             } else {
                 double x = off_ + g_ * (double(ent_->voltage()) - vg);
                 x = std::min(std::max(x, 0.0), vc);
-                if (!puesto_ || std::fabs(x - v_) > 1e-5) {
+                // Lo que se compara es la salida de verdad, vg + x: con la
+                // entrada y la masa moviéndose juntas -la masa de una placa de
+                // potencia que se asienta- x no cambia, pero la salida sí, y
+                // antes se quedaba en la masa de entonces (P-26)
+                if (!puesto_ || std::fabs(vg + x - v_sal_) > 1e-5) {
                     v_ = x;
+                    v_sal_ = vg + x;
                     puesto_ = true;
-                    sal_->set_drive(id_, float(vg + x), float(r_));
-                }
+                    sal_->set_drive(id_, float(v_sal_), float(r_));
+                } else v_ = x;
             }
             wait(l);
         }
@@ -840,7 +845,7 @@ private:
     analog_net_if *ent_, *sal_, *vcc_, *gnd_;
     double g_, off_, r_;
     int id_ = -1;
-    double v_ = 0.0;
+    double v_ = 0.0, v_sal_ = 0.0;
     bool puesto_ = false;
 };
 

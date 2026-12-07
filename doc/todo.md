@@ -1525,7 +1525,7 @@ resistencia a un reloj de 1 kHz— y se miró con las sondas:
 | `Fuente` con `media_ms="20"` y 10 kΩ al reloj | `corriente` 0 | 0,161 mA de media (la mitad de 0,33) |
 | `Regulador` de 5 V con 10 kΩ al reloj | `corriente` 0, y 0 en la fuente de su entrada | 0,498 mA abajo, 0,169 arriba, y la fuente de 9 V lo mismo |
 | `Mosfet` conduciendo, 10 kΩ del reloj al drenador | `corriente` 0 | 0,172 mA de media |
-| `Fuente` → `Resistencia` de 0,1 Ω (un shunt) → 10 kΩ al reloj | la fuente, 0: la resistencia no se entera | **sin arreglar**: P-26 |
+| `Fuente` → `Resistencia` de 0,1 Ω (un shunt) → 10 kΩ al reloj | la fuente, 0: la resistencia no se entera | 0,328 mA abajo, 0 arriba (P-26) |
 
 Lo que se cambió:
 
@@ -1557,37 +1557,57 @@ los `gui-*` (`gui-cnc`, 192, con el L6230 y sus shunts).
 
 ### P-26 — Una resistencia pequeña no se entera de lo que cambia detrás
 
-**Pendiente.** Visto al revisar las piezas de P-25 el 07-12-2026. Es el
-mismo mecanismo con la `Resistencia` (y las demás piezas de
-`RamaDosNodos`): una resistencia de poco valor —un shunt de 0,1 Ω, un
-puente— sujeta cada uno de sus nodos con el otro, se vuelve a resolver solo
-cuando la TENSIÓN de uno de ellos cambia más de 0,1 mV, y lo que cambia
-detrás apenas la mueve. Medido: una `Fuente` de 3,3 V, una `Resistencia` de
-0,1 Ω y 10 kΩ a un reloj de 1 kHz: la fuente marca 0 mA siempre (deberían
-ser 0,33 con el reloj abajo). Con un consumo de más de 1 mA —un shunt
-de motor, el L6230 de la IHM07M1— no se nota.
+**Hecho** el 07-12-2026 (ver «Lo que se hizo»). Visto al revisar las piezas
+de P-25. Es el mismo mecanismo con la `Resistencia`: una resistencia de poco
+valor —un shunt de 0,1 Ω, un puente— sujeta cada uno de sus nodos con el
+otro, se volvía a resolver solo cuando la TENSIÓN de uno de ellos cambiaba
+más de 0,1 mV, y lo que cambia detrás apenas la mueve. Medido: una `Fuente`
+de 3,3 V, una `Resistencia` de 0,1 Ω y 10 kΩ a un reloj de 1 kHz: la fuente
+marcaba 0 mA siempre (deberían ser 0,33 con el reloj abajo). Con un consumo
+de más de 1 mA —un shunt de motor— no se nota.
 
-**Lo que se probó y no vale así.** Despertar la `Resistencia` también con
-`drivers_changed_event()` de sus nodos lo arregla —0,328 mA— pero rompe
-`gui-cnc` C13: con un shunt en la IHM07M1, PC1 y PC0 leen 0,82 A donde
-deben leer 0. Las ramas que se resuelven otra vez alargan los ciclos delta
-con que se asienta el nodo de masa tras cada flanco del PWM —salta unas
-decenas de mV y vuelve—, y el ADC, que muestrea en el mismo instante que
-el flanco, lee uno de esos pasos intermedios. Es una carrera entre ciclos
-delta que ya estaba —el ADC no debería depender de en qué delta lee—, y
-hay que arreglar las dos cosas juntas.
+**El primer intento**: despertar la `Resistencia` también con
+`drivers_changed_event()` de sus nodos lo arreglaba, pero rompía `gui-cnc`
+C13: con un shunt en la IHM07M1, PC1 y PC0 leían 0,82 A donde deben leer 0.
+Aquí se supuso que el ADC leía un ciclo delta intermedio del nodo de masa,
+y se propuso que el ADC esperase a los nodos asentados. **No era eso.**
 
-**Lo que haría falta**, de menos a más:
+#### Lo que se hizo
 
-1. Que el ADC lea el nodo **asentado**: muestrear un delta —o un
-   `SC_ZERO_TIME` repetido hasta que el nodo no cambie— después del
-   disparo, como hace la conversión de verdad, que tarda.
-2. Despertar la `Resistencia` por los drivers solo si es **pequeña** frente
-   a lo que la rodea, y no volver a poner lo que cada nodo ya tiene a menos
-   de 1 µV (si no, en una cadena de resistencias el redondeo del `float`
-   las tiene despertándose unas a otras).
-3. A la larga, resolver los nodos unidos por ramas como un sistema, no rama
-   a rama.
+* **La causa de C13, medida**: un error del `Amplificador`
+  (`parts/potencia.h`). Volvía a poner su salida solo si cambiaba
+  `x = offset + ganancia·(entrada − gnd)`, no la salida de verdad,
+  `gnd + x`. Al arrancar, la masa de la IHM07M1 se asienta —de 5,94 V a
+  2,5 mV, por pasos— y la entrada de U10B y U10C (un shunt al aire, que
+  sigue a la masa) con ella: `x` no cambia, y la salida se quedaba en
+  0,42 + 1,56 = 1,98 V, la de la masa de un paso intermedio. El firmware
+  tomaba eso por el offset: 0,82 A de error. Con las resistencias que se
+  resuelven por los drivers, la masa se asienta por otros pasos, y por eso
+  salía entonces. Ahora compara `gnd + x`. El ADC no tenía nada que ver: con
+  el amplificador arreglado, C13 pasa aunque se despierten por los drivers
+  **todas** las resistencias. La espera del ADC (propuesta 1) no se hizo: no
+  arreglaba nada, y añadía ciclos delta a cada conversión de todos los MCU.
+* **La `Resistencia` pequeña** (propuesta 2; `RamaDosNodos` en
+  `parts/ext_parts.h`): al resolverse, apunta si es **pequeña frente a lo
+  que la rodea** —menos de 100 Ω, que con el umbral de 0,1 mV es perder más
+  de 1 µA, y 100 veces menos que el resto de uno de sus lados, que entonces
+  sujeta ella—, o, con un extremo al aire, menos de 100 Ω. Si lo es, espera
+  también `drivers_changed_event()` de sus dos nodos. Las demás, como antes:
+  un pull-up de 10 kΩ no cuesta nada más.
+* **Lo que ya tiene cada nodo, a menos de 1 µV, no se vuelve a poner**: la
+  que se despierta por los drivers se despierta también con su propio
+  `set_drive`, y en una cadena de resistencias el redondeo del `float` las
+  tendría despertándose unas a otras.
+* **Medido otra vez**: el shunt de 0,1 Ω, 0,328 mA con el reloj abajo y 0
+  arriba (antes, 0); y un `Amplificador` con la entrada y la masa en el
+  mismo reloj sigue a la masa (antes, 1,5 V siempre).
+* **Las pruebas**: `make ondas`, O12 (2 comprobaciones; 48 en total).
+
+Lo que queda, a la larga (propuesta 3): resolver los nodos unidos por ramas
+como un sistema, no rama a rama. Las otras piezas de `RamaDosNodos` (el
+`Led` de dos patillas, el `Encoder`, el `Optoacoplador`, el
+`ChopperFrenado`, las cargas de los drivers) siguen como estaban: o no
+sujetan el nodo o llevan corrientes que lo mueven de sobra.
 
 ---
 

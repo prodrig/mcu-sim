@@ -471,7 +471,8 @@ escalones de hoy.
   las demás piezas que sujetan un nodo con poca resistencia: tenían
   lo mismo —la `Fuente` con límite o con media, el `Regulador` y el
   `Mosfet`—: arregladas igual (`make ondas`, O11). La `Resistencia` pequeña
-  también, y queda pendiente (`doc/todo.md`, P-26).
+  también: arreglada con un error del `Amplificador` que salió al hacerlo
+  (`doc/todo.md`, P-26; `make ondas`, O12).
 * **Lo que deja ver un condensador también va a escalones**: su `tension` es
   la del último paso, no la de ahora. La curva, en la fase B2 (§9).
 

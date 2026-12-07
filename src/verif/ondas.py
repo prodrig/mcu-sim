@@ -26,6 +26,8 @@
 #   O11 P-25 en las demas piezas que sujetan su nodo con poca resistencia:
 #       la fuente con limite y con media, el regulador y el MOSFET, con una
 #       carga de menos de 1 mA que cambia
+#   O12 P-26: una resistencia de 0,1 ohm -un shunt- entre la fuente y esa
+#       carga, y el amplificador cuya entrada y cuya masa se mueven juntas
 # =============================================================================
 import argparse
 import os
@@ -133,6 +135,22 @@ P25_PIEZAS = {
   <componente tipo="Regulador" id="U1" v="5" caida="2" iq_ma="0"><pin nombre="entrada" nodo="vin"/><pin nombre="salida" nodo="vout"/><pin nombre="gnd" nodo="gnd"/></componente>
   <componente tipo="ExtClock" id="OSC" hz="1000"><pin nombre="out" nodo="ck"/></componente>
   <componente tipo="Resistencia" id="R1" r="10000"><pin nombre="a" nodo="vout"/><pin nombre="b" nodo="ck"/></componente>
+</placa>
+""",
+    "rr": """<placa nombre="rr">
+  <nodo id="vcc" bus="si"/><nodo id="x" bus="si"/><nodo id="ck" bus="si"/><nodo id="gnd" bus="si"/>
+  <componente tipo="Gnd" id="G1"><pin nombre="pin" nodo="gnd"/></componente>
+  <componente tipo="Fuente" id="F1" v="3.3"><pin nombre="pin" nodo="vcc"/></componente>
+  <componente tipo="Resistencia" id="R0" r="0.1"><pin nombre="a" nodo="vcc"/><pin nombre="b" nodo="x"/></componente>
+  <componente tipo="ExtClock" id="OSC" hz="1000"><pin nombre="out" nodo="ck"/></componente>
+  <componente tipo="Resistencia" id="R1" r="10000"><pin nombre="a" nodo="x"/><pin nombre="b" nodo="ck"/></componente>
+</placa>
+""",
+    "am": """<placa nombre="am">
+  <nodo id="ck" bus="si"/><nodo id="vcc" bus="si"/><nodo id="sal" bus="si"/>
+  <componente tipo="Fuente" id="F1" v="12"><pin nombre="pin" nodo="vcc"/></componente>
+  <componente tipo="ExtClock" id="OSC" hz="1000"><pin nombre="out" nodo="ck"/></componente>
+  <componente tipo="Amplificador" id="U1" ganancia="2" offset="1.5"><pin nombre="entrada" nodo="ck"/><pin nombre="salida" nodo="sal"/><pin nombre="vcc" nodo="vcc"/><pin nombre="gnd" nodo="ck"/></componente>
 </placa>
 """,
     "mo": """<placa nombre="mo">
@@ -409,6 +427,20 @@ def main():
     check(0.15 < i < 0.19,
           "un MOSFET conduciendo, con 10 kohm a un reloj en el drenador: la corriente media, %.3f mA "
           "(antes, 0)" % i)
+
+    grupo("O12 P-26: el shunt de 0,1 ohm y el amplificador con la masa que se mueve")
+    o = p25_pieza(sim, tmp, "rr", 3, ["F1.corriente"])
+    i = o.get("F1.corriente", [])
+    check(abs(en(i, 250 * US) - 0.33) < 0.01 and abs(en(i, 750 * US)) < 0.01,
+          "una fuente, una resistencia de 0,1 ohm en serie -un shunt- y 10 kohm a un reloj: "
+          "%.3f mA con el reloj abajo, %.3f arriba (antes, 0: la resistencia no se enteraba)"
+          % (en(i, 250 * US), en(i, 750 * US)))
+    o = p25_pieza(sim, tmp, "am", 3, ["sal:analogica"])
+    sa = o.get("sal", [])
+    check(abs(en(sa, 250 * US) - 1.5) < 0.01 and abs(en(sa, 750 * US) - 4.8) < 0.01,
+          "un amplificador con la entrada y la masa en el mismo reloj: la salida es la masa mas el "
+          "offset, %.2f V y %.2f V (antes, 1,5 V siempre: x no cambiaba y no volvia a ponerla)"
+          % (en(sa, 250 * US), en(sa, 750 * US)))
 
     print("\nTOTAL: %d comprobaciones, %d fallos" % (n_ok + n_mal, n_mal))
     sys.exit(1 if n_mal else 0)

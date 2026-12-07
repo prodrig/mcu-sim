@@ -1500,10 +1500,12 @@ su pull-up lee la VCC. Con los dos al aire, no hace nada. `corriente()` es la
 que va de `a` a `b`.
 
 **Una resistencia pequeña** —un shunt de 0,1 Ω, un puente— sujeta cada nodo
-con el otro, y se vuelve a resolver solo cuando la tensión de uno de ellos
-cambia más de 0,1 mV: una carga de menos de 1 mA que cambia detrás no llega
-a la fuente de delante, que no la ve. Con las corrientes de un motor no se
-nota. Pendiente: `doc/todo.md`, P-26.
+con el otro, y lo que cambia detrás de uno apenas lo mueve. Por eso, si es
+de menos de 100 Ω y 100 veces menos que lo que tiene a un lado (o ese lado
+solo lo sujeta ella), se vuelve a resolver también cuando cambian los
+drivers de sus nodos, no solo su tensión: la fuente de delante ve la carga
+de detrás aunque sea de microamperios. Lo que ya tiene cada nodo, a menos de
+1 µV, no se vuelve a poner (`doc/todo.md`, P-26).
 
 ```xml
 <componente tipo="Resistencia" id="R2" r="10000">
@@ -3632,7 +3634,10 @@ milivoltios contra los 24 V del bus.
 
 **`Amplificador`**, la etapa de un operacional que lleva la caída del shunt al
 ADC: `offset + ganancia·(entrada − gnd)`, entre `gnd` y `vcc`, tras
-`r_salida` (100 Ω); la entrada no carga. Deja ver `salida`. No hace el ancho de
+`r_salida` (100 Ω); la entrada no carga. Deja ver `salida`. La salida es
+relativa a `gnd`: si la masa se mueve, la salida la sigue aunque la entrada
+se mueva con ella (hasta el 07-12-2026 se quedaba en la masa de antes;
+P-26). No hace el ancho de
 banda, el ruido, la deriva ni el filtro RC de la placa.
 
 | Terminal | | |

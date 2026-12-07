@@ -771,6 +771,7 @@ public:
 
     // Cerrada con `r` ohmios, o abierta con cerrada = false
     void resuelve(bool cerrada, double r) {
+        pequena_ = false;
         if (!cerrada) { suelta(); return; }
         bool solo_a = false, solo_b = false;
         const double va0 = double(a_->voltage_excluding(id_a_, solo_a));
@@ -790,6 +791,10 @@ public:
             float& r_libre = flota_a ? ra_ : rb_;
             if (flota_a) { b_->set_hiz(id_b_); rb_ = R_HIZ; }
             else         { a_->set_hiz(id_a_); ra_ = R_HIZ; }
+            va_drv_ = vb_drv_ = -1e30f;
+            // El extremo libre solo lo sujeta ella: lo que se le cuelgue
+            // apenas lo moverá, y tiene que enterarse (P-26)
+            pequena_ = r < R_PEQUENA;
             r_libre = std::max(0.1f, float(r + r_otro));
             libre->set_drive(id_libre, float(v_otro), r_libre);
             return;
@@ -797,15 +802,34 @@ public:
         const double rag = 1.0 / ga, rbg = 1.0 / gb;
         const double i = (va0 - vb0) / (rag + r + rbg);
         const double va = va0 - i * rag, vb = vb0 + i * rbg;
-        ra_ = rb_ = std::max(0.1f, float(r));
-        a_->set_drive(id_a_, float(vb), ra_);
-        b_->set_drive(id_b_, float(va), rb_);
+        // PEQUEÑA frente a lo que la rodea (P-26 de doc/todo.md): sujeta uno
+        // de sus nodos con el otro, y lo que cambia detrás apenas lo mueve.
+        // Por debajo de 100 ohm, lo que se perdería con el umbral de 0,1 mV
+        // es más de 1 uA; y con 100 veces menos que el resto de un lado, es
+        // ella la que sujeta ese lado
+        pequena_ = r < R_PEQUENA && 100.0 * r < std::max(rag, rbg);
+        const float rr = std::max(0.1f, float(r));
+        // Lo que ya tiene cada nodo, a menos de 1 uV, no se vuelve a poner: la
+        // que se despierta por los drivers de sus nodos se despierta también
+        // con su propio set_drive, y en una cadena de resistencias el ir y
+        // venir del redondeo del float no acabaría
+        if (ra_ == rr && rb_ == rr && std::fabs(float(vb) - va_drv_) < 1e-6f &&
+            std::fabs(float(va) - vb_drv_) < 1e-6f) return;
+        ra_ = rb_ = rr;
+        va_drv_ = float(vb); vb_drv_ = float(va);
+        a_->set_drive(id_a_, va_drv_, ra_);
+        b_->set_drive(id_b_, vb_drv_, rb_);
     }
+    // Si conviene despertarla también por los drivers de sus nodos, y no solo
+    // por su tensión (la última vez que se resolvió)
+    bool pequena() const { return pequena_; }
+    static constexpr double R_PEQUENA = 100.0;
     // Un DIODO con su resistencia en serie, de a (ánodo) a b (cátodo): conduce
     // solo si Va - Vb pasa de `vf`, y entonces la rama es la de arriba con una
     // fuente de `vf` dentro -como el Led con las dos patillas-. Con un extremo
     // al aire no conduce. Devuelve si conduce.
     bool resuelve_diodo(bool posible, double vf, double r) {
+        pequena_ = false;
         if (!posible) { suelta(); return false; }
         bool solo_a = false, solo_b = false;
         const double va0 = double(a_->voltage_excluding(id_a_, solo_a));
@@ -817,12 +841,14 @@ public:
         const double i = (va0 - vb0 - vf) / (rag + r + rbg);
         if (i <= 0.0) { suelta(); return false; }
         const double va = va0 - i * rag, vb = vb0 + i * rbg;
+        va_drv_ = vb_drv_ = -1e30f;
         ra_ = rb_ = std::max(0.1f, float(r));
         a_->set_drive(id_a_, float(vb + vf), ra_);
         b_->set_drive(id_b_, float(va - vf), rb_);
         return true;
     }
     void suelta() {
+        va_drv_ = vb_drv_ = -1e30f;
         a_->set_hiz(id_a_); ra_ = R_HIZ;
         b_->set_hiz(id_b_); rb_ = R_HIZ;
     }
@@ -847,6 +873,8 @@ private:
     analog_net_if *a_, *b_;
     int   id_a_, id_b_;
     float ra_ = R_HIZ, rb_ = R_HIZ;   // la r aplicada en cada lado (la que cuenta el nodo)
+    float va_drv_ = -1e30f, vb_drv_ = -1e30f;   // y la tensión, si la puso resuelve()
+    bool pequena_ = false;
 };
 
 // ---------------------------------------------------------------------------
@@ -998,7 +1026,13 @@ private:
     void run() {
         for (;;) {
             rama_.resuelve(conectada_, r_);
-            wait(a_->value_changed_event() | b_->value_changed_event() | evento_conexion());
+            // Pequeña, también por los drivers de sus nodos: un shunt de 0,1
+            // ohm entre la fuente y una carga de microamperios (P-26)
+            if (rama_.pequena())
+                wait(a_->value_changed_event() | b_->value_changed_event() |
+                     a_->drivers_changed_event() | b_->drivers_changed_event() | evento_conexion());
+            else
+                wait(a_->value_changed_event() | b_->value_changed_event() | evento_conexion());
         }
     }
     analog_net_if *a_, *b_;
