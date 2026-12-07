@@ -463,7 +463,10 @@ escalones de hoy.
   su ESR (0,1 Ω) sujeta el nodo, el cambio que deja la resistencia es de
   33 µV, por debajo de los 0,1 mV con que el nodo avisa, y el condensador, que
   solo despierta con el evento del nodo, no vuelve a mirar. Con una fuente
-  fija desde el principio sí se carga. Va a `doc/todo.md`.
+  fija desde el principio sí se carga. Le pasa también al reset de un
+  pulsador al soltarlo, y al banco `placas/logica_contador7.xml`, que se
+  queda en 0 después de pulsar SR: explicado, con las medidas, en
+  `doc/todo.md` (P-25).
 * **Lo que deja ver un condensador también va a escalones**: su `tension` es
   la del último paso, no la de ahora. La curva, en la fase B2 (§9).
 

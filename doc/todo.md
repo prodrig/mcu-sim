@@ -1351,16 +1351,142 @@ salida a VCD. Ampliado (§9) con las sondas que mandan la LEY de la curva
 ventana interpole (fase B2, 6-11 días más). Nueve decisiones pendientes
 (§8).
 
-### P-25 — Un condensador tras una resistencia no ve un cambio pequeño
+### P-25 — Un condensador no se entera de lo que cambia fuera si su nodo apenas se mueve
 
-Visto al hacer la fase A del analizador lógico
-(`doc/analisis_analizador_logico.md` §10). Un `Condensador` cargado desde
-un reloj a través de una `Resistencia` de 10 kΩ no se carga nunca: su ESR
-(0,1 Ω) sujeta el nodo, el cambio que deja la resistencia es de unos 33 µV,
-por debajo de los 0,1 mV con que `AnalogNet` avisa, y el condensador solo
-vuelve a mirar con el evento del nodo. Con una fuente fija desde el
-principio sí se carga. Arreglo posible: que el condensador despierte también
-cuando cambian los drivers del nodo, no solo su tensión.
+**Abierto.** Visto al hacer la fase A del analizador lógico
+(`doc/analisis_analizador_logico.md` §10); explicado y medido con sondas
+el 07-12-2026.
+
+**En una frase.** Un `Condensador` dormido solo despierta cuando la
+TENSIÓN de su nodo cambia más de 0,1 mV; pero es él quien sujeta esa
+tensión, con su ESR de 0,1 Ω, así que un cambio de lo que tiene fuera —una
+resistencia de unos kΩ que sube o baja, un pulsador que se suelta— mueve el
+nodo unos microvoltios, no lo despierta, y el condensador se queda donde
+estaba **para siempre**.
+
+#### Las tres piezas del mecanismo
+
+1. **El nodo** (`AnalogNet::update()`, `common/analog_net.h`) se resuelve
+   como la superposición de los Thévenin de sus drivers, y solo notifica
+   su `value_changed_event` si la tensión cambia más de **0,1 mV** (o pasa
+   a flotar o deja de flotar). Es un umbral sensato: evita una tormenta de
+   eventos por cambios que nadie puede ver.
+2. **El condensador** (`parts/bus_potencia.h`) se pone en su nodo como un
+   Thévenin {vc, ESR}, con ESR = 0,1 Ω por omisión. Cuando despierta, mira lo
+   de fuera con `voltage_excluding()` —que es **exacto**, sin umbral— y
+   sigue la exponencial hacia ello a pasos de τ/5 (entre 1 µs y 1 ms)
+   mientras le quede camino. Cuando ha llegado (a menos de 0,1 mV), **duerme
+   sin plazo**: solo lo despierta el evento de su nodo.
+3. **Lo de fuera cambia, pero el nodo casi no**: con el condensador
+   sujetándolo a 0,1 Ω, lo que se mueve el nodo es
+
+       ΔV_nodo = ΔV_fuera · ESR / (R_fuera + ESR)
+
+   y para que pase de 0,1 mV hace falta, con ESR = 0,1 Ω,
+   **R_fuera < 1000 · ΔV_fuera** (en Ω, con ΔV en V): por debajo de 3,3 kΩ
+   con un salto de 3,3 V, de 5 kΩ con uno de 5 V, de 1 kΩ con uno de 1 V.
+   Las resistencias de un reset, un antirrebote o un filtro RC son de 10 a
+   100 kΩ: casi siempre del lado malo.
+
+Ninguna de las tres está mal por separado. El fallo es la combinación: la
+única pieza que integra y que sujeta el nodo con poca resistencia se entera
+de lo de fuera solo por la tensión del nodo que ella misma sujeta.
+
+#### Ejemplo 1: un reloj que carga un condensador por una resistencia
+
+Un filtro RC, o un PWM que se filtra para hacer de DAC: un `ExtClock` de
+1 kHz (0 a 3,3 V, 50 Ω de salida) → `Resistencia` R1 → nodo `c` →
+`Condensador` C1 de 10 nF a masa.
+
+En t = 0 todo está a 0 V: el condensador mira fuera, ve 0 V, ya ha llegado, y
+se duerme. En el primer flanco de subida (0,5 ms), R1 se resuelve bien
+(`RamaDosNodos`, `parts/ext_parts.h`): con R1 = 10 kΩ pasan
+I = 3,3 V / (50 + 10 000 + 0,1) Ω = 328 µA, y el nodo `c` sube
+328 µA × 0,1 Ω = **32,8 µV**. No llega a 0,1 mV: no hay evento, el
+condensador sigue dormido y **no se carga nunca**. En la bajada no hay nada
+que hacer, y en la siguiente subida pasa lo mismo.
+
+Medido con `--vcd` y sondas en `c` y en `C1.tension`, durante 3 ms:
+
+| R1 | ESR | Pico de C1 | Cambios en `c` |
+| ---: | ---: | :--- | ---: |
+| 1 kΩ | 0,1 Ω | 3,30 V | 301 |
+| 3 kΩ | 0,1 Ω | 3,30 V | 265 |
+| **3,3 kΩ** | 0,1 Ω | **0,00 V** | 1 (el inicial) |
+| 4,7 kΩ | 0,1 Ω | 0,00 V | 1 |
+| 10 kΩ | 0,1 Ω | 0,00 V | 1 |
+| 10 kΩ | 0,3 Ω | 0,00 V | — |
+| **10 kΩ** | **0,31 Ω** | **3,28 V** | — |
+
+La frontera cae donde dice la cuenta, contando los 50 Ω del reloj:
+3,3 V · 0,1 Ω / (R1 + 50,1 Ω) > 0,1 mV → R1 < 3250 Ω (3 kΩ va, 3,3 kΩ
+no); y con R1 = 10 kΩ, la ESR tiene que pasar de 0,305 Ω (0,3 no va, 0,31
+sí). Lo mismo pasa con la salida de un chip (un 74HC04) en vez del reloj.
+
+#### Ejemplo 2: el reset de un pulsador
+
+`Rpull` de 10 kΩ a 3,3 V → nodo `rst` ← `Condensador` de 1 µF a masa, y un
+`Button` a masa en `rst` (τ = 10 ms). Con la ventana se pulsa a los 60 ms y
+se suelta a los 70:
+
+* **De 0 a 60 ms, bien.** En t = 0 el condensador mira fuera, ve los 3,3 V
+  del pull-up y se carga a pasos de 1 ms: 0,31 V a 1 ms, 3,29 V a 59 ms.
+* **Al pulsar, bien.** El pulsador (10 Ω) mueve el nodo voltios: hay
+  evento, el condensador despierta y se descarga en 0,1 ms, hasta 3,4 mV.
+* **Al soltar, mal.** Queda el pull-up de 10 kΩ contra el condensador a
+  0,1 Ω: el nodo pasa de 3,38 a 3,43 mV, **0,05 mV**. No hay evento, y el
+  condensador se queda a 3,4 mV hasta el final: **el reset no se suelta
+  nunca**.
+* **Con `esr_ohm="1"`**, el mismo salto mueve el nodo 0,33 mV: despierta, y
+  se carga (0,32 V a 71 ms, 3,28 V al final).
+
+#### Ejemplo 3, en el repositorio: `placas/logica_contador7.xml`
+
+El banco del contador de la fase L6 lleva `SR` (un pulsador a 5 V) y `CR`
+(1 µF, cargado a 5 V al empezar) en `MR` del 4518, con `RR` de 10 kΩ a masa.
+
+* **Al encender, bien**: CR mira fuera en t = 0, ve los 0 V de RR, y se
+  descarga en unos 10 ms: el reset al encender funciona (lo comprueba C24 de
+  `make gui-sistema`).
+* **Al pulsar SR, bien**: MR sube a 5 V y CR se carga.
+* **Al soltar SR, mal**: RR debería descargar CR en unos 10 ms, pero el
+  nodo `mr` se mueve unos 50 µV (5 V · 0,1 / 10 000). CR no se entera, **MR
+  se queda a 4,99 V y el contador se queda en 0** hasta que se reinicia la
+  simulación. Medido con sondas en `B/mr` y `B/CR.tension`, pulsando a los
+  60 ms y soltando a los 70: 4,99 V hasta el final. Con `esr_ohm="1"` en
+  CR, a 0,03 V. C24 no lo ve porque nunca pulsa SR.
+
+#### Por qué con una fuente fija sí funciona
+
+Al arrancar, cada proceso corre una vez. El condensador mira fuera con
+`voltage_excluding()`, que no tiene umbral, ve la fuente (o el pull-up) y se
+carga a pasos temporizados, que no dependen de ningún evento. Lo único que
+se pierde es **un cambio de lo de fuera mientras duerme**. Si lo de fuera
+cambia mientras todavía se está cargando, lo ve en su siguiente paso, como
+mucho τ/5 o 1 ms después: un retraso, no un cuelgue.
+
+#### Arreglos posibles
+
+1. **Propuesto: un evento de «cambian los drivers».** Que `AnalogNet`
+   notifique un segundo evento en `update()` cada vez que cambia alguno de
+   sus drivers, sin umbral, y que el condensador lo espere también: al
+   despertar vuelve a mirar fuera con `voltage_excluding()`, que ya es
+   exacto, y si lo de fuera no ha cambiado (sus propios `set_drive`) se
+   vuelve a dormir. Es exacto y solo toca al nodo y al condensador (y a quien
+   se le parezca: el `InyectorCorriente`). Habría que comprobar que no se
+   mueve ningún invariante.
+2. **Bajar el umbral de 0,1 mV**: mueve la frontera (con 1 µV, hasta 330 kΩ
+   a 3,3 V) pero no la quita, y da más eventos a todos los nodos, con el
+   riesgo de mover los invariantes. No.
+3. **Mientras tanto, sin tocar código: subir la ESR** a
+   `esr_ohm ≥ R_fuera · 0,1 mV / ΔV_fuera`, con margen: **1 Ω** basta con
+   10 kΩ y saltos de 3,3 o 5 V (medido en los tres ejemplos). Frente a
+   10 kΩ, 1 Ω cambia τ en un 0,01 %.
+
+**Cómo se comprobaría**: los tres ejemplos como pruebas, con sondas en el
+nodo y en la `tension` del condensador —el reloj por la resistencia en
+`make ondas`, y el pulsador que se suelta en `make gui-sin-mcu`—, y C24
+pulsando también SR.
 
 ---
 
