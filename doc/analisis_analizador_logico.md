@@ -153,7 +153,7 @@ grabación por lotes.
   instante es una búsqueda binaria. Los observables que no se capturan
   siguen como hoy.
 * **Elegir qué se captura**: con el botón derecho sobre una pieza o un pin
-  de la ilustración, o desde el panel: «capturar». Se guarda con la
+  de la ilustración (hecho, §13.1), o desde el panel: «capturar». Se guarda con la
   disposición, como lo demás.
 
 ### 4.3 El visor (en las dos opciones)
@@ -629,10 +629,27 @@ recibe **cada cambio** por el protocolo. En `mcu-sim` y en `mcu-sim-gui`:
   que exporta la ventana tiene los mismos cambios que el `--vcd` de la misma
   ejecución.
 
-**Lo que no entra**: elegir una sonda con el botón derecho sobre la
-ilustración (§4.2) —se escribe, con autocompletado—; y las sondas en el XML
+**Lo que no entra**: las sondas en el XML
 de la placa (`<sonda>`, §8.4), que piden que `mcu-sim-build` las conserve:
 por ahora se recuerdan en la configuración de la ventana.
+
+### 13.1 Las sondas con el botón derecho en la ilustración (hecho)
+
+El botón derecho sobre la ilustración trae, en una sección «Sondas del
+analizador» detrás de los mandos de la pieza si los tiene, **las sondas de
+ese punto**: lo que dejan ver las piezas que hay debajo (`pieza.observable`)
+y el **nodo** de cada patilla dibujada (un elemento `pieza.patilla` del SVG)
+cuya caja —con medio milímetro de margen— contiene el puntero; en un sistema,
+calificado (`N/u0.PA5`) si hace falta. Cada una es una acción con casilla: un
+clic la elige y le pone el **tick** a la izquierda; otro, la quita y el tick
+se va. El menú (`MenuSondas`, un `QMenu` que no se cierra al pulsar una sonda)
+sigue abierto para que se vea, y se cierra con Esc o fuera. `VistaPlaca` emite
+`alterna_sonda(sonda, elegida)`; la ventana lo pasa a la pestaña
+(`Analizador::anade`/`quita`) y le devuelve la lista con `pon_sondas`, para que
+el tick diga lo elegido también desde la pestaña. Las pruebas:
+`prueba_ilustracion` I30 (las sondas de cada punto, el tick que va y viene con
+el menú abierto, los mandos delante) y `prueba_analizador` A7 (la ilustración y
+la pestaña, en los dos sentidos).
 
 **Lo que queda**, en las fases de §7: D, las analógicas con su mínimo y
 máximo por columna, y el disparo; E, avanzar y parar donde pasa; F, los
