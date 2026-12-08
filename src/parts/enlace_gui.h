@@ -30,6 +30,11 @@
 //     SE SIGUE SIMULANDO, como cuando la ventana se va en marcha. Perder un
 //     aviso es peor que perder la conexión: un aviso perdido se parece mucho a
 //     un modelo que funciona;
+//   * los CAMBIOS de las sondas (T_CAPTURA -> T_CAMBIOS, parts/captura.h)
+//     esperan en la cola de la captura, que con CAP_HUECOS tira lo nuevo
+//     cuando se llena y lo dice con un hueco; con CAP_COMPLETA no se tira
+//     nada, y es este proceso el que no deja correr la simulación -no cede
+//     el hilo- hasta que la ventana se lo ha llevado todo (`espera_captura`);
 //   * los ecos de las órdenes, tampoco: son lo único que dice CUÁNDO se aplicó
 //     de verdad una orden, y es lo que se graba para repetir una sesión. Se
 //     tratan como los avisos, con el mismo máximo en su cola (la de la
@@ -107,6 +112,7 @@
 #include <string>
 #include <vector>
 #include "frontera_gui.h"
+#include "captura.h"
 #include "../common/gui_mensajes.h"
 #include "../common/proto_io.h"
 #include "../common/congela.h"
@@ -196,6 +202,14 @@ SC_MODULE(EnlaceGui) {
     // La suscripción que llegó ANTES de T_ARRANCA. Se aplica antes de
     // `sc_start()`, y por eso la secuencia de instantáneas es reproducible.
     void suscripcion_inicial(const std::string& cuerpo) { aplica_suscripcion(cuerpo); }
+
+    // La captura de sondas (T_CAPTURA, fase B del analizador lógico). Sin
+    // ella, T_CAPTURA se contesta con un aviso
+    void captura(Captura* c) { cap_ = c; }
+    // La que llegó ANTES de T_ARRANCA: graba desde t = 0
+    void captura_inicial(const std::string& cuerpo) { aplica_captura(cuerpo); }
+    uint64_t cambios() const { return n_cambios_; }            // T_CAMBIOS mandados
+    uint64_t esperas_captura() const { return n_esperas_cap_; } // con CAP_COMPLETA
 
     // Un T_ORDENES. `en_marcha` = false para los que llegaron antes de
     // T_ARRANCA (su primera orden es un instante absoluto); true para los que
@@ -352,6 +366,8 @@ private:
         escribe();
         if (!conectado_) return;
         const bool hubo = mueve_a_salida(false);
+        espera_captura();
+        if (!conectado_ || parar_) return;
         // Los ecos esperan en la cola de la frontera; con la ventana sin leer,
         // la misma regla que los avisos.
         if (fr_.hechas.size() >= max_avisos_) { desborda("ecos de ordenes"); return; }
@@ -401,6 +417,7 @@ private:
                 case T_PASO:     paso(m); break;
                 case T_PARA:     parar_ = true; break;
                 case T_SERIE_ENVIA: serie_envia(m.texto()); break;
+                case T_CAPTURA:  aplica_captura(m.texto()); break;
                 default:         ++n_ignorados_; break;   // lo desconocido
             }
             if (parar_) return;      // lo que venga detrás de T_PARA ya no cuenta
@@ -566,7 +583,83 @@ private:
         }
         // Y lo de los puentes serie en memoria
         serie_a_salida(todo);
+        // Y los cambios de las sondas
+        cambios_a_salida(todo);
         return hubo;
+    }
+
+    // T_CAMBIOS: lo que tenga la captura, hasta el tope de la salida
+    void cambios_a_salida(bool todo) {
+        using namespace mcusim::proto;
+        if (!cap_) return;
+        while (cap_->hay_algo() && (todo || sal_.size() < tope_)) {
+            const std::size_t sitio = todo ? std::size_t(-1) : tope_ - sal_.size();
+            const std::vector<std::string> v = cap_->saca(sitio);
+            if (v.empty()) break;
+            for (const std::string& b : v) { em_.mensaje(sal_, T_CAMBIOS, b); ++n_cambios_; }
+        }
+    }
+
+    // CAP_COMPLETA: no se cede el hilo -la simulación no avanza- mientras la
+    // captura tenga algo o la salida esté llena. Mientras, se atiende la
+    // ventana como en la pausa: T_PING, T_PARA, T_PAUSA, otro T_CAPTURA
+    void espera_captura() {
+        if (!cap_ || !cap_->activa() || cap_->modo() != mcusim::proto::CAP_COMPLETA) return;
+        bool espero = false;
+        while (conectado_ && !parar_ && cap_->activa() &&
+               cap_->modo() == mcusim::proto::CAP_COMPLETA &&
+               (cap_->hay_algo() || sal_.size() >= tope_)) {
+            if (!espero) { espero = true; ++n_esperas_cap_; }
+            cambios_a_salida(false);
+            if (escribe() == 0 && sal_.size() >= tope_) canal_->espera_escritura(ESPERA_PAUSA_MS);
+            lee();
+        }
+    }
+
+    // T_CAPTURA: CabCaptura y una sonda por línea
+    void aplica_captura(const std::string& cuerpo) {
+        using namespace mcusim::proto;
+        CabCaptura c{};
+        if (cuerpo.size() < sizeof c) {
+            encola_aviso(N_AVISO, "mcu-sim/gui", "T_CAPTURA de " + std::to_string(cuerpo.size()) +
+                         " bytes, sin cabecera: se ignora y sigue la anterior");
+            return;
+        }
+        std::memcpy(&c, cuerpo.data(), sizeof c);
+        if (!cap_) {
+            encola_aviso(N_AVISO, "mcu-sim/gui", "T_CAPTURA: este mcu-sim no tiene sondas; se ignora");
+            return;
+        }
+        std::vector<std::string> lineas;
+        std::string l;
+        for (std::size_t i = sizeof c; i <= cuerpo.size(); ++i) {
+            const char ch = i < cuerpo.size() ? cuerpo[i] : '\n';
+            if (ch == '\n') {
+                while (!l.empty() && (l.back() == '\r' || l.back() == ' ' || l.back() == '\t')) l.pop_back();
+                std::size_t a = 0;
+                while (a < l.size() && (l[a] == ' ' || l[a] == '\t')) ++a;
+                if (a < l.size()) lineas.push_back(l.substr(a));
+                l.clear();
+            } else l.push_back(ch);
+        }
+        // Lo de la anterior sale antes: después ya no hay de qué
+        cambios_a_salida(true);
+        const std::string e = cap_->configura(c.id, c.modo, c.max_cambios, c.periodo_ns, lineas);
+        if (!e.empty()) {
+            encola_aviso(N_AVISO, "mcu-sim/gui", "T_CAPTURA " + std::to_string(c.id) +
+                         " rechazada: " + e + "; sigue la anterior");
+            return;
+        }
+        ++n_capturas_;
+        if (lineas.empty()) {
+            encola_aviso(N_INFO, "mcu-sim/gui", "captura " + std::to_string(c.id) + ": sin sondas, apagada");
+            return;
+        }
+        std::string t = "captura " + std::to_string(c.id) + (c.modo == CAP_COMPLETA ? ", completa" : ", con huecos") +
+                        ": " + std::to_string(lineas.size()) + (lineas.size() == 1 ? " sonda" : " sondas");
+        for (std::size_t k = 0; k < cap_->sondas().size(); ++k)
+            t += "\n  " + std::to_string(k) + " " + describe_sonda(cap_->sondas()[k]);
+        encola_aviso(N_INFO, "mcu-sim/gui", t);
     }
 
     // «orden fuera de rango para B1.pulsar en t = 1000000000 ns: lo pedido
@@ -647,6 +740,7 @@ private:
         std::fprintf(stderr, "gui: %s; se sigue simulando\n", por.c_str());
         cierra_conexion();
         fr_.suscribe(0, {});
+        if (cap_) cap_->para();
         fr_.hechas.clear();
         // Nadie va a decir «sigue»: fuera la pausa y el paso
         pausado_ = false;
@@ -731,6 +825,8 @@ private:
     std::vector<Consola>      consolas_;
     bool                      consolas_hechas_ = false;
     uint64_t                  n_serie_ = 0, n_serie_out_ = 0, n_serie_in_ = 0;
+    Captura*                  cap_ = nullptr;
+    uint64_t                  n_cambios_ = 0, n_esperas_cap_ = 0, n_capturas_ = 0;
     sc_core::sc_report_handler_proc anterior_ = nullptr;
     sc_core::sc_event         ev_activa_;
 };

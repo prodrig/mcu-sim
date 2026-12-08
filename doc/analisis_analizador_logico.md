@@ -1,6 +1,6 @@
 # Analizador lógico y osciloscopio de la simulación
 
-**Estado:** análisis del 04-12-2026. **La fase A, hecha** (§10). Compara dos maneras de
+**Estado:** análisis del 04-12-2026. **Las fases A y B, hechas** (§10 y §11). Compara dos maneras de
 ver la simulación como en un analizador lógico o un osciloscopio digital
 —cada flanco en su nanosegundo, con zoom, cursores y disparo—, con lo que
 cambia en `mcu-sim` y en `mcu-sim-gui` y su coste (§6), y propone un camino
@@ -429,6 +429,8 @@ escalones de hoy.
   con el mismo resto). Una sonda de observable se muestrea cada
   `--sonda-periodo` ns en un proceso propio, que no existe si no hay ninguna.
 * **La línea de órdenes**: `--vcd FICHERO`, `--sonda REF[:digital|analogica[:umbral]]`
+  (desde la fase B, `[:umbral|banda]`: el tercer campo de una analógica es su
+  banda muerta, §11)
   (repetible) y `--sonda-periodo NS`. Se llama `--vcd` y no `--ondas`, como
   decía §3.2, porque `--ondas` ya existía: es la onda cuadrada de los relojes
   internos. Una sonda sin `--vcd`, un `--vcd` sin sondas, un nombre que no
@@ -479,3 +481,70 @@ escalones de hoy.
 **Lo que queda para otras fases**: las sondas en el XML de la placa
 (`<sonda>`; §8.4) van con la fase C, porque `mcu-sim-build` tiene que saber
 conservarlas; FST (§8.3), si el tamaño molesta.
+
+## 11. Lo hecho: la fase B
+
+*08-12-2026.* La opción 2 en el modelo (§4.1): la ventana pide unas sondas y
+recibe **cada cambio** por el protocolo. En `mcu-sim` y en `mcu-sim-gui`:
+
+* **El protocolo** (`common/protocolo.h`, el mismo fichero en los dos
+  repositorios; sin subir la versión): **`T_CAPTURA`** (`0x800A`) pide las
+  sondas —una por línea, con la sintaxis de `--sonda`—, con un `id` que vuelve
+  en cada respuesta, el modo y el periodo de las de observable; **`T_CAMBIOS`**
+  (`0x0018`) trae los cambios. Cada registro: el tiempo desde el anterior en
+  **picosegundos**, como un `varint`; la sonda y su clase —0, 1, Z o
+  analógica— en otro; y el valor, un `float`, solo si es analógica. Un flanco,
+  **3 a 5 bytes** (4,6 de media en la demo, con los instantes de un reloj de
+  100 kHz). El código que los escribe y los lee, `pon_cambio()` y
+  `lee_cambios()`, está en `common/proto_io.h`, que también es el mismo en los
+  dos. Lo que se promete, en `doc/protocolo.md` §4.1 y §4.2 de `mcu-sim-gui`.
+* **La captura** (`parts/captura.h`): las sondas se resuelven igual que las de
+  `--sonda` (`resuelve_sonda()`, sacada del grabador), se enganchan a sus nodos
+  y las de observable se miran cada `periodo_ns`. Cada cambio va a una cola;
+  **a igual instante vale el último** —sobrescribe el suyo si sigue en la
+  cola: los deltas no llegan a la ventana— y **lo que no cambia no se apunta**.
+  El primer `T_CAMBIOS` de una captura trae los valores de partida.
+* **Varias sondas en un nodo**: `analog_net_if::pon_sonda` ahora añade y
+  `quita_sonda` quita, para que el VCD de `--vcd` y la captura de la ventana
+  miren el mismo nodo a la vez.
+* **La banda muerta** (§4.1, «con una banda muerta, para no mandar cada
+  0,1 mV»): el tercer campo de una sonda analógica —`clr:analogica:0.01`—.
+  En la captura vale **1 mV** en un nodo y **la milésima de su escala** en un
+  observable si no se dice; en el VCD, 0, como antes. Antes ese campo era un
+  error («una sonda analógica no tiene umbral»).
+* **Si la ventana no lee** (§8.2, lo propuesto): **huecos dichos** por
+  omisión —`CAP_HUECOS`: la cola no pasa de `max_cambios`, lo que llega con
+  ella llena se tira, y cuando baja a la mitad el siguiente `T_CAMBIOS` lleva
+  el hueco y, en su final, un registro por sonda con su valor de entonces— y
+  la **captura completa** a elección —`CAP_COMPLETA`: el enlace no cede el
+  hilo mientras la captura tenga algo o la salida esté llena; la simulación va
+  al paso de la ventana, y entre tanto se atienden `T_PING`, `T_PARA`,
+  `T_PAUSA` y otro `T_CAPTURA`—.
+* **El enlace** (`parts/enlace_gui.h`) saca los cambios en cada vuelta, cada
+  100 µs simulados, detrás de las instantáneas y a trozos de 64 kB; lo que
+  queda de una captura sale antes de la siguiente; si la ventana se va, se
+  apaga. Un `T_CAPTURA` que no vale se contesta con un `T_AVISO` y sigue el
+  anterior; uno que vale, con un `T_AVISO` de `N_INFO` que dice qué es cada
+  sonda. El que llega antes de `T_ARRANCA` se guarda (`gui_cliente.h`) y graba
+  desde t = 0.
+* **En la ventana**, `Sesion::captura()` manda `T_CAPTURA` y `cambios()`
+  entrega cada `T_CAMBIOS` leído, con su hueco; lo que no mide lo que dice va a
+  `problema()`. Guardarlo y pintarlo es la fase C.
+* **Las pruebas**: **`make gui-captura`** (`verif/gui/captura.py`, 31
+  comprobaciones, en la integración continua) hace de ventana contra
+  `placas/sondas_demo.xml` y graba **las mismas sondas en un VCD en la misma
+  ejecución**: los nodos dan exactamente los mismos cambios, en el mismo
+  picosegundo; los observables, con un periodo de muestreo de diferencia como
+  mucho —el VCD y la captura los miran en el mismo instante desde dos
+  procesos, y el orden de los deltas decide si ven ya el valor nuevo—. Y en
+  marcha, el reemplazo y el apagado, lo que no vale, los huecos con una cola
+  de 4 registros y la captura completa con la misma cola, sin que falte un
+  flanco. `make ondas` (49) prueba la banda muerta en el VCD; en
+  `mcu-sim-gui`, `prueba_sesion` G7 (los mensajes contra un modelo falso) y
+  `prueba_cruzada` G13 (contra el `mcu-sim` de verdad: el reloj de la demo,
+  un cambio cada 5 µs exactos). **Ningún invariante se mueve** (`test407`,
+  2225, el mismo resto).
+
+**Lo que queda**, en las fases de §7: B2, los tramos (§9); C, el búfer y el
+visor digital en la ventana; D, las analógicas y el disparo; E, avanzar y
+parar donde pasa; F, los decodificadores.

@@ -17,6 +17,7 @@
 #   O5  los observables, muestreados: el LED sigue a su nodo con el retraso
 #       del periodo de muestreo como mucho, también con --sonda-periodo
 #   O6  el umbral y el tipo de una sonda
+#       -y la banda muerta de una analogica-
 #   O7  dos ejecuciones dan el mismo fichero
 #   O8  en un sistema, con el MCU: el blinky en N/u0.PA5 y su LED
 #   O9  los errores, cada uno diciendo qué hacer
@@ -329,6 +330,15 @@ def main():
     rc, out, err = corre(sim, [DEMO, "--ms=0.1", "--vcd", vcd4, "--sonda", "qa", "--sonda", "qa:analogica"])
     o4, _, t4, _ = lee_vcd(vcd4) if rc == 0 else ({}, "", {}, [])
     check(t4 == {"qa": "wire", "qa_v": "real"}, "la misma, digital y analogica: la analogica, con _v (%s)" % t4)
+    vcd5b = os.path.join(tmp, "banda.vcd")
+    rc, out, err = corre(sim, [DEMO, "--ms=0.1", "--vcd", vcd5b, "--sonda", "clr:analogica",
+                               "--sonda", "CR.tension:analogica:0.5"])
+    o5b, _, _, _ = lee_vcd(vcd5b) if rc == 0 else ({}, "", {}, [])
+    ct = [v for t, v in o5b.get("CR.tension", [])]
+    check(rc == 0 and "banda muerta 0.5" in out and len(ct) >= 3 and
+          all(abs(b - a) >= 0.5 for a, b in zip(ct, ct[1:])) and len(o5b.get("clr", [])) > len(ct),
+          "CR.tension:analogica:0.5, con una banda muerta de 0,5 V: %d cambios, cada uno de 0,5 V "
+          "o mas (clr sin banda, %d)" % (len(ct), len(o5b.get("clr", []))))
 
     grupo("O7 Dos ejecuciones dan el mismo fichero")
     vcd5 = os.path.join(tmp, "otra.vcd")
@@ -363,8 +373,8 @@ def main():
              "la pieza LD1 no deja ver 'brillo'. Deja ver: encendido", "un observable que la pieza no tiene"),
             ([DEMO, "--vcd", os.path.join(tmp, "x.vcd"), "--sonda", "ck:rara"],
              "el tipo es digital o analogica", "un tipo que no existe"),
-            ([DEMO, "--vcd", os.path.join(tmp, "x.vcd"), "--sonda", "ck:analogica:2"],
-             "una sonda analogica no tiene umbral", "un umbral en una analogica"),
+            ([DEMO, "--vcd", os.path.join(tmp, "x.vcd"), "--sonda", "ck:analogica:-1"],
+             "la banda muerta no puede ser negativa", "una banda muerta negativa"),
             ([DEMO, "--vcd", os.path.join(tmp, "x.vcd"), "--sonda", "ck:digital:alto"],
              "el umbral es un numero, en voltios", "un umbral que no es un numero"),
             ([DEMO, "--vcd", os.path.join(tmp, "x.vcd"), "--sonda", "ck", "--sonda", "ck"],

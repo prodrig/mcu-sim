@@ -143,6 +143,7 @@
 #include "../parts/enlace_gui.h"
 #include "../parts/exporta_piezas.h"
 #include "../parts/grabador.h"
+#include "../parts/captura.h"
 #include "exporta_mcu.h"
 #include "../soc/stm32f4_mcu.h"
 #include "../soc/stm32f446.h"
@@ -194,7 +195,7 @@ static bool        g_ms_dado = false;
 static bool        g_sin_fin = false;
 static bool        g_solo_valida = false;
 static bool        g_netlist = false;      // --netlist: --valida, y el volcado
-// `--vcd FICHERO`, `--sonda REF[:tipo[:umbral]]` y `--sonda-periodo NS`: las
+// `--vcd FICHERO`, `--sonda REF[:tipo[:umbral|banda]]` y `--sonda-periodo NS`: las
 // sondas y su fichero de ondas (parts/grabador.h, fase A del analizador
 // logico, doc/analisis_analizador_logico.md)
 static std::string g_vcd;
@@ -415,6 +416,9 @@ SC_MODULE(Sim) {
     // Las sondas: construido siempre, como la frontera; sin --sonda su
     // proceso acaba en cuanto empieza y no engancha ningun nodo
     stm32::Grabador grabador{"grabador"};
+    // Y las que pide la ventana (T_CAPTURA, fase B): lo mismo, y su proceso
+    // espera a la primera captura
+    stm32::Captura  captura{"captura"};
     // Los avisos de la placa -lo electrico y los puentes serie-, para la
     // ventana: los ve antes de pulsar «arranca», que es cuando ahorran tiempo.
     std::vector<std::string> avisos_placa;
@@ -2373,6 +2377,10 @@ static int saluda_gui(Sim& s, stm32::gui::ClienteGui& cli,
             s.enlace.activa(canal.get(), cli.emisor(), cli.lector());
             aplica_arranca(s, arr);
             if (cli.hay_suscripcion()) s.enlace.suscripcion_inicial(cli.suscripcion());
+            // La captura de sondas que pidio antes de arrancar: graba desde t = 0
+            s.captura.monta(&s.nodos, &s.placa);
+            s.enlace.captura(&s.captura);
+            if (cli.hay_captura()) s.enlace.captura_inicial(cli.captura());
             // Y lo mismo las ordenes que llegaron antes de arrancar: su primera
             // orden es un instante ABSOLUTO, y encoladas antes de sc_start()
             // se aplican al picosegundo en todas las ejecuciones.
@@ -2465,7 +2473,7 @@ static const OpcionCli OPCIONES[] = {
      "GTKWave, Surfer o PulseView"},
     {"--sonda", "valor", "texto", "", "", "", true, true, "PD12",
      "una sonda para --vcd: un nodo (PA5, N/u0.PA5, S/J5.3) o lo que deja ver una pieza "
-     "(LD1.encendido), como REF[:digital|analogica[:umbral]]"},
+     "(LD1.encendido), como REF[:digital|analogica[:umbral|banda]]: el umbral de una digital, o la banda muerta de una analogica"},
     {"--sonda-periodo", "valor", "numero", "1000", "ns", "", false, true, "1000",
      "cada cuanto se muestrean las sondas de observable (las de nodo graban cada cambio)"},
     {"--gdb", "bandera", "", "", "", "gdb", false, true, "",
@@ -2731,7 +2739,7 @@ int sc_main(int argc, char** argv) {
         else if (a == "--espera-terminal") g_espera_terminal = true;
         else if (a == "--ondas") g_ondas = true;
         else if (a == "--traza-gdb") g_traza_gdb = true;
-        // `--vcd FICHERO`, `--sonda REF[:tipo[:umbral]]` (repetible) y
+        // `--vcd FICHERO`, `--sonda REF[:tipo[:umbral|banda]]` (repetible) y
         // `--sonda-periodo NS` (parts/grabador.h)
         else if (a == "--vcd" || a.rfind("--vcd=", 0) == 0 ||
                  a == "--sonda" || a.rfind("--sonda=", 0) == 0 ||
@@ -3152,8 +3160,10 @@ int sc_main(int argc, char** argv) {
                 "                                graba cada cambio de esas sondas en un\n"
                 "                                fichero de ondas (GTKWave, PulseView):\n"
                 "                                un nodo, digital -umbral 1,65 V- o con\n"
-                "                                :analogica; o lo que deja ver una pieza,\n"
-                "                                muestreado cada --sonda-periodo ns (1000)\n"
+                "                                :analogica -con :analogica:0.01, sin lo\n"
+                "                                que se mueva menos de 10 mV-; o lo que\n"
+                "                                deja ver una pieza, muestreado cada\n"
+                "                                --sonda-periodo ns (1000)\n"
                 "     sim placa.xml --verbose    con los avisos por la consola (stderr):\n"
                 "                                lo declarado y no modelado de cada MCU\n"
                 "                                ([ojo]), las erratas, los conflictos\n"

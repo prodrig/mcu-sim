@@ -58,6 +58,7 @@ make hash               # los vectores de MD5 y SHA-1, que no necesitan SystemC
 make cryp               # los de AES, DES y TDES, en las dos direcciones
 make logica             # la pieza Logica: los chips de la serie 7400 (doc/analisis_logica_7400.md)
 make ondas              # las sondas y el fichero de ondas VCD: --vcd, --sonda (doc/analisis_analizador_logico.md)
+make gui-captura       # las sondas de la ventana: T_CAPTURA y T_CAMBIOS (fase B del analizador)
 make biblioteca-logica  # su tabla, parts/logica_tabla.h, y una placa por chip en placas/logica
 ```
 

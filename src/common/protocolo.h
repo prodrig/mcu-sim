@@ -137,6 +137,7 @@ enum Tipo : uint16_t {
     T_IMAGEN      = 0x0015,  // lo que enseña una pantalla: una imagen entera (véase abajo)
     T_IMAGEN_RECT = 0x0016,  // un trozo de una imagen: solo lo que cambió (véase abajo)
     T_SERIE       = 0x0017,  // lo que ha mandado el MCU a un puente serie en memoria
+    T_CAMBIOS     = 0x0018,  // cada cambio de las sondas de T_CAPTURA (véase abajo)
     T_FIN         = 0x001F,  // se acabó: motivo y código de salida
 
     // --- De la pantalla al modelo ------------------------------------------
@@ -149,7 +150,8 @@ enum Tipo : uint16_t {
     T_ORDENES     = 0x8006,  // n x Orden, con la semántica de deltas de abajo
     T_PARA        = 0x8007,  // final ordenado: sc_stop()
     T_PING        = 0x8008,
-    T_SERIE_ENVIA = 0x8009   // lo que se teclea en la ventana para un puente en memoria
+    T_SERIE_ENVIA = 0x8009,  // lo que se teclea en la ventana para un puente en memoria
+    T_CAPTURA     = 0x800A   // qué sondas grabar con cada cambio (véase abajo)
 };
 
 inline bool es_del_modelo(uint16_t t)  { return (t & 0x8000u) == 0; }
@@ -259,6 +261,65 @@ struct CabImagenRect {
     uint32_t relleno;      // a cero
 };
 static_assert(sizeof(CabImagenRect) == 32, "CabImagenRect son 32 bytes");
+
+// T_CAPTURA y T_CAMBIOS (2026-12, sin subir la versión: quien no los conoce
+// los salta, y T_CAMBIOS no llega nunca sin un T_CAPTURA que lo pida). El
+// ANALIZADOR LÓGICO: la ventana pide unas sondas y el modelo le manda CADA
+// CAMBIO de cada una, con su instante exacto, no una muestra por fotograma
+// (doc/analisis_analizador_logico.md de mcu-sim, fase B).
+//
+//   * T_CAPTURA: CabCaptura y detrás texto UTF-8, una sonda por línea, como
+//     la `--sonda` de mcu-sim: `REF[:digital|analogica[:umbral|banda]]`. REF es
+//     un nodo (`PA5`, `N/u0.PA5`) o lo que deja ver una pieza
+//     (`LD1.encendido`); el tercer campo es el umbral en voltios de una
+//     digital, o la banda muerta de una analógica -lo que se mueve menos no se
+//     manda-. La sonda k es la de la línea k, desde 0. Reemplaza a la
+//     anterior; sin líneas, la apaga. Si una sonda no vale, no se aplica
+//     NINGUNA, sigue la anterior y un T_AVISO dice por qué; si vale, un T_AVISO
+//     de N_INFO dice qué es cada una. Antes de T_ARRANCA se guarda la última,
+//     como T_SUSCRIBE, y graba desde t = 0;
+//   * T_CAMBIOS: CabCambios y detrás `n` registros en orden de tiempo, cada
+//     uno así:
+//
+//       varint  dt         picosegundos desde el registro anterior; el primero,
+//                          desde `t_desde_ps`
+//       varint  sonda*4 + clase
+//                          clase 0 = 0, 1 = 1, 2 = Z (el nodo flota),
+//                          3 = analógica: detrás va su valor, un float
+//
+//     (varint: LEB128 sin signo, 7 bits por byte, el bajo primero; un flanco
+//     digital son unos 3 bytes). El PRIMERO de una captura lleva un registro
+//     por sonda, en el instante en que empieza: los valores de partida. A igual
+//     instante vale el último. Cubren [t_desde_ps, t_hasta_ps], y el siguiente
+//     empieza donde acabó este: entre medias, ninguna sonda ha cambiado.
+//
+// SI LA VENTANA NO LEE, lo dice `modo`:
+//
+//   * CAP_HUECOS (el de omisión): la cola de cambios no pasa de `max_cambios`;
+//     lo que llega con ella llena SE TIRA, y la simulación no espera. Cuando
+//     hay sitio, el siguiente T_CAMBIOS lleva el HUECO -de `hueco_desde_ps` a
+//     `hueco_hasta_ps` no se sabe qué pasó- y, en `hueco_hasta_ps`, un registro
+//     por sonda con su valor de entonces;
+//   * CAP_COMPLETA: no se tira nada. La simulación ESPERA a que la ventana se
+//     lleve lo que hay -el modelo va al paso de la ventana-; en esa espera se
+//     atienden T_PING, T_PARA, T_PAUSA y otro T_CAPTURA.
+enum ModoCaptura : uint32_t { CAP_HUECOS = 0, CAP_COMPLETA = 1 };
+struct CabCaptura {
+    uint32_t id;           // lo elige la ventana; vuelve en cada T_CAMBIOS
+    uint32_t modo;         // ModoCaptura
+    uint32_t max_cambios;  // con CAP_HUECOS, la cola; 0 = la de omisión (262144)
+    uint32_t relleno;      // a cero
+    uint64_t periodo_ns;   // cada cuánto se miran las sondas de observable; 0 = 1000
+};
+static_assert(sizeof(CabCaptura) == 24, "CabCaptura son 24 bytes");
+enum ClaseCambio : uint8_t { CC_0 = 0, CC_1 = 1, CC_Z = 2, CC_ANALOGICA = 3 };
+struct CabCambios {
+    uint64_t t_desde_ps, t_hasta_ps;          // lo que cubre, los dos incluidos
+    uint64_t hueco_desde_ps, hueco_hasta_ps;  // iguales: no hay hueco
+    uint32_t captura;      // el `id` del T_CAPTURA
+    uint32_t n;            // registros que siguen
+};
+static_assert(sizeof(CabCambios) == 40, "CabCambios son 40 bytes");
 
 // Lo que la pantalla manda: tocar un mando de una pieza.
 //

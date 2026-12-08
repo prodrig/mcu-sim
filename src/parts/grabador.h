@@ -22,9 +22,12 @@
 //                  omisión) y se apunta solo si cambia. Digital si su escala es de
 //                  0 a 1; si no, analógica.
 //
-// Cómo se escribe una sonda: `REF[:tipo[:umbral]]`, con tipo `digital` o
-// `analogica` y el umbral en voltios (1,65 V por omisión; 0,5 en un
-// observable). El REF se busca primero como nodo y luego como `pieza.observable`.
+// Cómo se escribe una sonda: `REF[:tipo[:umbral|banda]]`, con tipo `digital`
+// o `analogica`; el tercer campo es el umbral en voltios de una digital (1,65 V
+// por omisión; 0,5 en un observable) o la BANDA MUERTA de una analógica: lo que
+// se mueve menos desde el último valor escrito no se escribe (0 por omisión:
+// todo). El REF se busca primero como nodo y luego como `pieza.observable`. La
+// misma sintaxis la usa la ventana en T_CAPTURA (captura.h).
 //
 // El VCD lleva la escala de tiempo de SystemC (1 ps), cada sonda en su ámbito
 // -`N/u0.PA5` es N > u0 > PA5-, los valores iniciales en `$dumpvars` y, a cada
@@ -52,19 +55,129 @@
 
 namespace stm32 {
 
+// Lo que es una sonda, se grabe en un VCD (Grabador) o vaya a la ventana
+// (Captura, parts/captura.h)
+struct DefSonda {
+    std::string    ref;              // como la escribió quien la pidió
+    std::string    que;              // "nodo X" u "observable encendido de LD1"
+    bool           digital = true;
+    double         umbral = 1.65;    // digital: el umbral
+    double         banda = 0.0;      // analógica: lo que se mueve menos, no cuenta
+    analog_net_if* net = nullptr;    // de nodo
+    ExtPartBase*   pieza = nullptr;  // de observable
+    unsigned       obs = 0;
+    std::string    unidad;
+    float          min = 0.f, max = 0.f;   // la escala del observable
+};
+
+// `REF[:digital|analogica[:umbral|banda]]`, resuelta contra los nodos y las
+// piezas de la placa. `como` es cómo se llama donde se escribió ("--sonda",
+// "T_CAPTURA"), para los errores. Devuelve el problema, o "".
+inline std::string resuelve_sonda(const std::string& espec, const NodeMap& nodos,
+                                  const Netlist& placa, DefSonda& s,
+                                  const std::string& como = "--sonda") {
+    std::vector<std::string> partes;
+    {
+        std::string t;
+        for (char c : espec) {
+            if (c == ':') { partes.push_back(t); t.clear(); }
+            else t.push_back(c);
+        }
+        partes.push_back(t);
+    }
+    if (partes.size() > 3 || partes[0].empty())
+        return como + " '" + espec + "': se escribe REF[:digital|analogica[:umbral]], como en "
+               "PA5 o PA5:digital:2.5";
+    s = DefSonda();
+    s.ref = partes[0];
+    // Primero, un nodo
+    const Nodo* n = nodos.busca(s.ref);
+    if (!n) n = nodos.busca(placa.canonico(s.ref));
+    if (n && n->net) {
+        s.net = n->net;
+        s.que = "nodo " + n->nombre;
+        s.digital = true;
+        s.umbral = 1.65;
+    } else {
+        const size_t pto = s.ref.rfind('.');
+        ExtPartBase* p = pto == std::string::npos ? nullptr : placa.pieza(s.ref.substr(0, pto));
+        if (!p) {
+            // En un sistema, sin su placa delante: los que acaban igual
+            std::string pista;
+            unsigned k = 0;
+            nodos.recorre([&](const Nodo& x) {
+                const std::string& m = x.nombre;
+                const bool acaba = m.size() > s.ref.size() &&
+                                   m.compare(m.size() - s.ref.size(), s.ref.size(), s.ref) == 0 &&
+                                   (m[m.size() - s.ref.size() - 1] == '/' ||
+                                    m[m.size() - s.ref.size() - 1] == '.');
+                if (acaba && k++ < 3) pista += (pista.empty() ? "" : ", ") + m;
+            });
+            return como + " " + s.ref + ": no es un nodo de la placa, ni el observable de una "
+                   "pieza (se escribe PIEZA.OBSERVABLE, como LD1.encendido)" +
+                   (pista.empty() ? std::string() : ". ¿Querias decir " + pista + "?");
+        }
+        const std::string nom = s.ref.substr(pto + 1);
+        bool ok = false;
+        std::string hay;
+        for (unsigned i = 0; i < p->n_observables(); ++i) {
+            const Observable o = p->observable(i);
+            hay += (hay.empty() ? "" : ", ") + std::string(o.nombre);
+            if (nom == o.nombre) {
+                ok = true;
+                s.pieza = p;
+                s.obs = i;
+                s.unidad = o.unidad ? o.unidad : "";
+                s.digital = o.min == 0.f && o.max == 1.f;
+                s.umbral = 0.5;
+                s.min = o.min;
+                s.max = o.max;
+            }
+        }
+        if (!ok)
+            return como + " " + s.ref + ": la pieza " + s.ref.substr(0, pto) + " no deja ver '" +
+                   nom + "'. Deja ver: " + (hay.empty() ? std::string("nada") : hay);
+        s.que = "observable " + nom + " de " + s.ref.substr(0, pto);
+    }
+    if (partes.size() >= 2) {
+        if (partes[1] == "digital") s.digital = true;
+        else if (partes[1] == "analogica" || partes[1] == "analógica") s.digital = false;
+        else return como + " " + espec + ": el tipo es digital o analogica, no '" + partes[1] + "'";
+    }
+    if (partes.size() == 3) {
+        char* fin = nullptr;
+        const double u = std::strtod(partes[2].c_str(), &fin);
+        if (partes[2].empty() || !fin || *fin || !std::isfinite(u))
+            return como + " " + espec + (s.digital ? ": el umbral es un numero, en voltios"
+                                                   : ": la banda muerta es un numero, en las "
+                                                     "unidades de la sonda");
+        if (s.digital) s.umbral = u;
+        else if (u < 0) return como + " " + espec + ": la banda muerta no puede ser negativa";
+        else s.banda = u;
+    }
+    return std::string();
+}
+
+// Lo que se dice de una sonda: «PA5: nodo PA5, digital, umbral 1.65 V»
+inline std::string describe_sonda(const DefSonda& s) {
+    char b[96];
+    if (s.digital) std::snprintf(b, sizeof b, "digital, umbral %g%s", s.umbral, s.net ? " V" : "");
+    else {
+        const std::string u = s.net ? "V" : s.unidad;
+        char m[48] = "";
+        if (s.banda > 0) std::snprintf(m, sizeof m, ", banda muerta %g", s.banda);
+        std::snprintf(b, sizeof b, "analogica%s%s", u.empty() ? "" : (", en " + u).c_str(), m);
+    }
+    return s.ref + ": " + s.que + ", " + b;
+}
+
 class Grabador : public sc_core::sc_module {
 public:
-    struct Sonda {
-        std::string    ref;              // como la escribió quien la pidió
-        std::string    que;              // "nodo X" u "observable encendido de LD1"
-        bool           digital = true;
-        double         umbral = 1.65;
-        analog_net_if* net = nullptr;    // de nodo
-        ExtPartBase*   pieza = nullptr;  // de observable
-        unsigned       obs = 0;
-        std::string    unidad;
+    struct Sonda : DefSonda {
         std::string    id_vcd;           // el identificador corto del VCD
         std::string    ultimo;           // el último valor escrito
+        double         ultimo_v = 0.0;   // y su número, para la banda muerta
+        bool           hay_v = false;
     };
 
     SC_HAS_PROCESS(Grabador);
@@ -76,80 +189,9 @@ public:
     // Una sonda de la línea de órdenes, resuelta contra los nodos y las piezas
     // de la placa. Devuelve el problema, o "".
     std::string anade(const std::string& espec, const NodeMap& nodos, const Netlist& placa) {
-        std::vector<std::string> partes;
-        {
-            std::string t;
-            for (char c : espec) {
-                if (c == ':') { partes.push_back(t); t.clear(); }
-                else t.push_back(c);
-            }
-            partes.push_back(t);
-        }
-        if (partes.size() > 3 || partes[0].empty())
-            return "--sonda '" + espec + "': se escribe REF[:digital|analogica[:umbral]], como en "
-                   "--sonda PA5 o --sonda PA5:digital:2.5";
         Sonda s;
-        s.ref = partes[0];
-        // Primero, un nodo
-        const Nodo* n = nodos.busca(s.ref);
-        if (!n) n = nodos.busca(placa.canonico(s.ref));
-        if (n && n->net) {
-            s.net = n->net;
-            s.que = "nodo " + n->nombre;
-            s.digital = true;
-            s.umbral = 1.65;
-        } else {
-            const size_t pto = s.ref.rfind('.');
-            ExtPartBase* p = pto == std::string::npos ? nullptr : placa.pieza(s.ref.substr(0, pto));
-            if (!p) {
-                // En un sistema, sin su placa delante: los que acaban igual
-                std::string pista;
-                unsigned n = 0;
-                nodos.recorre([&](const Nodo& x) {
-                    const std::string& m = x.nombre;
-                    const bool acaba = m.size() > s.ref.size() &&
-                                       m.compare(m.size() - s.ref.size(), s.ref.size(), s.ref) == 0 &&
-                                       (m[m.size() - s.ref.size() - 1] == '/' ||
-                                        m[m.size() - s.ref.size() - 1] == '.');
-                    if (acaba && n++ < 3) pista += (pista.empty() ? "" : ", ") + m;
-                });
-                return "--sonda " + s.ref + ": no es un nodo de la placa, ni el observable de una "
-                       "pieza (se escribe PIEZA.OBSERVABLE, como LD1.encendido)" +
-                       (pista.empty() ? std::string() : ". ¿Querias decir " + pista + "?");
-            }
-            const std::string nom = s.ref.substr(pto + 1);
-            bool ok = false;
-            std::string hay;
-            for (unsigned i = 0; i < p->n_observables(); ++i) {
-                const Observable o = p->observable(i);
-                hay += (hay.empty() ? "" : ", ") + std::string(o.nombre);
-                if (nom == o.nombre) {
-                    ok = true;
-                    s.pieza = p;
-                    s.obs = i;
-                    s.unidad = o.unidad ? o.unidad : "";
-                    s.digital = o.min == 0.f && o.max == 1.f;
-                    s.umbral = 0.5;
-                }
-            }
-            if (!ok)
-                return "--sonda " + s.ref + ": la pieza " + s.ref.substr(0, pto) + " no deja ver '" +
-                       nom + "'. Deja ver: " + (hay.empty() ? std::string("nada") : hay);
-            s.que = "observable " + nom + " de " + s.ref.substr(0, pto);
-        }
-        if (partes.size() >= 2) {
-            if (partes[1] == "digital") s.digital = true;
-            else if (partes[1] == "analogica" || partes[1] == "analógica") s.digital = false;
-            else return "--sonda " + espec + ": el tipo es digital o analogica, no '" + partes[1] + "'";
-        }
-        if (partes.size() == 3) {
-            char* fin = nullptr;
-            const double u = std::strtod(partes[2].c_str(), &fin);
-            if (partes[2].empty() || !fin || *fin || !std::isfinite(u))
-                return "--sonda " + espec + ": el umbral es un numero, en voltios";
-            if (!s.digital) return "--sonda " + espec + ": una sonda analogica no tiene umbral";
-            s.umbral = u;
-        }
+        const std::string e = resuelve_sonda(espec, nodos, placa, s);
+        if (!e.empty()) return e;
         for (const Sonda& o : sondas_)
             if (o.ref == s.ref && o.digital == s.digital)
                 return "--sonda " + s.ref + ": esta dos veces";
@@ -163,11 +205,7 @@ public:
 
     // Lo que se dice al montar la placa: una línea por sonda
     std::string describe(const Sonda& s) const {
-        char b[64];
-        if (s.digital) std::snprintf(b, sizeof b, "digital, umbral %g%s", s.umbral, s.net ? " V" : "");
-        else           std::snprintf(b, sizeof b, "analogica%s%s", s.net ? ", en V" : "",
-                                     !s.net && !s.unidad.empty() ? (", en " + s.unidad).c_str() : "");
-        std::string r = s.ref + ": " + s.que + ", " + b;
+        std::string r = describe_sonda(s);
         if (s.pieza) {
             char m[48];
             std::snprintf(m, sizeof m, ", muestreado cada %g ns", periodo_ns_);
@@ -241,7 +279,7 @@ public:
         if (!iniciado_ || t != t_escrito_) std::fprintf(f_, "#%llu\n", t);
         std::fclose(f_);
         f_ = nullptr;
-        for (auto& a : adaptadores_) a->net->pon_sonda(nullptr);
+        for (auto& a : adaptadores_) a->net->quita_sonda(a.get());
     }
 
 private:
@@ -253,7 +291,9 @@ private:
     struct Adaptador : public sonda_nodo_if {
         Adaptador(Grabador& g, analog_net_if* n) : g(g), net(n) {}
         void cambia(float v, bool fl) override {
-            for (size_t k : sondas) g.apunta(k, g.valor_nodo(g.sondas_[k], v, fl));
+            for (size_t k : sondas)
+                if (fl || !g.dentro_de_banda(g.sondas_[k], v))
+                    g.apunta(k, g.valor_nodo(g.sondas_[k], v, fl));
         }
         Grabador& g;
         analog_net_if* net;
@@ -297,6 +337,15 @@ private:
         }
     }
 
+    // Una analógica con banda muerta: lo que se mueve menos que ella desde lo
+    // último que contó no cuenta. Si cuenta, pasa a ser lo último
+    bool dentro_de_banda(Sonda& s, double v) {
+        if (s.digital || s.banda <= 0) return false;
+        if (s.hay_v && std::fabs(v - s.ultimo_v) < s.banda) return true;
+        s.ultimo_v = v;
+        s.hay_v = true;
+        return false;
+    }
     std::string valor_nodo(const Sonda& s, float v, bool fl) const {
         if (s.digital) return fl ? "z" : (double(v) >= s.umbral ? "1" : "0");
         return real(v);
@@ -372,7 +421,9 @@ private:
         for (;;) {
             wait(p);
             for (size_t k = 0; k < sondas_.size(); ++k)
-                if (sondas_[k].pieza) apunta(k, valor_obs(sondas_[k]));
+                if (sondas_[k].pieza &&
+                    !dentro_de_banda(sondas_[k], sondas_[k].pieza->valor_observable(sondas_[k].obs)))
+                    apunta(k, valor_obs(sondas_[k]));
         }
     }
 

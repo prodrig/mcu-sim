@@ -18,6 +18,7 @@
 #include <systemc>
 #include <vector>
 #include <limits>
+#include <algorithm>
 #include <cmath>
 
 namespace stm32 {
@@ -126,8 +127,10 @@ public:
         return ninguna;
     }
     virtual void declara_salida_corriente(const SalidaCorriente&) {}
-    // La sonda del nodo: una o ninguna (el grabador reparte entre las suyas)
+    // Las sondas del nodo: el fichero de ondas (--vcd) y la captura de la
+    // ventana (T_CAPTURA) pueden mirar el mismo a la vez. Cada una, una vez
     virtual void pon_sonda(sonda_nodo_if*) {}
+    virtual void quita_sonda(sonda_nodo_if*) {}
 };
 
 class AnalogNet : public sc_core::sc_prim_channel, public analog_net_if {
@@ -213,11 +216,16 @@ protected:
         if (std::fabs(v - v_pin_) > 1e-4f || fl != float_prev_) {
             v_pin_ = v; float_prev_ = fl;
             ev_.notify(sc_core::SC_ZERO_TIME);
-            if (sonda_) sonda_->cambia(v, fl);
+            for (sonda_nodo_if* s : sondas_) s->cambia(v, fl);
         }
     }
 public:
-    void pon_sonda(sonda_nodo_if* s) override { sonda_ = s; }
+    void pon_sonda(sonda_nodo_if* s) override {
+        if (s && std::find(sondas_.begin(), sondas_.end(), s) == sondas_.end()) sondas_.push_back(s);
+    }
+    void quita_sonda(sonda_nodo_if* s) override {
+        sondas_.erase(std::remove(sondas_.begin(), sondas_.end(), s), sondas_.end());
+    }
 
 private:
     double reloj_hz_ = 0.0;
@@ -229,7 +237,7 @@ private:
     sc_core::sc_event ev_;
     sc_core::sc_event ev_drv_;            // drivers_changed_event(), sin umbral
     double            num_prev_ = 0.0, den_prev_ = 0.0;
-    sonda_nodo_if*    sonda_ = nullptr;   // sin sonda: una comprobación y nada más
+    std::vector<sonda_nodo_if*> sondas_;  // sin sondas: una comprobación y nada más
 };
 
 } // namespace stm32

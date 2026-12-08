@@ -48,6 +48,9 @@ T_PONG, T_FIN = 0x0014, 0x001F
 T_IMAGEN = 0x0015
 T_IMAGEN_RECT = 0x0016
 T_SERIE, T_SERIE_ENVIA = 0x0017, 0x8009
+T_CAMBIOS, T_CAPTURA = 0x0018, 0x800A
+CAP_HUECOS, CAP_COMPLETA = 0, 1
+CC_0, CC_1, CC_Z, CC_ANALOGICA = 0, 1, 2, 3
 T_VERSION, T_SUSCRIBE, T_ARRANCA, T_ORDENES, T_PARA, T_PING = (
     0x8000, 0x8001, 0x8002, 0x8006, 0x8007, 0x8008)
 T_PAUSA, T_SIGUE, T_PASO = 0x8003, 0x8004, 0x8005
@@ -307,6 +310,51 @@ def arranque(v, ritmo=RIT_LIBRE, factor=1.0, ventana_ns=0):
 
 def paso(v, ns):
     v.manda(T_PASO, struct.pack("<Q", ns))
+
+
+# --- La captura de sondas: T_CAPTURA y T_CAMBIOS (analizador logico, fase B) ---
+def captura(v, ident, sondas, modo=CAP_HUECOS, max_cambios=0, periodo_ns=0):
+    """T_CAPTURA: una sonda por linea, como --sonda"""
+    v.manda(T_CAPTURA, struct.pack("<IIIIQ", ident, modo, max_cambios, 0, periodo_ns) +
+            "".join(x + "\n" for x in sondas).encode())
+
+
+def _varint(b, i):
+    v = 0
+    d = 0
+    while True:
+        x = b[i]
+        i += 1
+        v |= (x & 0x7F) << d
+        d += 7
+        if not x & 0x80:
+            return v, i
+
+
+def cambios(cuerpo):
+    """Un T_CAMBIOS: (t_desde_ps, t_hasta_ps, hueco_desde_ps, hueco_hasta_ps,
+    captura, [(t_ps, sonda, clase, valor), ...]). Lanza ValueError si no mide
+    lo que dice"""
+    t0, t1, h0, h1, cap, n = struct.unpack("<QQQQII", cuerpo[:40])
+    i = 40
+    t = t0
+    regs = []
+    for _ in range(n):
+        dt, i = _varint(cuerpo, i)
+        sc, i = _varint(cuerpo, i)
+        t += dt
+        clase = sc & 3
+        if clase == CC_ANALOGICA:
+            (val,) = struct.unpack("<f", cuerpo[i:i + 4])
+            i += 4
+        else:
+            val = 1.0 if clase == CC_1 else 0.0
+        if t > t1:
+            raise ValueError("un registro en %d ps, despues de t_hasta %d" % (t, t1))
+        regs.append((t, sc >> 2, clase, val))
+    if i != len(cuerpo):
+        raise ValueError("T_CAMBIOS de %d bytes; los registros acaban en %d" % (len(cuerpo), i))
+    return t0, t1, h0, h1, cap, regs
 
 
 def resumen(nombre):

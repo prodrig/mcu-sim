@@ -71,6 +71,7 @@ inline bool es_conocido(uint16_t t) {
         case T_VERSION: case T_SUSCRIBE: case T_ARRANCA: case T_PAUSA:
         case T_SIGUE: case T_PASO: case T_ORDENES: case T_PARA: case T_PING:
         case T_SERIE_ENVIA:
+        case T_CAMBIOS: case T_CAPTURA:
             return true;
         default:
             return false;
@@ -233,6 +234,76 @@ private:
     uint32_t             sec_esperada_ = 0;
     uint64_t             saltos_ = 0, leidos_ = 0;
 };
+
+// ---------------------------------------------------------------------------
+// T_CAMBIOS: sus registros (protocolo.h). Aquí y no en cada extremo, para que
+// quien escribe y quien lee compartan el código
+// ---------------------------------------------------------------------------
+struct Cambio {
+    uint64_t t_ps;         // absoluto
+    uint32_t sonda;
+    uint8_t  clase;        // ClaseCambio
+    float    valor;        // con CC_ANALOGICA; si no, 0, 1 o 0 (Z)
+};
+
+inline void pon_varint(std::string& s, uint64_t v) {
+    do {
+        uint8_t b = uint8_t(v & 0x7Fu);
+        v >>= 7;
+        if (v) b |= 0x80u;
+        s.push_back(char(b));
+    } while (v);
+}
+inline bool lee_varint(const char*& p, const char* fin, uint64_t& v) {
+    v = 0;
+    for (unsigned d = 0; d < 64; d += 7) {
+        if (p >= fin) return false;
+        const uint8_t b = uint8_t(*p++);
+        v |= uint64_t(b & 0x7Fu) << d;
+        if (!(b & 0x80u)) return true;
+    }
+    return false;
+}
+// Un registro, detrás de `s`. `t_ant` es el instante del anterior (o
+// `t_desde_ps`) y queda en el de este
+inline void pon_cambio(std::string& s, uint64_t& t_ant, const Cambio& c) {
+    pon_varint(s, c.t_ps - t_ant);
+    t_ant = c.t_ps;
+    pon_varint(s, (uint64_t(c.sonda) << 2) | (c.clase & 3u));
+    if (c.clase == CC_ANALOGICA) {
+        char b[4];
+        std::memcpy(b, &c.valor, 4);
+        s.append(b, 4);
+    }
+}
+// El cuerpo entero de un T_CAMBIOS. false si no mide lo que dice: con menos
+// registros de los que anuncia, con bytes de sobra o con un instante que se
+// sale de lo que cubre
+inline bool lee_cambios(const char* d, std::size_t n, CabCambios& cab, std::vector<Cambio>& v) {
+    v.clear();
+    if (n < sizeof cab) return false;
+    std::memcpy(&cab, d, sizeof cab);
+    const char* p = d + sizeof cab;
+    const char* fin = d + n;
+    uint64_t t = cab.t_desde_ps;
+    for (uint32_t i = 0; i < cab.n; ++i) {
+        uint64_t dt = 0, sc = 0;
+        if (!lee_varint(p, fin, dt) || !lee_varint(p, fin, sc)) return false;
+        Cambio c{};
+        t += dt;
+        c.t_ps = t;
+        c.sonda = uint32_t(sc >> 2);
+        c.clase = uint8_t(sc & 3u);
+        if (c.clase == CC_ANALOGICA) {
+            if (fin - p < 4) return false;
+            std::memcpy(&c.valor, p, 4);
+            p += 4;
+        } else c.valor = c.clase == CC_1 ? 1.f : 0.f;
+        if (c.t_ps > cab.t_hasta_ps) return false;
+        v.push_back(c);
+    }
+    return p == fin;
+}
 
 } // namespace proto
 } // namespace mcusim
