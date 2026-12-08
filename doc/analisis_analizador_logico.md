@@ -1,6 +1,6 @@
 # Analizador lógico y osciloscopio de la simulación
 
-**Estado:** análisis del 04-12-2026. **Las fases A, B y B2, hechas** (§10 a §12). Compara dos maneras de
+**Estado:** análisis del 04-12-2026. **Las fases A, B, B2 y C, hechas** (§10 a §13). Compara dos maneras de
 ver la simulación como en un analizador lógico o un osciloscopio digital
 —cada flanco en su nanosegundo, con zoom, cursores y disparo—, con lo que
 cambia en `mcu-sim` y en `mcu-sim-gui` y su coste (§6), y propone un camino
@@ -589,6 +589,51 @@ recibe **cada cambio** por el protocolo. En `mcu-sim` y en `mcu-sim-gui`:
   `mcu-sim-gui`, `prueba_sesion` G7 lee una RECTA, una EXPONENCIAL y una clase
   que no existe.
 
-**Lo que queda**, en las fases de §7: C, el búfer y el visor digital en la
-ventana; D, las analógicas y el disparo; E, avanzar y parar donde pasa; F,
-los decodificadores; y, de §9, la ley en el nodo (§9.5).
+## 13. Lo hecho: la fase C
+
+*08-12-2026.* El analizador lógico en la ventana (§4.2 y §4.3), en
+`mcu-sim-gui`; aquí no cambia nada:
+
+* **Lo guardado** (`src/historia_ondas.h`, en la biblioteca `sesion`, sin Qt
+  Widgets): por sonda, los registros de `T_CAMBIOS` en orden —a igual
+  instante, el último—, y los huecos. El valor en un instante es una búsqueda
+  binaria con sus tramos de la fase B2: un escalón se queda, una exponencial
+  sigue su ley y una recta une dos puntos. Con un **presupuesto** de 64 MB
+  (`analizador.mb`): pasado, se olvida el primer cuarto del tiempo guardado, y
+  cada sonda se queda con su valor en el corte —una exponencial, movida allí
+  con su valor; lo de después sigue igual—.
+* **Las medidas** de una digital entre dos instantes: flancos, periodo (la
+  media entre subidas), frecuencia, ciclo de trabajo en los periodos enteros y
+  los pulsos a 1 más corto y más largo.
+* **Exportar a VCD**, como el de `--vcd`: 1 ps, ámbitos por `/` y `.`, `wire`
+  y `real`; las leyes y las rectas, muestreadas cada microsegundo.
+* **El visor** (`src/visor_ondas.h`), con QPainter: el eje con marcas de 1, 2 o
+  5 por potencia de diez; una digital alta, baja o Z (amarilla, en medio), y
+  una **barra** donde hay más de un cambio por píxel —una búsqueda binaria por
+  columna: un millón de flancos cuestan lo que mil—; una analógica con su
+  valor en cada columna y la escala de lo que se ve (el mínimo y el máximo por
+  columna, con el disparo, son la fase D); los huecos, rayados; la rueda acerca
+  alrededor del ratón, arrastrar desplaza, «Ajustar» y «Seguir»; y dos
+  **cursores**, que se pegan a un flanco a menos de 6 píxeles.
+* **La pestaña «Analizador»** (`src/analizador.h`): las sondas con la sintaxis
+  de `--sonda` y un autocompletado de los nodos y los observables de la placa;
+  se recuerdan por placa en la configuración y **se piden solas con T_LISTO**,
+  antes de arrancar; en marcha, con «Capturar». El modo, con huecos o
+  completa. Abajo, Δt y 1/Δt entre los cursores y las medidas de la sonda
+  elegida. La guía de usuario de la ventana lo cuenta, con una imagen (§4.5).
+* **Las pruebas**: `prueba_analizador` (37: lo guardado, las medidas, los
+  huecos y el presupuesto, el VCD, el visor pintado píxel a píxel con la
+  rueda, los cursores y el arrastre, la pestaña, la ventana con un modelo
+  falso, y —con `MCU_SIM`— la ventana entera contra `placas/sondas_demo.xml`);
+  y `prueba_cruzada` G14, contra `mcu-sim`: ck mide 100 kHz al 50 %, y el VCD
+  que exporta la ventana tiene los mismos cambios que el `--vcd` de la misma
+  ejecución.
+
+**Lo que no entra**: elegir una sonda con el botón derecho sobre la
+ilustración (§4.2) —se escribe, con autocompletado—; y las sondas en el XML
+de la placa (`<sonda>`, §8.4), que piden que `mcu-sim-build` las conserve:
+por ahora se recuerdan en la configuración de la ventana.
+
+**Lo que queda**, en las fases de §7: D, las analógicas con su mínimo y
+máximo por columna, y el disparo; E, avanzar y parar donde pasa; F, los
+decodificadores; y, de §9, la ley en el nodo (§9.5).
