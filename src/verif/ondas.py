@@ -29,6 +29,11 @@
 #       carga de menos de 1 mA que cambia
 #   O12 P-26: una resistencia de 0,1 ohm -un shunt- entre la fuente y esa
 #       carga, y el amplificador cuya entrada y cuya masa se mueven juntas
+#   O13 placas/protocolos_f407.xml, la de los decodificadores de la ventana
+#       (fase F): se valida; con vcp_demo, la USART2 en PA2 leida del VCD a
+#       115200 8N1 es lo que saca el puente por la consola; con spi_demo, 64
+#       lecturas de reloj en PA5 (8 bytes); con i2c_demo, el bus PB6/PB7 en
+#       marcha y en reposo alto al acabar
 # =============================================================================
 import argparse
 import os
@@ -451,6 +456,52 @@ def main():
           "un amplificador con la entrada y la masa en el mismo reloj: la salida es la masa mas el "
           "offset, %.2f V y %.2f V (antes, 1,5 V siempre: x no cambiaba y no volvia a ponerla)"
           % (en(sa, 250 * US), en(sa, 750 * US)))
+
+    # ------------------------------------------------------------------------
+    grupo("O13 placas/protocolos_f407.xml: UART, SPI e I2C de verdad, para los decodificadores")
+    rc, out, err = corre(sim, ["placas/protocolos_f407.xml", "--valida"])
+    check(rc == 0 and "protocolos-f407" in out + err, "se valida")
+    vcd = os.path.join(tmp, "uart.vcd")
+    rc, out, err = corre(sim, ["placas/protocolos_f407.xml", "verif/fw/vcp_demo/vcp_demo.bin", "--ms=3",
+                               "--vcd", vcd, "--sonda", "PA2"])
+    o, _, _, _ = lee_vcd(vcd)
+    tx = o.get("PA2", [])
+    # Un UART en Python: cada arranque en una bajada, cada bit en su mitad
+    T = 1e12 / 115200
+    def nivel(t):
+        v = "1"
+        for ti, x in tx:
+            if ti > t:
+                break
+            v = x
+        return 1 if v == "1" else 0
+    leido, t = bytearray(), -1
+    for ti, x in tx:
+        if x != "0" or ti <= t:
+            continue
+        b = sum(nivel(ti + (1.5 + i) * T) << i for i in range(8))
+        if nivel(ti + 9.5 * T) == 1:
+            leido.append(b)
+        t = ti + 9.5 * T
+    m = re.search(r"\[VCP\] (.*)", out + err)
+    check(m is not None and leido.decode("latin-1").strip() == m.group(1).strip(),
+          "vcp_demo: PA2 leida del VCD a 115200 8N1 es «%s», lo que dice el puente"
+          % leido.decode("latin-1").strip())
+    vcd = os.path.join(tmp, "spi.vcd")
+    corre(sim, ["placas/protocolos_f407.xml", "verif/fw/spi_demo/spi_demo.bin", "--ms=5",
+                "--vcd", vcd, "--sonda", "PA5", "--sonda", "PA7", "--sonda", "PA6"])
+    o, _, _, _ = lee_vcd(vcd)
+    sck = o.get("PA5", [])
+    subidas = sum(1 for (_, a), (_, b) in zip(sck, sck[1:]) if a == "0" and b == "1")
+    check(subidas == 64 and len(o.get("PA7", [])) > 2 and len(o.get("PA6", [])) > 2,
+          "spi_demo: %d subidas de SCK (8 bytes), y MOSI y MISO que se mueven" % subidas)
+    vcd = os.path.join(tmp, "i2c.vcd")
+    corre(sim, ["placas/protocolos_f407.xml", "verif/fw/i2c_demo/i2c_demo.bin", "--ms=5",
+                "--vcd", vcd, "--sonda", "PB6", "--sonda", "PB7"])
+    o, _, _, _ = lee_vcd(vcd)
+    scl, sda = o.get("PB6", []), o.get("PB7", [])
+    check(len(scl) > 100 and scl and scl[-1][1] == "1" and sda and sda[-1][1] == "1",
+          "i2c_demo: %d cambios en SCL, y el bus en reposo alto al acabar" % len(scl))
 
     print("\nTOTAL: %d comprobaciones, %d fallos" % (n_ok + n_mal, n_mal))
     sys.exit(1 if n_mal else 0)

@@ -1,6 +1,6 @@
 # Analizador lógico y osciloscopio de la simulación
 
-**Estado:** análisis del 04-12-2026. **Las fases A, B, B2, C, D y E, hechas** (§10 a §14 y §16), con el retardo del disparo (§14.1); cómo se guardan las sondas y el disparo, en §15. Compara dos maneras de
+**Estado:** análisis del 04-12-2026. **Las fases A, B, B2, C, D, E y F, hechas** (§10 a §14, §16 y §17), con el retardo del disparo (§14.1); cómo se guardan las sondas y el disparo, en §15. Compara dos maneras de
 ver la simulación como en un analizador lógico o un osciloscopio digital
 —cada flanco en su nanosegundo, con zoom, cursores y disparo—, con lo que
 cambia en `mcu-sim` y en `mcu-sim-gui` y su coste (§6), y propone un camino
@@ -251,7 +251,7 @@ los de los nodos).
 | **C** | En la ventana, el búfer, la selección de sondas y un visor **digital**: eje, zoom, cursores, medidas, exportar a VCD | El analizador lógico |
 | **D** | Las analógicas (mínimo y máximo por columna) y el **disparo** | El osciloscopio |
 | **E** | `T_AVANZA` y `T_PARA_SI`: avanzar un tiempo, y parar la simulación en el disparo (hecha, §16) | Lo que falta de ModelSim: parar donde pasa |
-| **F** | Decodificadores UART, SPI e I²C | Leer el protocolo en las ondas |
+| **F** | Decodificadores UART, SPI e I²C (hecha, §17) | Leer el protocolo en las ondas |
 | **G** | Las sondas y el disparo en el XML de la placa (`<sonda>`, `<disparo>`), conservados por `mcu-sim-build` (§15; añadida el 08-12-2026) | Que un ejemplo venga con sus sondas y su disparo |
 
 Así la opción 1 sale casi gratis al principio (fase A) y la 2 se construye
@@ -849,5 +849,80 @@ una vez por arme; para la siguiente, «En marcha»—; una condición sobre algo
 que no se captura; y **retroceder**: lo pasado se mira en lo capturado, no se
 vuelve a simular.
 
-**Lo que queda**: F, los decodificadores; G, guardar las sondas y el disparo
-(§15); y la ley en el nodo (§9.5).
+**Lo que queda**: F (hecha, §17); G, guardar las sondas y el disparo (§15); y
+la ley en el nodo (§9.5).
+
+## 17. Lo hecho: la fase F
+
+*08-12-2026.* Leer el protocolo en las ondas (§4.3): **UART, SPI e I²C**,
+decodificados en la ventana sobre las sondas digitales ya capturadas. En
+`mcu-sim-gui` casi todo; aquí, una placa para verlos y su prueba.
+
+* **Los decodificadores** (`src/decodificadores.h`, en la biblioteca
+  `sesion`, sin widgets). Cada uno saca sus **tramas** —un byte con su
+  instante de principio y de fin, y lo que se vio raro—:
+  * **UART**: el arranque en el flanco de bajada, cada bit leído en su mitad
+    con los baudios dichos, como la USART; de 5 a 9 bits, paridad N/E/O, 1 o
+    2 de parada, línea invertida (`inv`) y MSB primero (`msb`). Un pico más
+    corto que medio bit no es un arranque; una paridad que no cuadra o un bit
+    de parada a 0 se marcan, y el siguiente arranque se busca después del
+    último bit de parada (si estaba a 0, lo que baja ahí no es otro). Con
+    errores, «¿baud=…?» con los baudios estándar más cercanos a su pulso más
+    corto (`sugiere_baudios`);
+  * **SPI**: el reloj y MOSI y/o MISO, cada uno en su fila, con un CS
+    opcional (activo bajo, o `csalto`). El modo, de 0 a 3, dice el flanco de
+    lectura —subida si CPOL = CPHA—; palabras de 1 a 32 bits, MSB primero (o
+    `lsb`). Con CS, una palabra a medias cuando se suelta se tira;
+  * **I²C**: START, START repetido y STOP como marcas; cada byte leído en las
+    subidas de SCL, con el noveno bit como ACK o NACK; el primero tras un
+    START, la dirección de 7 bits con su R/W.
+
+  Se escriben en una línea, como las sondas: `uart rx=PA2 baud=115200 8N1`,
+  `spi sclk=PA5 mosi=PA7 miso=PA6 cs=PA4 modo=0`, `i2c scl=PB6 sda=PB7`, y
+  `ver=hex|ascii|dec|bin`.
+* **Incrementales** (`Decodificacion`): cada uno guarda sus tramas y el
+  instante desde el que se puede volver a empezar sin equivocarse —el
+  arranque de una trama UART que aún no ha llegado entera, la primera lectura
+  de una palabra SPI sin acabar, el START de una transacción I²C abierta—.
+  Con cada `T_CAMBIOS` se tira lo que empieza desde ahí y se decodifica hasta
+  el final: lo mismo que de una vez, llegue como llegue, y cada llegada cuesta
+  lo que trae. Con el presupuesto (§13), lo olvidado se va también de aquí.
+* **En el visor**, una fila por cada fila de un decodificador, debajo de las
+  sondas: cada byte una caja con su valor si cabe —entero, corto o nada—,
+  morada la dirección de I²C, **roja** con un error o un NACK; START y STOP,
+  marcas verde y roja; y donde hay más tramas que píxeles, una barra. Los
+  cursores se pegan al principio y al final de una trama.
+* **En la pestaña**, la línea «Decodificar»: las sondas que use y no estén se
+  añaden a la lista; «Quitar», con su fila elegida, lo quita; las medidas de
+  abajo dicen sus tramas en lo que se ve o entre los cursores, y «Exportar
+  tramas…» las guarda en CSV. Se recuerdan por placa en la configuración de
+  la ventana, como las sondas (`analizador.decodificadores`; §15).
+* **`placas/protocolos_f407.xml`**, aquí: un F407 con los tres buses a la
+  vista, el firmware se elige al lanzarlo —`vcp_demo` (la USART2 en PA2, a
+  un puente serie en memoria), `spi_demo` (el SPI1 maestro en PA5, PA7 y PA6
+  y el SPI2 esclavo, unidos por tres pistas) o `i2c_demo` (el I2C1 en PB6 y
+  PB7 con sus pull-up y una EEPROM 24Cxx en 0x50)—, lo mismo que montan los
+  bancos de `test407` para esos firmwares.
+* **Las pruebas**: `make ondas` O13 (53 en total) valida la placa, lee del VCD
+  la USART2 de `vcp_demo` con un UART en Python —es lo que saca el puente por
+  la consola— y cuenta las 64 lecturas de reloj de `spi_demo` y el bus de
+  `i2c_demo`. En `mcu-sim-gui`, **`prueba_decodificadores`** (39): lo que se
+  escribe; el UART con «Hola!», 7E1 con la paridad mal, 8N2 con un error de
+  trama, invertido, MSB primero, un pico, los baudios sugeridos y los
+  baudios mal; los tres a trozos que cortan los bytes por la mitad, igual que
+  de una vez; el SPI en los cuatro modos, de 12 bits LSB primero, y con un CS
+  que se suelta a medias; el I²C con START repetido y un NACK; el visor
+  pintado; la pestaña; y, contra este `mcu-sim` con la placa nueva y los
+  tres firmwares de verdad: lo decodificado en PA2 es byte a byte lo que el
+  puente manda en `T_SERIE`; MOSI dice «SPI-CMSI» y MISO cada byte negado; y
+  el I²C, la escritura de «I2C!» en la posición 0x28 y la relectura con START
+  repetido, con el NACK del último byte. La guía de usuario de la ventana lo
+  cuenta, con tres imágenes (§4.5).
+
+**Lo que no entra**: decodificar en el modelo —para un VCD sin la ventana,
+los visores externos ya traen los suyos—; CAN, 1-Wire, I²S o USB; buscar o
+disparar por un valor decodificado; y los huecos: una trama que cae en uno
+sale como salga.
+
+**Lo que queda**: G, guardar las sondas y el disparo en la placa (§15; los
+decodificadores ya se recuerdan en la ventana); y la ley en el nodo (§9.5).
