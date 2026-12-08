@@ -1,6 +1,6 @@
 # Analizador lógico y osciloscopio de la simulación
 
-**Estado:** análisis del 04-12-2026. **Las fases A, B, B2 y C, hechas** (§10 a §13). Compara dos maneras de
+**Estado:** análisis del 04-12-2026. **Las fases A, B, B2, C y D, hechas** (§10 a §14). Compara dos maneras de
 ver la simulación como en un analizador lógico o un osciloscopio digital
 —cada flanco en su nanosegundo, con zoom, cursores y disparo—, con lo que
 cambia en `mcu-sim` y en `mcu-sim-gui` y su coste (§6), y propone un camino
@@ -651,6 +651,67 @@ el tick diga lo elegido también desde la pestaña. Las pruebas:
 el menú abierto, los mandos delante) y `prueba_analizador` A7 (la ilustración y
 la pestaña, en los dos sentidos).
 
-**Lo que queda**, en las fases de §7: D, las analógicas con su mínimo y
-máximo por columna, y el disparo; E, avanzar y parar donde pasa; F, los
-decodificadores; y, de §9, la ley en el nodo (§9.5).
+**Lo que queda**, en las fases de §7: D (hecha, §14); E, avanzar y parar
+donde pasa; F, los decodificadores; y, de §9, la ley en el nodo (§9.5).
+
+## 14. Lo hecho: la fase D
+
+Toda en `mcu-sim-gui`; el modelo no cambia —el disparo mira lo que ya llega
+en `T_CAMBIOS`—, y parar la simulación en él es la fase E.
+
+* **Las analógicas como en un osciloscopio** (`src/visor_ondas.cpp`): en cada
+  columna de píxeles, una barra del mínimo al máximo de lo que cae en ella
+  (`HistoriaOndas::extremos` entre los dos bordes de la columna: los
+  escalones, con su valor de antes y el de después; una exponencial o una
+  recta, monótonas, por sus extremos). Las columnas vecinas comparten el
+  borde, así que la traza sale seguida; y lo que oscila más deprisa que un
+  píxel se ve como una banda, no como el valor suelto en un instante.
+* **El disparo** (`src/disparo.h`, en la biblioteca `sesion`, sin widgets).
+  `busca_disparo(h, d, desde, hasta)` da el primer instante que lo cumple:
+  * **flanco**: una digital que sube (0→1), baja o cualquiera; una
+    analógica, que cruza el nivel. Entre dos registros el valor es monótono
+    —quieto, exponencial o recta—: si los extremos del tramo lo cruzan, el
+    instante se busca partiéndolo en dos hasta el picosegundo; en un
+    escalón, el del registro. La Z no cruza nada;
+  * **nivel**: que la sonda esté por encima o por debajo (una digital, del
+    0,5): si ya lo está, `desde`;
+  * **patrón**: varias digitales a 0, 1 o X; recorre los registros de todas en
+    orden y dispara donde empieza a cumplirse.
+
+  Las sondas se nombran como se pidieron o por su nombre (`qd`,
+  `CR.tension`); una que no se captura no dispara.
+* **El disparador** (`Disparador`): **único** —el primero después de
+  armarlo, y se para—; **normal** —la última adquisición completa, el
+  disparo con lo de después hasta llenar la vista; uno al que le falta lo de
+  después espera a la siguiente llegada, y la siguiente se busca donde acaba
+  la anterior (como poco una centésima de vista después, para que un nivel
+  que se sigue cumpliendo no dispare en cada picosegundo)—; y **automático**
+  —como el normal, y si pasa una vista entera de tiempo simulado sin
+  disparo, lo último—. La **posición**, la parte de la vista antes del
+  disparo, 50 % por omisión; el ancho es el de la vista. Lo ya mirado no se
+  vuelve a recorrer: cada llegada cuesta lo que trae.
+* **En la pestaña**: una fila «Disparo» —tipo, sonda, sentido, nivel,
+  patrón, modo, «% antes» y «En marcha»/«Parado»— y a la derecha dónde
+  disparó y cuántos van. Con disparo, «Seguir» se apaga; sin él, vuelve.
+  Cambiar algo lo arma otra vez desde lo último que llegó; una captura nueva,
+  desde su principio. En el visor, una línea naranja con una T en el eje, y
+  el nivel de una analógica, punteado.
+* **Las pruebas**, en `prueba_analizador`: A9 (el flanco de una digital, el
+  cruce de 1,65 V de una exponencial en τ·ln 2 —6,931 µs con τ = 10 µs— al
+  picosegundo, el de una recta y el de un escalón, el nivel que ya se cumple,
+  el patrón de dos digitales), A10 (los tres modos, con lo capturado
+  llegando a trozos de 100 µs), A11 (una analógica con diez cambios por
+  píxel llena su columna de 0 a 3,3 V; la línea del disparo), A12 (la
+  pestaña: único que se para con la vista alrededor, otra vez en marcha, sin
+  disparo) y A8 contra `mcu-sim` con `placas/sondas_demo.xml`: un disparo
+  normal en `qd` armado antes de arrancar deja la vista en su última subida
+  completa, y `CR.tension`, al descargarse, cruza 3 V en 95,3 ns —1 µs ·
+  ln(3,3/3)—. La guía de usuario de la ventana lo cuenta, con una imagen
+  (§4.5).
+
+**Lo que no entra**: el disparo no se guarda con la placa (como las sondas,
+§13); no hay retención (*holdoff*) aparte de la vista, ni disparo por
+anchura de pulso o por secuencia; y no para la simulación —eso es la fase E,
+con `T_PARA_SI`—.
+
+**Lo que queda**: E, F y la ley en el nodo (§9.5).
