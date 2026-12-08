@@ -1,6 +1,6 @@
 # Analizador lógico y osciloscopio de la simulación
 
-**Estado:** análisis del 04-12-2026. **Las fases A, B, B2, C y D, hechas** (§10 a §14). Compara dos maneras de
+**Estado:** análisis del 04-12-2026. **Las fases A, B, B2, C y D, hechas** (§10 a §14), con el retardo del disparo (§14.1); cómo se guardan las sondas y el disparo, en §15. Compara dos maneras de
 ver la simulación como en un analizador lógico o un osciloscopio digital
 —cada flanco en su nanosegundo, con zoom, cursores y disparo—, con lo que
 cambia en `mcu-sim` y en `mcu-sim-gui` y su coste (§6), y propone un camino
@@ -252,6 +252,7 @@ los de los nodos).
 | **D** | Las analógicas (mínimo y máximo por columna) y el **disparo** | El osciloscopio |
 | **E** | `T_AVANZA` y `T_PARA_SI`: avanzar un tiempo, y parar la simulación en el disparo | Lo que falta de ModelSim: parar donde pasa |
 | **F** | Decodificadores UART, SPI e I²C | Leer el protocolo en las ondas |
+| **G** | Las sondas y el disparo en el XML de la placa (`<sonda>`, `<disparo>`), conservados por `mcu-sim-build` (§15; añadida el 08-12-2026) | Que un ejemplo venga con sus sondas y su disparo |
 
 Así la opción 1 sale casi gratis al principio (fase A) y la 2 se construye
 encima, sin hacer dos veces el trabajo del modelo.
@@ -709,9 +710,76 @@ en `T_CAMBIOS`—, y parar la simulación en él es la fase E.
   ln(3,3/3)—. La guía de usuario de la ventana lo cuenta, con una imagen
   (§4.5).
 
-**Lo que no entra**: el disparo no se guarda con la placa (como las sondas,
-§13); no hay retención (*holdoff*) aparte de la vista, ni disparo por
-anchura de pulso o por secuencia; y no para la simulación —eso es la fase E,
-con `T_PARA_SI`—.
+**Lo que no entra**: el disparo no se guarda (§15); no hay retención
+(*holdoff*) aparte de la vista, ni disparo por anchura de pulso o por
+secuencia; y no para la simulación —eso es la fase E, con `T_PARA_SI`—.
 
-**Lo que queda**: E, F y la ley en el nodo (§9.5).
+### 14.1 El retardo del disparo, `dly` (hecho)
+
+Un disparo puede llevar un **retardo**: se hace efectivo ese tiempo después
+de cumplirse su condición. `rst=1 dly=1ms` dispara 1 ms después de que `rst`
+llegue a 1. En `Disparo`, `retardo_ps`; `Disparo::lee_tiempo` lee `1ms`,
+`2.5 us`, `250µs`, `40ns`, `100ps` o `1s` (sin unidad, solo el 0), y
+`lee_patron` acepta `dly=` entre las sondas del patrón, también con la unidad
+aparte (`dly=250 us`). En la pestaña, un campo «dly» al lado del patrón, para
+los tres tipos; el `dly=` escrito en el patrón manda sobre él.
+
+El `Disparador` guarda la condición cumplida como **pendiente** hasta que lo
+capturado llega a su instante más el retardo (y, en los modos normal y
+automático, a lo de después hasta llenar la vista): solo entonces dispara,
+con la vista alrededor del instante **efectivo**. `t_condicion()` dice el de
+la condición. La siguiente adquisición se busca detrás de la efectiva, así
+que lo que se cumple durante el retardo no cuenta como otra condición
+—como la retención de un osciloscopio—. En el visor, la condición es una
+línea naranja a trazos, unida abajo al disparo con lo que dura el retardo.
+
+Las pruebas, `prueba_analizador` A13: los tiempos que se leen y los que no
+(sin unidad, negativos, en horas), el `dly` dentro del patrón y uno que no es
+un tiempo, el modo único con `rst=1 dly=95us` que espera hasta tener
+capturado el instante efectivo (10 + 95 µs), el normal con `dly=3us` en el que
+la subida de en medio no cuenta, la pestaña con `rst=1 dly=1ms` (la condición
+en 2 ms, el disparo en 3 ms) y la condición a trazos en el visor.
+
+## 15. Guardar las sondas y el disparo: lo que hay y lo previsto
+
+**Hoy**:
+
+* **Las sondas** se guardan en la **configuración de la ventana**
+  (`mcu-sim-gui`), no en la placa: en `analizador.sondas`, un objeto cuya
+  clave es la de la disposición de la ilustración —`placa NOMBRE`, o la de un
+  sistema con sus placas— y su valor, la lista de sondas con la sintaxis de
+  `--sonda`. Se escribe en cuanto cambia la lista (desde la pestaña o con el
+  botón derecho en la ilustración), junto con `analizador.completa`, el modo
+  de captura; al abrir la misma placa, vuelven, y se piden solas con
+  `T_LISTO`. Valen en ese ordenador y con esa configuración: no viajan con la
+  placa.
+* **El disparo** —tipo, sonda, sentido, nivel, patrón, `dly`, modo, «% antes»—
+  **no se guarda en ningún sitio**: se pierde al cerrar la ventana.
+* En la línea de órdenes de `mcu-sim`, `--sonda` (y `--vcd`) valen para una
+  ejecución; no hay disparo en `mcu-sim` hasta la fase E (§16).
+
+**Lo previsto** (§8.4, «las tres»; sin fase propia en §7 todavía):
+
+1. **`<sonda>` en el XML de la placa o del sistema**, para que un ejemplo
+   venga con sus sondas puestas: `<sonda ref="qd"/>`,
+   `<sonda ref="CR.tension" tipo="analogica" banda="0.01"/>`. Lo leerían
+   `mcu-sim` (como si fueran `--sonda` cuando hay `--vcd`, y como las de
+   partida de la ventana) y la ventana (las de la placa, cuando no tiene
+   las suyas en la configuración). Requisito: que `mcu-sim-build` las
+   conserve al reescribir el XML —por eso no entró en la fase C—, con su
+   prueba de ida y vuelta.
+2. **`<disparo>` en el mismo sitio**, con los mismos campos que la fila de la
+   pestaña: `<disparo tipo="patron" patron="rst=1" dly="1ms" modo="unico"
+   antes="50" para="si"/>`; uno por placa. Y en la configuración de la
+   ventana, `analizador.disparo` por la misma clave que las sondas, para el
+   último usado.
+3. **El orden**: lo de la configuración de la ventana manda sobre lo de la
+   placa —es lo que la persona ha cambiado—, con un «Volver a las de la
+   placa» en la pestaña.
+
+Se propone hacerlo como **fase G**, detrás de la E y antes o junto a la F
+(los decodificadores también querrán guardarse por placa): 2-3 días, la mayor
+parte en `mcu-sim-build` y sus pruebas.
+
+**Lo que queda**: E, F, guardar las sondas y el disparo (§15) y la ley en el
+nodo (§9.5).
