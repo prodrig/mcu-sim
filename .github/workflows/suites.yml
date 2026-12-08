@@ -395,7 +395,7 @@ jobs:
 
       - name: Con mcu-sim-gui contra el mcu-sim de verdad (saludo, marcha, ordenes, control, argumentos, sin MCU, sistemas, serie, ondas)
         working-directory: src
-        run: make -f Makefile.mcu-sim gui-saludo gui-marcha gui-cnc gui-ordenes gui-control gui-argumentos gui-sin-mcu gui-sistema gui-contenido gui-serie gui-captura ondas
+        run: make -f Makefile.mcu-sim gui-saludo gui-marcha gui-cnc gui-ordenes gui-control gui-argumentos gui-sin-mcu gui-sistema gui-contenido gui-serie gui-captura gui-disparo ondas
 
       # OpenOCD DE VERDAD contra el modelo, por los pines (T5 del MSP432): de
       # git, porque la 0.12.0 del paquete no tiene SWD en remote_bitbang. Se

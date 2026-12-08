@@ -72,6 +72,7 @@ inline bool es_conocido(uint16_t t) {
         case T_SIGUE: case T_PASO: case T_ORDENES: case T_PARA: case T_PING:
         case T_SERIE_ENVIA:
         case T_CAMBIOS: case T_CAPTURA:
+        case T_DISPARO: case T_AVANZA: case T_PARA_SI:     // fase E del analizador
             return true;
         default:
             return false;

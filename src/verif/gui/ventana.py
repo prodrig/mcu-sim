@@ -49,6 +49,10 @@ T_IMAGEN = 0x0015
 T_IMAGEN_RECT = 0x0016
 T_SERIE, T_SERIE_ENVIA = 0x0017, 0x8009
 T_CAMBIOS, T_CAPTURA = 0x0018, 0x800A
+T_DISPARO, T_AVANZA, T_PARA_SI = 0x0019, 0x800B, 0x800C     # fase E del analizador
+AV_DURANTE, AV_HASTA = 0, 1
+PS_NADA, PS_FLANCO, PS_NIVEL, PS_PATRON = 0, 1, 2, 3
+PS_SUBE, PS_BAJA, PS_AMBOS = 0, 1, 2
 CAP_HUECOS, CAP_COMPLETA = 0, 1
 CC_0, CC_1, CC_Z, CC_ANALOGICA, CC_RECTA, CC_EXPONENCIAL = 0, 1, 2, 3, 4, 5
 T_VERSION, T_SUSCRIBE, T_ARRANCA, T_ORDENES, T_PARA, T_PING = (
@@ -317,6 +321,24 @@ def captura(v, ident, sondas, modo=CAP_HUECOS, max_cambios=0, periodo_ns=0):
     """T_CAPTURA: una sonda por linea, como --sonda"""
     v.manda(T_CAPTURA, struct.pack("<IIIIQ", ident, modo, max_cambios, 0, periodo_ns) +
             "".join(x + "\n" for x in sondas).encode())
+
+
+# --- Fase E del analizador: T_AVANZA, T_PARA_SI y T_DISPARO ------------------
+def avanza(v, ps, modo=AV_DURANTE):
+    """T_AVANZA: `ps` picosegundos (AV_DURANTE) o hasta el instante `ps` (AV_HASTA)"""
+    v.manda(T_AVANZA, struct.pack("<QII", ps, modo, 0))
+
+
+def para_si(v, ident, tipo, sonda=0, sentido=PS_SUBE, nivel=0.0, retardo_ps=0, patron=()):
+    """T_PARA_SI: `patron`, [(sonda, 0 o 1), ...] para PS_PATRON"""
+    v.manda(T_PARA_SI, struct.pack("<IIIIfIQ", ident, tipo, sentido, sonda, nivel, len(patron), retardo_ps) +
+            b"".join(struct.pack("<II", k, x) for k, x in patron))
+
+
+def disparado(cuerpo):
+    """Un T_DISPARO: (id, t_condicion_ps, t_parada_ps)"""
+    ident, _, tc, tp = struct.unpack("<IIQQ", cuerpo)
+    return ident, tc, tp
 
 
 def _varint(b, i):

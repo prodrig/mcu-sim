@@ -138,6 +138,7 @@ enum Tipo : uint16_t {
     T_IMAGEN_RECT = 0x0016,  // un trozo de una imagen: solo lo que cambió (véase abajo)
     T_SERIE       = 0x0017,  // lo que ha mandado el MCU a un puente serie en memoria
     T_CAMBIOS     = 0x0018,  // cada cambio de las sondas de T_CAPTURA (véase abajo)
+    T_DISPARO     = 0x0019,  // la simulación se ha parado por T_PARA_SI (véase abajo)
     T_FIN         = 0x001F,  // se acabó: motivo y código de salida
 
     // --- De la pantalla al modelo ------------------------------------------
@@ -151,7 +152,9 @@ enum Tipo : uint16_t {
     T_PARA        = 0x8007,  // final ordenado: sc_stop()
     T_PING        = 0x8008,
     T_SERIE_ENVIA = 0x8009,  // lo que se teclea en la ventana para un puente en memoria
-    T_CAPTURA     = 0x800A   // qué sondas grabar con cada cambio (véase abajo)
+    T_CAPTURA     = 0x800A,  // qué sondas grabar con cada cambio (véase abajo)
+    T_AVANZA      = 0x800B,  // avanza un tiempo, o hasta un instante, y a la pausa (véase abajo)
+    T_PARA_SI     = 0x800C   // para la simulación cuando las sondas cumplan algo (véase abajo)
 };
 
 inline bool es_del_modelo(uint16_t t)  { return (t & 0x8000u) == 0; }
@@ -346,6 +349,72 @@ struct CabCambios {
     uint32_t n;            // registros que siguen
 };
 static_assert(sizeof(CabCambios) == 40, "CabCambios son 40 bytes");
+
+// T_AVANZA, T_PARA_SI y T_DISPARO (2026-12, fase E del analizador lógico, sin
+// subir la versión: el modelo que no los conoce los salta, y T_DISPARO no
+// llega nunca sin un T_PARA_SI que lo pida). Lo que le faltaba a la ventana
+// de ModelSim: avanzar un tiempo y PARAR DONDE PASA ALGO.
+//
+//   * T_AVANZA: `Avanza`. Con AV_DURANTE, avanza `ps` picosegundos desde
+//     ahora -o desde el final del avance en curso, si lo hay- y se pone en
+//     pausa EXACTAMENTE allí; con AV_HASTA, hasta el instante absoluto `ps`.
+//     Con cualquier ritmo (T_PASO, en ns, solo con RIT_DEMANDA), en pausa o
+//     en marcha. Un instante que ya ha pasado deja la simulación en pausa
+//     donde está, con un T_AVISO. T_PAUSA cancela el avance. Antes de
+//     T_ARRANCA se guarda el último y vale desde t = 0;
+//   * T_PARA_SI: `CabParaSi` y detrás `n` x `PatronParaSi`. Una condición
+//     sobre las sondas de la captura en curso (por su número, el de su línea
+//     en T_CAPTURA), como el disparo de la ventana:
+//       - PS_FLANCO: la sonda `sonda` sube (PS_SUBE), baja (PS_BAJA) o
+//         cualquiera de las dos; una digital, de 0 a 1 o de 1 a 0; una
+//         analógica, cruzando `nivel`;
+//       - PS_NIVEL: la sonda está por encima (PS_SUBE) o por debajo (PS_BAJA)
+//         de `nivel` -una digital, a 1 o a 0-; si ya lo está al armarla,
+//         ahora;
+//       - PS_PATRON: las `n` digitales del patrón a la vez a su valor (0 o 1),
+//         cuando empieza a cumplirse;
+//       - PS_NADA: la desarma.
+//     El modelo se pone en PAUSA `retardo_ps` después del instante en que se
+//     cumple -en ese mismo picosegundo, si es 0- y lo dice con T_DISPARO y un
+//     T_ESTADO con F_PAUSADA. Es de UN disparo: para otro, otro T_PARA_SI. La
+//     reemplaza otro T_PARA_SI, y la desarma un T_CAPTURA nuevo (las sondas
+//     son otras), con un T_AVISO. Si no vale -sin captura, una sonda que no
+//     está, un patrón con una analógica-, un T_AVISO dice por qué y no se arma
+//     nada. Antes de T_ARRANCA se guarda la última y se arma con la captura.
+//     El instante: el del cambio en un nodo; en un observable, entre dos
+//     muestras -el de su ley, si la tiene, o en recta-: si con el retardo ya
+//     ha pasado, se para en cuanto se ve, y T_DISPARO lo dice;
+//   * T_DISPARO: `Disparado`, el instante de la condición y el de la pausa.
+enum ModoAvanza : uint32_t { AV_DURANTE = 0, AV_HASTA = 1 };
+struct Avanza {
+    uint64_t ps;           // lo que se avanza, o el instante absoluto
+    uint32_t modo;         // ModoAvanza
+    uint32_t relleno;      // a cero
+};
+static_assert(sizeof(Avanza) == 16, "Avanza son 16 bytes");
+enum TipoParaSi : uint32_t { PS_NADA = 0, PS_FLANCO = 1, PS_NIVEL = 2, PS_PATRON = 3 };
+enum SentidoParaSi : uint32_t { PS_SUBE = 0, PS_BAJA = 1, PS_AMBOS = 2 };
+struct CabParaSi {
+    uint32_t id;           // lo elige la ventana; vuelve en T_DISPARO
+    uint32_t tipo;         // TipoParaSi
+    uint32_t sentido;      // SentidoParaSi
+    uint32_t sonda;        // la de un flanco o un nivel
+    float    nivel;        // en voltios (o en lo que mida el observable)
+    uint32_t n;            // PatronParaSi que siguen
+    uint64_t retardo_ps;   // de la condición a la pausa
+};
+static_assert(sizeof(CabParaSi) == 32, "CabParaSi son 32 bytes");
+struct PatronParaSi {
+    uint32_t sonda;
+    uint32_t valor;        // 0 o 1
+};
+static_assert(sizeof(PatronParaSi) == 8, "PatronParaSi son 8 bytes");
+struct Disparado {
+    uint32_t id;           // el de T_PARA_SI
+    uint32_t relleno;
+    uint64_t t_condicion_ps, t_parada_ps;
+};
+static_assert(sizeof(Disparado) == 24, "Disparado son 24 bytes");
 
 // Lo que la pantalla manda: tocar un mando de una pieza.
 //

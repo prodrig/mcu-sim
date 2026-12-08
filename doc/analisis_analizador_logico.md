@@ -1,6 +1,6 @@
 # Analizador lógico y osciloscopio de la simulación
 
-**Estado:** análisis del 04-12-2026. **Las fases A, B, B2, C y D, hechas** (§10 a §14), con el retardo del disparo (§14.1); cómo se guardan las sondas y el disparo, en §15. Compara dos maneras de
+**Estado:** análisis del 04-12-2026. **Las fases A, B, B2, C, D y E, hechas** (§10 a §14 y §16), con el retardo del disparo (§14.1); cómo se guardan las sondas y el disparo, en §15. Compara dos maneras de
 ver la simulación como en un analizador lógico o un osciloscopio digital
 —cada flanco en su nanosegundo, con zoom, cursores y disparo—, con lo que
 cambia en `mcu-sim` y en `mcu-sim-gui` y su coste (§6), y propone un camino
@@ -250,7 +250,7 @@ los de los nodos).
 | **B2** | Los tramos (§9): recta y exponencial en `T_CAMBIOS`, el compresor de tramos rectos y la ley en las piezas que la conocen | Curvas exactas con pocos registros |
 | **C** | En la ventana, el búfer, la selección de sondas y un visor **digital**: eje, zoom, cursores, medidas, exportar a VCD | El analizador lógico |
 | **D** | Las analógicas (mínimo y máximo por columna) y el **disparo** | El osciloscopio |
-| **E** | `T_AVANZA` y `T_PARA_SI`: avanzar un tiempo, y parar la simulación en el disparo | Lo que falta de ModelSim: parar donde pasa |
+| **E** | `T_AVANZA` y `T_PARA_SI`: avanzar un tiempo, y parar la simulación en el disparo (hecha, §16) | Lo que falta de ModelSim: parar donde pasa |
 | **F** | Decodificadores UART, SPI e I²C | Leer el protocolo en las ondas |
 | **G** | Las sondas y el disparo en el XML de la placa (`<sonda>`, `<disparo>`), conservados por `mcu-sim-build` (§15; añadida el 08-12-2026) | Que un ejemplo venga con sus sondas y su disparo |
 
@@ -712,7 +712,7 @@ en `T_CAMBIOS`—, y parar la simulación en él es la fase E.
 
 **Lo que no entra**: el disparo no se guarda (§15); no hay retención
 (*holdoff*) aparte de la vista, ni disparo por anchura de pulso o por
-secuencia; y no para la simulación —eso es la fase E, con `T_PARA_SI`—.
+secuencia. Parar la simulación en él es la fase E (§16).
 
 ### 14.1 El retardo del disparo, `dly` (hecho)
 
@@ -756,7 +756,8 @@ en 2 ms, el disparo en 3 ms) y la condición a trazos en el visor.
 * **El disparo** —tipo, sonda, sentido, nivel, patrón, `dly`, modo, «% antes»—
   **no se guarda en ningún sitio**: se pierde al cerrar la ventana.
 * En la línea de órdenes de `mcu-sim`, `--sonda` (y `--vcd`) valen para una
-  ejecución; no hay disparo en `mcu-sim` hasta la fase E (§16).
+  ejecución. La condición de parada de la fase E (§16) la manda la ventana
+  en cada ejecución (`T_PARA_SI`); `mcu-sim` no la guarda.
 
 **Lo previsto** (§8.4, «las tres»; sin fase propia en §7 todavía):
 
@@ -781,5 +782,72 @@ Se propone hacerlo como **fase G**, detrás de la E y antes o junto a la F
 (los decodificadores también querrán guardarse por placa): 2-3 días, la mayor
 parte en `mcu-sim-build` y sus pruebas.
 
-**Lo que queda**: E, F, guardar las sondas y el disparo (§15) y la ley en el
-nodo (§9.5).
+**Lo que queda**: E (hecha, §16), F, guardar las sondas y el disparo (§15) y
+la ley en el nodo (§9.5).
+
+## 16. Lo hecho: la fase E
+
+*08-12-2026.* Lo que le faltaba a la ventana de ModelSim (§3.1): **avanzar un
+tiempo y parar donde pasa algo**. En `mcu-sim` y en `mcu-sim-gui`, con tres
+mensajes nuevos sin subir la versión (`common/protocolo.h`, el mismo en los
+dos; `doc/protocolo.md` §4.1 y §4.2 de `mcu-sim-gui`):
+
+* **`T_AVANZA`** (`0x800B`): avanza `ps` picosegundos (`AV_DURANTE`) o hasta
+  un instante absoluto (`AV_HASTA`) y se pone en pausa **exactamente** allí,
+  con cualquier ritmo, en pausa o en marcha. `T_PASO` era solo a demanda y en
+  nanosegundos; el objetivo del enlace (`parts/enlace_gui.h`), de un paso o de
+  un avance, va ahora en picosegundos, y su espera se acorta para despertar
+  justo en él. Uno hasta un instante pasado se queda donde está, con un aviso;
+  antes de `T_ARRANCA` se guarda y vale desde t = 0.
+* **`T_PARA_SI`** (`0x800C`): una condición sobre las sondas de la captura en
+  curso, por su número —un flanco, un nivel o un patrón, con su retardo
+  (`dly`, §14.1)—, como el disparo de la pestaña (§14). Se arma en la
+  **captura** (`parts/captura.h`) y se mira sobre los valores de verdad, no
+  sobre lo comprimido de la cola: cada cambio de un nodo, en su instante
+  (`Adaptador::cambia`, desde `AnalogNet::update()`); cada muestra de un
+  observable, con su **ley** si la tiene —el cruce de la exponencial del
+  condensador, al picosegundo (`instante_cruce`)— o en recta entre dos
+  muestras. Cuando se cumple, la captura notifica `ev_para()` para el instante
+  de la condición más el retardo; el enlace, que espera ese evento además de
+  su sondeo de 100 µs, despierta allí —en el mismo picosegundo, un delta
+  después del cambio que la cumplió—, saca lo capturado hasta ese instante,
+  manda **`T_DISPARO`** (`0x0019`: la condición y la pausa) y se pone en pausa.
+  Un nivel que ya se cumple al armarla dispara allí mismo, también en pausa.
+  Es de un disparo; un `T_CAPTURA` nuevo la desarma, con un aviso; antes de
+  `T_ARRANCA` se guarda y se arma con la captura inicial.
+* **Lo que no cambia**: sin `T_PARA_SI` la captura no mira nada más, y sin
+  `--gui` nada de esto existe: **ningún invariante se mueve** (`test407`,
+  2225, el mismo resto: 2 281 249 034 555 ps).
+* **En la ventana**: `Sesion::avanza()`, `para_si()` y la señal `disparo()`.
+  «Paso» de la barra vale ahora con cualquier ritmo —a demanda, `T_PASO`; con
+  los demás, `T_AVANZA`—. En la pestaña, **«Parar la simulación»**: cada vez
+  que el disparo se arma, `para_si_de()` (`src/disparo.h`) lo escribe como un
+  `T_PARA_SI` con las sondas por su número en lo capturado y la pestaña lo
+  pide; al quitarlo o sin disparo, lo desarma. Cuando llega `T_DISPARO`, la
+  línea del disparo dice «simulación parada en …», con la condición si hay
+  retardo; y como lo capturado acaba justo en la pausa, la pestaña encuentra
+  el mismo disparo con sus propios datos.
+* **Las pruebas**: **`make gui-disparo`** (`verif/gui/disparo.py`, 21
+  comprobaciones, en la integración continua) contra `placas/sondas_demo.xml`:
+  E1, `T_AVANZA` hasta 1 ms antes de arrancar y luego durante 123 456 789 ps,
+  al picosegundo, y uno a un instante pasado; E2, la primera subida de `qd`,
+  armada antes de arrancar: la pausa en el picosegundo de la subida que traen
+  los `T_CAMBIOS` (80 105 120 ps), y al seguir no vuelve a parar; E3, el
+  patrón `qa=1 qd=1` con 7 µs + 3 ps de retardo; E4, un nivel que ya se
+  cumple; E5, `CR.tension` cruzando 3 V al descargarse en 95 312 ps —1 µs ·
+  ln(3,3/3) = 95 310,2 ps, su exponencial, no la muestra de 1 µs—, con la
+  pausa en la muestra que lo ve; y E6, lo que no vale y el `T_CAPTURA` que la
+  desarma. En `mcu-sim-gui`, `prueba_analizador` A14 (la conversión, la
+  pestaña que la pide, la desarma y dice dónde se paró) y A8 contra `mcu-sim`:
+  con «Parar la simulación» en `qa=1 qd=1 dly=7us`, el modelo se para en
+  97,026 µs —la condición en 90,026—, la pestaña encuentra ese mismo disparo
+  con lo capturado justo hasta allí, y «Paso» con ritmo libre avanza 1 ms
+  exacto. La guía de usuario de la ventana lo cuenta, con una imagen (§4.5).
+
+**Lo que no entra**: parar en **modo normal o automático** —el modelo se para
+una vez por arme; para la siguiente, «En marcha»—; una condición sobre algo
+que no se captura; y **retroceder**: lo pasado se mira en lo capturado, no se
+vuelve a simular.
+
+**Lo que queda**: F, los decodificadores; G, guardar las sondas y el disparo
+(§15); y la ley en el nodo (§9.5).

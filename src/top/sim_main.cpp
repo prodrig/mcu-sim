@@ -2381,6 +2381,9 @@ static int saluda_gui(Sim& s, stm32::gui::ClienteGui& cli,
             s.captura.monta(&s.nodos, &s.placa);
             s.enlace.captura(&s.captura);
             if (cli.hay_captura()) s.enlace.captura_inicial(cli.captura());
+            // Fase E: la condicion de parada, sobre esa captura, y el avance
+            if (cli.hay_para_si()) s.enlace.para_si_inicial(cli.para_si());
+            if (cli.hay_avanza()) s.enlace.avanza_inicial(cli.avanza());
             // Y lo mismo las ordenes que llegaron antes de arrancar: su primera
             // orden es un instante ABSOLUTO, y encoladas antes de sc_start()
             // se aplican al picosegundo en todas las ejecuciones.

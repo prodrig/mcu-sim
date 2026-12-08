@@ -49,6 +49,14 @@
 // de la muestra anterior-: la cola se mantiene en orden de tiempo metiéndolos
 // en su sitio, no al final.
 //
+// LA CONDICIÓN DE PARADA (fase E, T_PARA_SI): un flanco, un nivel o un patrón
+// sobre las sondas de la captura, mirado sobre los valores de verdad -cada
+// cambio de un nodo en su instante; cada muestra de un observable, con su
+// ley si la tiene-, no sobre lo comprimido de la cola. Cuando se cumple,
+// `ev_para()` se notifica para el instante de la condición más su retardo,
+// y el enlace, que lo espera, se pone en pausa allí (`toca_parar`). De un
+// disparo; un T_CAPTURA nuevo la desarma.
+//
 // SOLO LEE, como el grabador: sin T_CAPTURA no engancha nada y su proceso
 // espera un evento que nadie notifica, así que ningún invariante se mueve.
 // =============================================================================
@@ -56,6 +64,7 @@
 #define STM32_PARTS_CAPTURA_H
 
 #include <systemc>
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <deque>
@@ -237,6 +246,64 @@ public:
 
     // Para las pruebas y para quien quiera saberlo
     uint64_t registros() const { return n_registros_; }   // apuntados
+    // --- La condición de parada (fase E, T_PARA_SI) ---------------------------
+    // Arma la condición -o la desarma con PS_NADA-. "" si vale; si no, por qué
+    std::string para_si(const mcusim::proto::CabParaSi& c,
+                        const std::vector<mcusim::proto::PatronParaSi>& pat) {
+        using namespace mcusim::proto;
+        ps_ = ParaSi{};
+        if (c.tipo == PS_NADA) return "";
+        if (c.tipo > PS_PATRON) return "el tipo " + std::to_string(c.tipo) + " no existe";
+        if (!activa_ || sondas_.empty()) return "no hay captura: primero, T_CAPTURA";
+        const std::size_t n = sondas_.size();
+        if (c.tipo != PS_PATRON) {
+            if (c.sonda >= n)
+                return "la sonda " + std::to_string(c.sonda) + " no esta; hay " + std::to_string(n);
+            if (c.sentido > PS_AMBOS) return "el sentido " + std::to_string(c.sentido) + " no existe";
+            if (!std::isfinite(c.nivel)) return "el nivel no es un numero";
+        } else {
+            if (pat.empty()) return "un patron sin sondas";
+            for (const PatronParaSi& x : pat) {
+                if (x.sonda >= n)
+                    return "la sonda " + std::to_string(x.sonda) + " no esta; hay " + std::to_string(n);
+                if (x.valor > 1) return "en un patron, cada sonda a 0 o a 1";
+                if (!sondas_[x.sonda].digital)
+                    return "el patron es de digitales, y la sonda " + std::to_string(x.sonda) + " es analogica";
+            }
+        }
+        ps_.c = c;
+        ps_.pat = pat;
+        ps_.v.assign(n, std::numeric_limits<double>::quiet_NaN());
+        ps_.t.assign(n, 0);
+        ps_.armado = true;
+        const uint64_t ahora = ahora_ps();
+        for (std::size_t k = 0; k < n; ++k) {
+            ps_.v[k] = valor_ahora(k);
+            ps_.t[k] = ahora;
+        }
+        ps_.cumple = cumple_patron();
+        // Un nivel que ya se cumple: ahora
+        if (c.tipo == PS_NIVEL && se_cumple_nivel(ps_.v[c.sonda])) dispara(ahora);
+        return "";
+    }
+    // true si estaba armada: la desarma (un T_CAPTURA nuevo)
+    bool desarma_para() {
+        const bool a = ps_.armado;
+        ps_ = ParaSi{};
+        return a;
+    }
+    bool para_armada() const { return ps_.armado; }
+    const sc_core::sc_event& ev_para() const { return ev_para_; }
+    // ¿Toca parar ya? Entonces dice cuándo se cumplió y desarma
+    bool toca_parar(mcusim::proto::Disparado& d) {
+        if (!ps_.disparado || ahora_ps() < ps_.t_para) return false;
+        d = mcusim::proto::Disparado{ps_.c.id, 0, ps_.t_cond, ahora_ps()};
+        ps_.disparado = false;
+        ++n_paradas_;
+        return true;
+    }
+    uint64_t paradas() const { return n_paradas_; }
+
     uint64_t perdidos() const { return n_perdidos_; }     // tirados en huecos
     uint64_t huecos() const { return n_huecos_; }
     uint64_t mensajes() const { return n_mensajes_; }
@@ -265,7 +332,11 @@ private:
     struct Adaptador : public sonda_nodo_if {
         Adaptador(Captura& c, analog_net_if* n) : c(c), net(n) {}
         void cambia(float v, bool fl) override {
-            for (size_t k : sondas) c.apunta(k, c.clase_nodo(c.sondas_[k], v, fl), v);
+            for (size_t k : sondas) {
+                const uint8_t cl = c.clase_nodo(c.sondas_[k], v, fl);
+                c.mira_para(k, c.numero(k, cl, v));
+                c.apunta(k, cl, v);
+            }
         }
         Captura& c;
         analog_net_if* net;
@@ -452,6 +523,113 @@ private:
         for (size_t k = 0; k < sondas_.size(); ++k) apunta_actual(k);
     }
 
+    // --- La condición de parada --------------------------------------------
+    struct ParaSi {
+        bool armado = false, disparado = false, cumple = false;
+        mcusim::proto::CabParaSi c{};
+        std::vector<mcusim::proto::PatronParaSi> pat;
+        std::vector<double> v;       // el último valor visto de cada sonda, como número
+        std::vector<uint64_t> t;     // y cuándo
+        uint64_t t_cond = 0, t_para = 0;
+    };
+    // El valor como número: una digital, 0 o 1; una analógica, el suyo; Z, NaN
+    double numero(size_t k, uint8_t clase, double v) const {
+        using namespace mcusim::proto;
+        if (clase == CC_Z) return std::numeric_limits<double>::quiet_NaN();
+        if (sondas_[k].digital) return clase == CC_1 ? 1.0 : 0.0;
+        return v;
+    }
+    // El de ahora de la sonda k: el del nodo, o el del observable -con su
+    // ley, si la tiene: la curva de ahora, no el escalón del último paso-
+    double valor_ahora(size_t k) const {
+        const DefSonda& s = sondas_[k];
+        if (s.net) {
+            const float v = s.net->voltage();
+            return numero(k, clase_nodo(s, v, s.net->floating()), v);
+        }
+        ExtPartBase::Ley l;
+        if (!s.digital && s.pieza->ley_observable(s.obs, l))
+            return evalua(l.t0_s * 1e12, l.v0, l.v_inf, l.tau_s, double(ahora_ps()));
+        const float v = s.pieza->valor_observable(s.obs);
+        return numero(k, clase_obs(s, v), v);
+    }
+    double nivel_para() const {
+        return sondas_[ps_.c.sonda].digital ? 0.5 : double(ps_.c.nivel);
+    }
+    bool cruza(double a, double b, uint32_t sentido) const {
+        using namespace mcusim::proto;
+        if (std::isnan(a) || std::isnan(b)) return false;
+        const double n = nivel_para();
+        const bool sube = a < n && b >= n, baja = a > n && b <= n;
+        return sentido == PS_SUBE ? sube : sentido == PS_BAJA ? baja : (sube || baja);
+    }
+    bool se_cumple_nivel(double v) const {
+        if (std::isnan(v)) return false;
+        return ps_.c.sentido == mcusim::proto::PS_BAJA ? v <= nivel_para() : v >= nivel_para();
+    }
+    bool cumple_patron() const {
+        if (ps_.c.tipo != mcusim::proto::PS_PATRON) return false;
+        for (const auto& x : ps_.pat) {
+            const double v = ps_.v[x.sonda];
+            if (std::isnan(v) || (v >= 0.5 ? 1u : 0u) != x.valor) return false;
+        }
+        return true;
+    }
+    // El instante del cruce de `nivel` entre (ta, va) y ahora (vb): un nodo
+    // cambia a saltos, ahora; un observable con ley, el de su exponencial; sin
+    // ella, en recta entre las dos muestras
+    uint64_t instante_cruce(size_t k, uint64_t ta, double va, double vb) const {
+        const uint64_t t = ahora_ps();
+        const DefSonda& s = sondas_[k];
+        if (s.net || s.digital || t <= ta) return t;
+        const double n = nivel_para();
+        ExtPartBase::Ley l;
+        double tx = -1;
+        if (s.pieza->ley_observable(s.obs, l) && l.tau_s > 0 && l.v0 != l.v_inf) {
+            const double r = (n - l.v_inf) / (l.v0 - l.v_inf);
+            if (r > 0 && r <= 1) tx = l.t0_s * 1e12 - l.tau_s * 1e12 * std::log(r);
+        }
+        if (tx < 0 && vb != va) tx = double(ta) + (n - va) / (vb - va) * double(t - ta);
+        if (tx < double(ta)) tx = double(ta);
+        if (tx > double(t)) tx = double(t);
+        return uint64_t(std::ceil(tx));
+    }
+    // Un valor nuevo de la sonda k, ahora
+    void mira_para(size_t k, double v) {
+        using namespace mcusim::proto;
+        if (!ps_.armado || k >= ps_.v.size()) return;
+        const double va = ps_.v[k];
+        const uint64_t ta = ps_.t[k];
+        ps_.v[k] = v;
+        ps_.t[k] = ahora_ps();
+        switch (ps_.c.tipo) {
+        case PS_FLANCO:
+            if (k == ps_.c.sonda && cruza(va, v, ps_.c.sentido)) dispara(instante_cruce(k, ta, va, v));
+            break;
+        case PS_NIVEL:
+            if (k == ps_.c.sonda && se_cumple_nivel(v))
+                dispara(cruza(va, v, ps_.c.sentido == PS_BAJA ? PS_BAJA : PS_SUBE)
+                            ? instante_cruce(k, ta, va, v) : ahora_ps());
+            break;
+        case PS_PATRON: {
+            const bool c = cumple_patron();
+            if (c && !ps_.cumple) dispara(ahora_ps());
+            ps_.cumple = c;
+            break;
+        }
+        }
+    }
+    // Se cumplió en `tc`: la pausa, su retardo después (o ahora, si ya pasó)
+    void dispara(uint64_t tc) {
+        const uint64_t ahora = ahora_ps();
+        ps_.armado = false;
+        ps_.disparado = true;
+        ps_.t_cond = tc;
+        ps_.t_para = std::max(tc + ps_.c.retardo_ps, ahora);
+        ev_para_.cancel();
+        ev_para_.notify(sc_core::sc_time(double(ps_.t_para - ahora), sc_core::SC_PS));
+    }
+
     void quita_sondas() {
         for (auto& a : adaptadores_) a->net->quita_sonda(a.get());
         adaptadores_.clear();
@@ -467,6 +645,7 @@ private:
             for (size_t k = 0; k < sondas_.size() && activa_; ++k) {
                 const DefSonda& s = sondas_[k];
                 if (!s.pieza) continue;
+                if (ps_.armado) mira_para(k, valor_ahora(k));
                 if (forma_[k] == LEY) { mira_ley(k, false); continue; }
                 const float v = s.pieza->valor_observable(s.obs);
                 if (forma_[k] == RECTAS) {
@@ -497,6 +676,9 @@ private:
     uint64_t        n_registros_ = 0, n_perdidos_ = 0, n_huecos_ = 0, n_mensajes_ = 0,
                     n_capturas_ = 0;
     sc_core::sc_event ev_;
+    ParaSi          ps_;
+    uint64_t        n_paradas_ = 0;
+    sc_core::sc_event ev_para_;
 };
 
 } // namespace stm32
