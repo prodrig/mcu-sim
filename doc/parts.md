@@ -3460,6 +3460,13 @@ pulsador— lo mueve microvoltios, por debajo del umbral de 0,1 mV con que el
 nodo avisa. Hasta el 07-12-2026 no se enteraba y se quedaba donde estaba
 (`doc/todo.md`, P-25).
 
+**Dice su ley** (`ley_observable`, fase B2 del analizador lógico): su
+`tension` va hacia lo de fuera con τ desde su último paso, y su `corriente`
+hacia 0 con la misma τ. Lo que deja ver va a escalones —el valor de su último
+paso—, pero la captura de la ventana (`T_CAPTURA`) manda la exponencial, en el
+instante en que empieza, y la ventana pinta la curva
+(`doc/analisis_analizador_logico.md` §12).
+
 **La protección de sobretensión** del `ControladorMotor`, `v_sobretension` —un
 10 % sobre su tensión máxima, 52,8 V en uno de 48—: corta el puente en el
 acto, echa el freno y da error, como un error de seguimiento. Lo que le

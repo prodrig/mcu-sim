@@ -29,6 +29,26 @@
 //   * CAP_COMPLETA: aquí no se tira nada; es el enlace el que no deja correr
 //     la simulación mientras haya cola o la salida esté llena.
 //
+// LOS TRAMOS (fase B2, §9 del análisis). Las analógicas de observable no van
+// a escalones:
+//
+//   * si la pieza sabe la LEY del observable (`ExtPartBase::ley_observable`:
+//     la carga de un condensador), se manda la ley, una EXPONENCIAL, en el
+//     instante en que empieza -no en el de la muestra que la ve-; y otra solo
+//     cuando la curva cambia: una ley que la pieza reescribe en el mismo punto
+//     de la misma curva -el condensador, cada τ/5- no se manda;
+//   * si no la sabe, las muestras se juntan en RECTAS con la «puerta
+//     giratoria» (swinging door): mientras haya una recta desde el último
+//     punto mandado que pase a menos de la banda muerta de todas las muestras,
+//     el tramo sigue abierto; cuando no, se cierra en la muestra anterior, por
+//     el medio del pasillo que quedaba. Ninguna muestra queda a más de la banda
+//     de la recta. El tramo abierto se cierra en cada `saca()`, para que la
+//     ventana no se quede atrás.
+//
+// Las dos ponen registros en un instante ANTERIOR a ahora -el de la ley, el
+// de la muestra anterior-: la cola se mantiene en orden de tiempo metiéndolos
+// en su sitio, no al final.
+//
 // SOLO LEE, como el grabador: sin T_CAPTURA no engancha nada y su proceso
 // espera un evento que nadie notifica, así que ningún invariante se mueve.
 // =============================================================================
@@ -68,6 +88,10 @@ public:
     // (una prueba sin placa) T_CAPTURA se rechaza
     void monta(const NodeMap* nodos, const Netlist* placa) { nodos_ = nodos; placa_ = placa; }
 
+    // Cómo va una sonda: a escalones, con su ley o en rectas (para las pruebas)
+    enum Forma { ESCALONES, LEY, RECTAS };
+    Forma forma(size_t k) const { return forma_.at(k); }
+
     // Un T_CAPTURA. Si alguna sonda no vale no se aplica ninguna, sigue la
     // anterior y se devuelve el problema. Sin sondas, la apaga. Antes de
     // vaciar la anterior hay que sacar lo suyo: esto la tira
@@ -97,7 +121,6 @@ public:
         // Fuera la anterior
         quita_sondas();
         cola_.clear();
-        base_ = 0;
         n_reg_ = 0;
         en_hueco_ = false;
         sondas_ = nuevas;
@@ -107,9 +130,19 @@ public:
         periodo_ns_ = periodo_ns ? double(periodo_ns) : PERIODO_OMISION_NS;
         activa_ = !sondas_.empty();
         const std::size_t n = sondas_.size();
-        idx_ult_.assign(n, NINGUNO);
         ult_clase_.assign(n, 0xFF);
         ult_v_.assign(n, 0.f);
+        t_ult_.assign(n, 0);
+        ley_.assign(n, LeyMandada{});
+        puerta_.assign(n, Puerta{});
+        forma_.assign(n, ESCALONES);
+        for (size_t k = 0; k < n; ++k) {
+            const DefSonda& d = sondas_[k];
+            if (d.digital || !d.pieza) continue;
+            ExtPartBase::Ley l;
+            if (d.pieza->ley_observable(d.obs, l)) forma_[k] = LEY;
+            else if (d.banda > 0) forma_[k] = RECTAS;
+        }
         if (!activa_) return std::string();
         // Un adaptador por nodo
         for (size_t k = 0; k < n; ++k) {
@@ -137,7 +170,11 @@ public:
     const std::vector<DefSonda>& sondas() const { return sondas_; }
     // Registros en la cola, sin los marcadores de hueco
     std::size_t pendientes() const { return n_reg_; }
-    bool        hay_algo() const { return !cola_.empty() || (en_hueco_ && puede_cerrar()); }
+    bool        hay_algo() const {
+        if (!cola_.empty() || (en_hueco_ && puede_cerrar())) return true;
+        for (const Puerta& g : puerta_) if (g.n) return true;
+        return false;
+    }
 
     // Lo que hay en la cola, en cuerpos de T_CAMBIOS, hasta `max_bytes` (más
     // lo que se pase el último registro). Lo que no cabe se queda en la cola
@@ -145,6 +182,9 @@ public:
         using namespace mcusim::proto;
         std::vector<std::string> r;
         if (en_hueco_ && puede_cerrar()) cierra_hueco();
+        // Las rectas abiertas, cerradas en su última muestra
+        for (size_t k = 0; k < sondas_.size(); ++k)
+            if (forma_[k] == RECTAS) cierra_recta(k);
         std::size_t hecho = 0;
         while (!cola_.empty() && hecho < max_bytes) {
             CabCambios c{};
@@ -162,7 +202,10 @@ public:
             uint32_t n = 0;
             while (!cola_.empty() && cola_.front().sonda != MARCA && regs.size() < TROZO) {
                 const Reg& g = cola_.front();
-                pon_cambio(regs, t, Cambio{std::max(g.t_ps, c.t_desde_ps), g.sonda, g.clase, g.v});
+                Cambio x{std::max(g.t_ps, c.t_desde_ps), g.sonda, g.clase, g.v};
+                x.v_inf = g.v_inf;
+                x.tau_s = g.tau_s;
+                pon_cambio(regs, t, x);
                 ++n;
                 pop();
             }
@@ -186,7 +229,6 @@ public:
     void para() {
         quita_sondas();
         cola_.clear();
-        base_ = 0;
         n_reg_ = 0;
         en_hueco_ = false;
         sondas_.clear();
@@ -202,13 +244,23 @@ public:
 
 private:
     static constexpr uint32_t MARCA = std::numeric_limits<uint32_t>::max();
-    static constexpr uint64_t NINGUNO = std::numeric_limits<uint64_t>::max();
     struct Reg {
         uint64_t t_ps;
         uint32_t sonda;     // MARCA: un hueco, de t_ps a t2
         uint8_t  clase;
         float    v;
         uint64_t t2;
+        float    v_inf, tau_s;   // CC_EXPONENCIAL
+    };
+    // La última ley mandada de una sonda
+    struct LeyMandada { bool hay = false; double t0_ps = 0, v0 = 0, v_inf = 0, tau_s = 1; };
+    // La puerta giratoria de una sonda en RECTAS: el último punto mandado
+    // (ta, va), el pasillo de pendientes [lo, hi] en V/ps que pasa a menos de
+    // la banda de todas las muestras desde entonces, y la última muestra
+    struct Puerta {
+        bool   ancla = false;
+        double ta = 0, va = 0, lo = 0, hi = 0, tl = 0, vl = 0;
+        unsigned n = 0;     // muestras desde el ancla
     };
     struct Adaptador : public sonda_nodo_if {
         Adaptador(Captura& c, analog_net_if* n) : c(c), net(n) {}
@@ -235,14 +287,119 @@ private:
         if (!s.digital) return CC_ANALOGICA;
         return double(v) >= s.umbral ? CC_1 : CC_0;
     }
-    // El valor de ahora de la sonda k, a la cola sin mirar si ha cambiado
+    // El valor de ahora de la sonda k, a la cola sin mirar si ha cambiado. El
+    // de partida, y el del final de un hueco: con su ley, si la tiene, y la
+    // puerta de una en rectas empieza aquí
     void apunta_actual(size_t k) {
         const DefSonda& s = sondas_[k];
+        if (forma_[k] == LEY) {
+            ley_[k].hay = false;
+            mira_ley(k, true);
+            return;
+        }
         float v;
         uint8_t cl;
         if (s.net) { v = s.net->voltage(); cl = clase_nodo(s, v, s.net->floating()); }
         else       { v = s.pieza->valor_observable(s.obs); cl = clase_obs(s, v); }
         mete(k, cl, v);
+        if (forma_[k] == RECTAS) {
+            Puerta& g = puerta_[k];
+            g = Puerta{};
+            g.ancla = true;
+            g.ta = double(ahora_ps());
+            g.va = v;
+        }
+    }
+
+    // --- La ley (fase B2) ---------------------------------------------------
+    static double evalua(double t0_ps, double v0, double v_inf, double tau_s, double t_ps) {
+        if (tau_s <= 0) return v_inf;
+        return v_inf + (v0 - v_inf) * std::exp(-(t_ps - t0_ps) * 1e-12 / tau_s);
+    }
+    // La ley de la sonda k: si es otra curva que la mandada -a más de su banda
+    // en el punto de la nueva, o con otra v_inf o τ-, una EXPONENCIAL en el
+    // instante en que empieza. `siempre`: aunque sea la misma
+    void mira_ley(size_t k, bool siempre) {
+        const DefSonda& s = sondas_[k];
+        ExtPartBase::Ley l;
+        if (!s.pieza->ley_observable(s.obs, l)) return;
+        const double t0 = l.t0_s * 1e12;
+        LeyMandada& m = ley_[k];
+        const double eps = std::max(s.banda, 1e-9);
+        if (!siempre && m.hay && std::fabs(l.v_inf - m.v_inf) <= eps &&
+            std::fabs(l.tau_s - m.tau_s) <= 1e-6 * std::max(m.tau_s, 1e-12) &&
+            std::fabs(evalua(m.t0_ps, m.v0, m.v_inf, m.tau_s, t0) - l.v0) <= eps)
+            return;
+        // Donde empieza, sin ir antes de lo ya mandado ni de su registro anterior
+        const uint64_t ahora = ahora_ps();
+        uint64_t t = t0 < 0 ? 0 : uint64_t(t0 + 0.5);
+        t = std::min(std::max({t, t_desde_, t_ult_[k]}), ahora);
+        m.hay = true;
+        m.t0_ps = double(t);
+        m.v0 = evalua(t0, l.v0, l.v_inf, l.tau_s, double(t));
+        m.v_inf = l.v_inf;
+        m.tau_s = l.tau_s;
+        if (en_hueco_) { ++n_perdidos_; return; }
+        Reg g{t, uint32_t(k), mcusim::proto::CC_EXPONENCIAL, float(m.v0), 0, float(m.v_inf),
+              float(m.tau_s)};
+        inserta(g);
+    }
+
+    // --- Las rectas (fase B2) -----------------------------------------------
+    // Una muestra de la sonda k: ¿cabe en el pasillo? Si no, el tramo se
+    // cierra en la anterior y empieza otro desde allí
+    void muestra_recta(size_t k, double v) {
+        Puerta& g = puerta_[k];
+        const double t = double(ahora_ps());
+        const double e = sondas_[k].banda;
+        if (!g.ancla) { g = Puerta{}; g.ancla = true; g.ta = t; g.va = v; return; }
+        if (t <= g.ta) return;
+        const double hi = (v + e - g.va) / (t - g.ta), lo = (v - e - g.va) / (t - g.ta);
+        if (g.n == 0) { g.hi = hi; g.lo = lo; }
+        else {
+            const double nhi = std::min(g.hi, hi), nlo = std::max(g.lo, lo);
+            if (nlo > nhi) {
+                cierra_recta(k);
+                // Desde el nuevo ancla, esta muestra es la primera
+                const double h2 = (v + e - g.va) / (t - g.ta), l2 = (v - e - g.va) / (t - g.ta);
+                g.hi = h2; g.lo = l2; g.n = 1; g.tl = t; g.vl = v;
+                return;
+            }
+            g.hi = nhi; g.lo = nlo;
+        }
+        ++g.n;
+        g.tl = t;
+        g.vl = v;
+    }
+    // El tramo abierto, a la cola: una RECTA hasta la última muestra, por el
+    // medio del pasillo; y el ancla, allí
+    void cierra_recta(size_t k) {
+        Puerta& g = puerta_[k];
+        if (!g.ancla || g.n == 0) return;
+        const double v = g.va + 0.5 * (g.hi + g.lo) * (g.tl - g.ta);
+        const uint64_t t = uint64_t(g.tl);
+        g.ta = g.tl;
+        g.va = v;
+        g.n = 0;
+        if (en_hueco_) { ++n_perdidos_; return; }
+        if (modo_ == mcusim::proto::CAP_HUECOS && n_reg_ >= max_) {
+            en_hueco_ = true;
+            hueco_desde_ = t;
+            ++n_perdidos_;
+            return;
+        }
+        inserta(Reg{std::max({t, t_desde_, t_ult_[k]}), uint32_t(k), mcusim::proto::CC_RECTA,
+                    float(v), 0, 0.f, 0.f});
+    }
+
+    // Un registro en su sitio de la cola, por tiempo (los de antes de ahora)
+    void inserta(const Reg& g) {
+        std::size_t i = cola_.size();
+        while (i > 0 && cola_[i - 1].t_ps > g.t_ps) --i;
+        cola_.insert(cola_.begin() + std::ptrdiff_t(i), g);
+        t_ult_[g.sonda] = std::max(t_ult_[g.sonda], g.t_ps);
+        ++n_reg_;
+        ++n_registros_;
     }
 
     void apunta(size_t k, uint8_t clase, float v) {
@@ -250,9 +407,9 @@ private:
         if (!activa_) return;
         const uint64_t t = ahora_ps();
         // A igual instante, el último: sobre el suyo, si sigue en la cola
-        const uint64_t i = idx_ult_[k];
-        if (i != NINGUNO && i >= base_ && cola_[std::size_t(i - base_)].t_ps == t) {
-            Reg& g = cola_[std::size_t(i - base_)];
+        for (std::size_t i = cola_.size(); i > 0 && cola_[i - 1].t_ps == t; --i) {
+            Reg& g = cola_[i - 1];
+            if (g.sonda != k) continue;
             g.clase = clase;
             g.v = v;
             ult_clase_[k] = clase;
@@ -273,8 +430,9 @@ private:
         mete(k, clase, v);
     }
     void mete(size_t k, uint8_t clase, float v) {
-        cola_.push_back(Reg{ahora_ps(), uint32_t(k), clase, v, 0});
-        idx_ult_[k] = base_ + cola_.size() - 1;
+        const uint64_t t = ahora_ps();
+        cola_.push_back(Reg{t, uint32_t(k), clase, v, 0, 0.f, 0.f});
+        t_ult_[k] = std::max(t_ult_[k], t);
         ult_clase_[k] = clase;
         ult_v_[k] = v;
         ++n_reg_;
@@ -283,13 +441,12 @@ private:
     void pop() {
         if (cola_.front().sonda != MARCA) --n_reg_;
         cola_.pop_front();
-        ++base_;
     }
     bool puede_cerrar() const { return n_reg_ <= max_ / 2; }
     // El hueco, a la cola: el marcador y lo de ahora de cada sonda
     void cierra_hueco() {
         const uint64_t t = ahora_ps();
-        cola_.push_back(Reg{hueco_desde_, MARCA, 0, 0.f, t});
+        cola_.push_back(Reg{hueco_desde_, MARCA, 0, 0.f, t, 0.f, 0.f});
         en_hueco_ = false;
         ++n_huecos_;
         for (size_t k = 0; k < sondas_.size(); ++k) apunta_actual(k);
@@ -310,7 +467,12 @@ private:
             for (size_t k = 0; k < sondas_.size() && activa_; ++k) {
                 const DefSonda& s = sondas_[k];
                 if (!s.pieza) continue;
+                if (forma_[k] == LEY) { mira_ley(k, false); continue; }
                 const float v = s.pieza->valor_observable(s.obs);
+                if (forma_[k] == RECTAS) {
+                    if (!en_hueco_) muestra_recta(k, v);
+                    continue;
+                }
                 apunta(k, clase_obs(s, v), v);
             }
         }
@@ -321,9 +483,11 @@ private:
     std::vector<DefSonda> sondas_;
     std::vector<std::unique_ptr<Adaptador>> adaptadores_;
     std::deque<Reg> cola_;
-    uint64_t        base_ = 0;             // registros sacados desde el principio
     std::size_t     n_reg_ = 0;
-    std::vector<uint64_t> idx_ult_;
+    std::vector<uint64_t> t_ult_;          // el instante del último registro de cada sonda
+    std::vector<LeyMandada> ley_;
+    std::vector<Puerta> puerta_;
+    std::vector<Forma> forma_;
     std::vector<uint8_t>  ult_clase_;
     std::vector<float>    ult_v_;
     bool            activa_ = false, en_hueco_ = false;

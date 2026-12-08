@@ -243,8 +243,16 @@ struct Cambio {
     uint64_t t_ps;         // absoluto
     uint32_t sonda;
     uint8_t  clase;        // ClaseCambio
-    float    valor;        // con CC_ANALOGICA; si no, 0, 1 o 0 (Z)
+    float    valor;        // el valor aquí: 0, 1 o 0 (Z) en una digital; en
+                           // una exponencial, v0
+    float    v_inf = 0.f;  // CC_EXPONENCIAL: a dónde va
+    float    tau_s = 0.f;  // CC_EXPONENCIAL: su constante de tiempo, en s
 };
+
+// Cuántos float van detrás de un registro de esa clase
+inline unsigned floats_de(uint8_t clase) {
+    return clase == CC_EXPONENCIAL ? 3u : (clase == CC_ANALOGICA || clase == CC_RECTA) ? 1u : 0u;
+}
 
 inline void pon_varint(std::string& s, uint64_t v) {
     do {
@@ -269,12 +277,10 @@ inline bool lee_varint(const char*& p, const char* fin, uint64_t& v) {
 inline void pon_cambio(std::string& s, uint64_t& t_ant, const Cambio& c) {
     pon_varint(s, c.t_ps - t_ant);
     t_ant = c.t_ps;
-    pon_varint(s, (uint64_t(c.sonda) << 2) | (c.clase & 3u));
-    if (c.clase == CC_ANALOGICA) {
-        char b[4];
-        std::memcpy(b, &c.valor, 4);
-        s.append(b, 4);
-    }
+    pon_varint(s, (uint64_t(c.sonda) << 3) | (c.clase & 7u));
+    const float f[3] = {c.valor, c.v_inf, c.tau_s};
+    const unsigned n = floats_de(c.clase);
+    s.append(reinterpret_cast<const char*>(f), 4 * n);
 }
 // El cuerpo entero de un T_CAMBIOS. false si no mide lo que dice: con menos
 // registros de los que anuncia, con bytes de sobra o con un instante que se
@@ -292,12 +298,18 @@ inline bool lee_cambios(const char* d, std::size_t n, CabCambios& cab, std::vect
         Cambio c{};
         t += dt;
         c.t_ps = t;
-        c.sonda = uint32_t(sc >> 2);
-        c.clase = uint8_t(sc & 3u);
-        if (c.clase == CC_ANALOGICA) {
-            if (fin - p < 4) return false;
-            std::memcpy(&c.valor, p, 4);
-            p += 4;
+        c.sonda = uint32_t(sc >> 3);
+        c.clase = uint8_t(sc & 7u);
+        if (c.clase > CC_EXPONENCIAL) return false;
+        const unsigned nf = floats_de(c.clase);
+        if (nf) {
+            if (fin - p < std::ptrdiff_t(4 * nf)) return false;
+            float f[3] = {0.f, 0.f, 0.f};
+            std::memcpy(f, p, 4 * nf);
+            p += 4 * nf;
+            c.valor = f[0];
+            c.v_inf = f[1];
+            c.tau_s = f[2];
         } else c.valor = c.clase == CC_1 ? 1.f : 0.f;
         if (c.t_ps > cab.t_hasta_ps) return false;
         v.push_back(c);

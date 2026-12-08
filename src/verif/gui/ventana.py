@@ -50,7 +50,7 @@ T_IMAGEN_RECT = 0x0016
 T_SERIE, T_SERIE_ENVIA = 0x0017, 0x8009
 T_CAMBIOS, T_CAPTURA = 0x0018, 0x800A
 CAP_HUECOS, CAP_COMPLETA = 0, 1
-CC_0, CC_1, CC_Z, CC_ANALOGICA = 0, 1, 2, 3
+CC_0, CC_1, CC_Z, CC_ANALOGICA, CC_RECTA, CC_EXPONENCIAL = 0, 1, 2, 3, 4, 5
 T_VERSION, T_SUSCRIBE, T_ARRANCA, T_ORDENES, T_PARA, T_PING = (
     0x8000, 0x8001, 0x8002, 0x8006, 0x8007, 0x8008)
 T_PAUSA, T_SIGUE, T_PASO = 0x8003, 0x8004, 0x8005
@@ -333,8 +333,8 @@ def _varint(b, i):
 
 def cambios(cuerpo):
     """Un T_CAMBIOS: (t_desde_ps, t_hasta_ps, hueco_desde_ps, hueco_hasta_ps,
-    captura, [(t_ps, sonda, clase, valor), ...]). Lanza ValueError si no mide
-    lo que dice"""
+    captura, [(t_ps, sonda, clase, valor), ...]). Con CC_EXPONENCIAL, valor es
+    (v0, v_inf, tau_s). Lanza ValueError si no mide lo que dice"""
     t0, t1, h0, h1, cap, n = struct.unpack("<QQQQII", cuerpo[:40])
     i = 40
     t = t0
@@ -343,18 +343,48 @@ def cambios(cuerpo):
         dt, i = _varint(cuerpo, i)
         sc, i = _varint(cuerpo, i)
         t += dt
-        clase = sc & 3
-        if clase == CC_ANALOGICA:
+        clase = sc & 7
+        if clase in (CC_ANALOGICA, CC_RECTA):
             (val,) = struct.unpack("<f", cuerpo[i:i + 4])
             i += 4
+        elif clase == CC_EXPONENCIAL:
+            val = struct.unpack("<fff", cuerpo[i:i + 12])
+            i += 12
+        elif clase > CC_EXPONENCIAL:
+            raise ValueError("clase %d" % clase)
         else:
             val = 1.0 if clase == CC_1 else 0.0
         if t > t1:
             raise ValueError("un registro en %d ps, despues de t_hasta %d" % (t, t1))
-        regs.append((t, sc >> 2, clase, val))
+        regs.append((t, sc >> 3, clase, val))
     if i != len(cuerpo):
         raise ValueError("T_CAMBIOS de %d bytes; los registros acaban en %d" % (len(cuerpo), i))
     return t0, t1, h0, h1, cap, regs
+
+
+def valor_tramos(regs, t):
+    """El valor en t de una sonda analogica, con sus registros [(t_ps, clase,
+    valor)] en orden: un escalon se queda; una exponencial sigue su ley; y si
+    el siguiente es una recta, va en recta desde el punto de este -su valor en
+    su instante- al de la recta. None antes del primero"""
+    import bisect
+    import math
+    j = bisect.bisect_right([r[0] for r in regs], t) - 1
+    if j < 0:
+        return None
+
+    def en(r, x):
+        t0, c, v = r
+        if c == CC_EXPONENCIAL:
+            v0, vi, tau = v
+            return vi + (v0 - vi) * math.exp(-(x - t0) * 1e-12 / tau) if tau > 0 else vi
+        return v
+    r = regs[j]
+    if j + 1 < len(regs) and regs[j + 1][1] == CC_RECTA:
+        t1, _, v1 = regs[j + 1]
+        v0 = en(r, r[0])
+        return v0 + (v1 - v0) * (t - r[0]) / (t1 - r[0])
+    return en(r, t)
 
 
 def resumen(nombre):

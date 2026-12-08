@@ -283,15 +283,36 @@ static_assert(sizeof(CabImagenRect) == 32, "CabImagenRect son 32 bytes");
 //
 //       varint  dt         picosegundos desde el registro anterior; el primero,
 //                          desde `t_desde_ps`
-//       varint  sonda*4 + clase
-//                          clase 0 = 0, 1 = 1, 2 = Z (el nodo flota),
-//                          3 = analógica: detrás va su valor, un float
+//       varint  sonda*8 + clase
+//                          clase 0 = 0, 1 = 1, 2 = Z (el nodo flota), y las
+//                          analógicas, con lo que va detrás:
+//                          3 = ESCALÓN: un float, el valor, que se queda así
+//                              hasta el registro siguiente de la sonda;
+//                          4 = RECTA: un float, el valor AQUÍ, al que se ha
+//                              llegado en línea recta desde el PUNTO del
+//                              registro anterior de la sonda -su instante y su
+//                              valor en él- (fase B2);
+//                          5 = EXPONENCIAL: tres float, v0, v_inf y tau en
+//                              segundos: desde aquí, v = v_inf + (v0 - v_inf)·
+//                              e^(-(t - aquí)/tau), hasta el registro siguiente
+//                              de la sonda (fase B2). Es la ley de la pieza
+//                              -la carga de un condensador-, exacta;
+//                          6 y 7, sin usar
 //
 //     (varint: LEB128 sin signo, 7 bits por byte, el bajo primero; un flanco
 //     digital son unos 3 bytes). El PRIMERO de una captura lleva un registro
 //     por sonda, en el instante en que empieza: los valores de partida. A igual
 //     instante vale el último. Cubren [t_desde_ps, t_hasta_ps], y el siguiente
-//     empieza donde acabó este: entre medias, ninguna sonda ha cambiado.
+//     empieza donde acabó este: entre medias, ninguna sonda ha cambiado (o
+//     sigue la recta o la exponencial que dijo).
+//
+//     LOS TRAMOS (fase B2). Una analógica de observable que la pieza sabe
+//     escribir con una ley -el condensador, la de su carga- manda la LEY, una
+//     vez, y otra cuando cambia: una exponencial que se reescribe en el mismo
+//     punto de la misma curva no se manda. Una analógica de observable sin ley
+//     se manda en RECTAS: el modelo junta las muestras en tramos rectos con
+//     un error que no pasa de su banda muerta (la «puerta giratoria»), y cierra
+//     el tramo abierto en cada T_CAMBIOS. Las de nodo, a escalones, como antes.
 //
 // SI LA VENTANA NO LEE, lo dice `modo`:
 //
@@ -312,7 +333,12 @@ struct CabCaptura {
     uint64_t periodo_ns;   // cada cuánto se miran las sondas de observable; 0 = 1000
 };
 static_assert(sizeof(CabCaptura) == 24, "CabCaptura son 24 bytes");
-enum ClaseCambio : uint8_t { CC_0 = 0, CC_1 = 1, CC_Z = 2, CC_ANALOGICA = 3 };
+enum ClaseCambio : uint8_t {
+    CC_0 = 0, CC_1 = 1, CC_Z = 2,
+    CC_ANALOGICA = 3,   // escalón
+    CC_RECTA = 4,       // fase B2
+    CC_EXPONENCIAL = 5  // fase B2
+};
 struct CabCambios {
     uint64_t t_desde_ps, t_hasta_ps;          // lo que cubre, los dos incluidos
     uint64_t hueco_desde_ps, hueco_hasta_ps;  // iguales: no hay hueco

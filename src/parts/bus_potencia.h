@@ -77,6 +77,18 @@ SC_MODULE(Condensador), public ExtPartBase {
             default: return vc_ > v_max_ ? 1.f : 0.f;
         }
     }
+    // La ley de su carga (fase B2 del analizador): la tensión va hacia vx con
+    // τ desde el último paso, y la corriente, que es (vx - vc)/R, hacia 0 con
+    // la misma τ. Exacta mientras no cambie lo de fuera; suelto, se queda
+    bool ley_observable(unsigned i, Ley& l) const override {
+        if (i > 1) return false;
+        const bool quieto = libre_ || !conectada_;
+        l.t0_s = t0_;
+        l.tau_s = quieto ? 1.0 : tau_;
+        if (i == 0) { l.v0 = vc_; l.v_inf = quieto ? vc_ : vx_; }
+        else        { l.v0 = quieto ? 0.0 : i_; l.v_inf = 0.0; }
+        return true;
+    }
 
 private:
     static double ahora() { return sc_core::sc_time_stamp().to_seconds(); }

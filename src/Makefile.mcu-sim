@@ -36,7 +36,7 @@
 #   make gui-sistema              # conectores, y varias placas enchufadas: <sistema> (Python)
 #   make ondas                    # las sondas y el fichero de ondas VCD: --vcd, --sonda (Python)
 #   make gui-serie                # un puente serie en memoria, con la ventana de terminal (Python)
-#   make gui-captura              # las sondas de la ventana: T_CAPTURA y T_CAMBIOS (Python)
+#   make gui-captura              # las sondas de la ventana: T_CAPTURA y T_CAMBIOS, con sus tramos (Python)
 #   make serie                    # el destino y el formato de un PuenteSerie, tampoco
 #   make rfc2217                  # el codec de Telnet y RFC 2217, tampoco
 #   make interop                  # el puente UART contra pySerial y socat (Python)
@@ -1195,7 +1195,8 @@ gui-serie: $(MCUSIM)
 # sintaxis de --sonda, y T_CAMBIOS trae cada cambio con su instante. Contra
 # placas/sondas_demo.xml, grabando las mismas sondas en un VCD en la misma
 # ejecucion, que tiene que decir lo mismo; y en marcha, con huecos, completa
-# y lo que no vale. Segundos; no toca ningun invariante.
+# y lo que no vale. Y los tramos (fase B2): la ley del condensador y las
+# rectas de lo que no tiene ley. Segundos; no toca ningun invariante.
 gui-captura: $(MCUSIM)
 	$(PYTHON) verif/gui/captura.py --sim $(MCUSIM)
 

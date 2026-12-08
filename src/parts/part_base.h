@@ -242,6 +242,14 @@ public:
     virtual unsigned   n_observables() const { return 0; }
     virtual Observable observable(unsigned) const { return {"", "", 0.f, 0.f, false}; }
     virtual float      valor_observable(unsigned) const { return 0.f; }
+    // LA LEY del observable i, si la pieza la sabe (fase B2 del analizador
+    // lógico, doc/analisis_analizador_logico.md §9): desde `t0_s`, en
+    // segundos simulados, v = v_inf + (v0 - v_inf)·e^(-(t - t0_s)/tau_s),
+    // mientras no cambie lo de fuera. El condensador la tiene: su carga. La
+    // captura de la ventana la manda una vez en vez de muestrearla. false: no
+    // la sabe, y se muestrea
+    struct Ley { double t0_s, v0, v_inf, tau_s; };
+    virtual bool       ley_observable(unsigned, Ley&) const { return false; }
     virtual unsigned   n_mandos() const { return 0; }
     virtual Mando      mando(unsigned) const { return {"", Mando::Boton, 0.f, 0.f}; }
     virtual float      valor_mando(unsigned i) const { return mando(i).min; }

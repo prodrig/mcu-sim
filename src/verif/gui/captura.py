@@ -2,7 +2,7 @@
 # =============================================================================
 # captura.py — Las sondas de la ventana: T_CAPTURA y T_CAMBIOS
 #
-# Fase B del analizador logico y osciloscopio (doc/analisis_analizador_logico.md
+# Fases B y B2 del analizador logico y osciloscopio (doc/analisis_analizador_logico.md
 # §4 y §7): la ventana pide unas sondas, con la sintaxis de --sonda, y el modelo
 # le manda CADA cambio de cada una con su instante exacto. Este script hace de
 # ventana (ventana.py) contra el mcu-sim de verdad y placas/sondas_demo.xml -un
@@ -26,7 +26,18 @@
 #       los huecos lo mismo que el VCD;
 #   C5  CAP_COMPLETA con la misma cola y una ventana que tarda en leer: la
 #       simulacion la espera, y no falta ni un flanco;
-#   C6  sin T_CAPTURA no llega ningun T_CAMBIOS: lo de siempre no cambia.
+#   C6  sin T_CAPTURA no llega ningun T_CAMBIOS: lo de siempre no cambia;
+#   C7  (fase B2) LA LEY: un RC de 1 ms que un reloj de 100 Hz carga y
+#       descarga. La tension y la corriente del condensador llegan como
+#       EXPONENCIALES, cada una en el instante en que empieza -la de un flanco,
+#       en su picosegundo-, y no una por muestra: unas pocas por flanco, las de
+#       los pasos de τ/5 en los que el modelo ve otra asintota (la resistencia
+#       y el condensador se resuelven por relajacion); y cada paso del VCD -lo
+#       que deja ver el condensador va a escalones, los de sus pasos- es el
+#       valor de la ley en ese paso;
+#   C8  (fase B2) LAS RECTAS: la energia del mismo condensador, que la pieza no
+#       sabe escribir con una ley, llega en tramos rectos, y ninguna muestra
+#       del VCD queda a mas de la banda muerta de ellos.
 #
 #   make -f Makefile.mcu-sim gui-captura
 #   python3 verif/gui/captura.py [--sim build/mcu-sim]
@@ -52,8 +63,19 @@ from ventana import (Ventana, arranque, check, grupo, arranca, termina, saludo_h
 from ondas import lee_vcd  # noqa: E402
 
 DEMO = "placas/sondas_demo.xml"
-SONDAS = ["ck", "qa", "qd", "clr:analogica:0", "LD1.encendido", "CR.tension:analogica:0"]
-NOMBRES_VCD = ["ck", "qa", "qd", "clr", "LD1.encendido", "CR.tension"]
+SONDAS = ["ck", "qa", "qd", "clr:analogica:0", "LD1.encendido"]
+NOMBRES_VCD = ["ck", "qa", "qd", "clr", "LD1.encendido"]
+
+# C7 y C8: un RC de 1 ms, cargado y descargado por un reloj de 100 Hz
+RC = """<placa nombre="rc">
+  <nodo id="ck" bus="si"/><nodo id="c" bus="si"/><nodo id="gnd" bus="si"/>
+  <componente tipo="Gnd" id="G1"><pin nombre="pin" nodo="gnd"/></componente>
+  <componente tipo="ExtClock" id="OSC" hz="100"><pin nombre="out" nodo="ck"/></componente>
+  <componente tipo="Resistencia" id="R1" r="1000"><pin nombre="a" nodo="ck"/><pin nombre="b" nodo="c"/></componente>
+  <componente tipo="Condensador" id="C1" c_uf="1" v_max="16">
+    <pin nombre="mas" nodo="c"/><pin nombre="menos" nodo="gnd"/></componente>
+</placa>
+"""
 
 
 def vcd_args(vcd, sondas=SONDAS):
@@ -202,18 +224,18 @@ def main():
                                   antes=lambda v: captura(v, 41, SONDAS))
     check(f is not None and rc == 0, "la ejecucion acaba bien, con T_FIN")
     info = [x for x in avs if x[0] == N_INFO and x[3].startswith("captura 41")]
-    check(info and "6 sondas" in info[0][3] and "0 ck: nodo ck, digital, umbral 1.65 V" in info[0][3] and
+    check(info and "5 sondas" in info[0][3] and "0 ck: nodo ck, digital, umbral 1.65 V" in info[0][3] and
           "4 LD1.encendido: observable encendido de LD1, digital" in info[0][3],
           "un aviso N_INFO dice que es cada sonda: %r" % (info[0][3].splitlines()[:2] if info else None))
     check(cam and all(c[4] == 41 for c in cam), "%d T_CAMBIOS, todos de la captura 41" % len(cam))
     primero = cam[0] if cam else (0, 0, 0, 0, 0, [], 0)
     inicio = [r for r in primero[5] if r[0] == 0]
-    check(primero[0] == 0 and sorted(set(k for _, k, _, _ in inicio)) == list(range(6)),
+    check(primero[0] == 0 and sorted(set(k for _, k, _, _ in inicio)) == list(range(5)),
           "el primero empieza en t = 0 con un registro por sonda (los valores de partida)")
     check(contiguos(cam) and all(c[2] == c[3] for c in cam),
           "cada uno empieza donde acabo el anterior, sin huecos")
     o, _, _, _ = lee_vcd(vcd) if os.path.exists(vcd) else ({}, "", {}, [])
-    mias = ondas_de(cam, 6, 41)
+    mias = ondas_de(cam, 5, 41)
     for k, nom in enumerate(NOMBRES_VCD):
         an = ":analogica" in SONDAS[k]
         ref = vcd_limpio(o.get("sondas-demo." + nom, o.get(nom, [])))
@@ -328,6 +350,97 @@ def main():
     grupo("C6 Sin T_CAPTURA, ningun T_CAMBIOS")
     cam, avs, f, rc, out = sesion(sim, [DEMO, "--ms=1"])
     check(f is not None and not cam, "la ejecucion de siempre: ni un T_CAMBIOS")
+
+    # ------------------------------------------------------------------------
+    grupo("C7 La ley: el condensador manda su exponencial, no sus muestras")
+    rc = os.path.join(tmp, "rc.xml")
+    with open(rc, "w", encoding="utf-8") as fh:
+        fh.write(RC)
+    vcd7 = os.path.join(tmp, "c7.vcd")
+    cam, avs, f, rc_, out = sesion(sim, [rc, "--ms=30"] + vcd_args(vcd7, ["C1.tension:analogica",
+                                                                          "C1.corriente:analogica", "ck"]),
+                                   antes=lambda v: captura(v, 70, ["C1.tension:analogica:1e-6",
+                                                                   "C1.corriente:analogica:1e-9", "ck"]))
+    regs = {k: [(t, c, x) for c0 in cam for (t, k2, c, x) in c0[5] if k2 == k] for k in range(3)}
+    tens, corr, ck = regs[0], regs[1], regs[2]
+    flancos = [t for t, c, x in ck][1:]
+    check(f is not None and tens and all(c == ventana.CC_EXPONENCIAL for t, c, x in tens),
+          "la tension llega en EXPONENCIALES: %d registros" % len(tens))
+    check(len(flancos) >= 5 and all(any(t == tf for t, c, x in tens) for tf in flancos),
+          "una en el picosegundo de cada flanco del reloj (%d)" % len(flancos))
+    tau = tens[-1][2][2] if tens else 0
+    check(abs(tau - 1.0001e-3) < 1e-7, "τ = %.4f ms: 1 kohm y la ESR de 0,1, por 1 uF" % (tau * 1e3))
+    o7, _, _, _ = lee_vcd(vcd7) if os.path.exists(vcd7) else ({}, "", {}, [])
+    US = 10 ** 6
+
+    def en_su_paso(regs, t):
+        # Lo que deja ver la pieza en t es su valor en su ultimo paso: la ley
+        # en vigor, en el instante en que empezo
+        ts = [r[0] for r in regs if r[0] <= t]
+        return ventana.valor_tramos(regs, ts[-1]) if ts else None
+
+    def cerca(regs, ref):
+        # el VCD y la captura miran desde dos procesos: vale lo de esa muestra
+        # o lo de la anterior
+        return max([min(abs(en_su_paso(regs, t) - x), abs(en_su_paso(regs, t - US) - x))
+                    for t, x in ref if t > US] or [1.0])
+    ref = o7.get("C1.tension", [])
+    peor = cerca(tens, ref)
+    check(len(ref) > 50 and peor < 1e-5 and len(tens) <= len(ref) + 3,
+          "cada uno de los %d escalones del VCD es la ley en su paso: %.1g V de diferencia como "
+          "mucho; con una banda de 1 uV, una ley por paso (%d) para 30 000 muestras"
+          % (len(ref), peor, len(tens)))
+    # Con la banda de omision -la milesima de la escala, 19 mV- una ley que se
+    # aparta menos no se manda: menos registros, y a menos de la banda
+    cam_b, _, _, _, _ = sesion(sim, [rc, "--ms=30"] + vcd_args(os.path.join(tmp, "c7b.vcd"),
+                                                               ["C1.tension:analogica"]),
+                               antes=lambda v: captura(v, 71, ["C1.tension:analogica"]))
+    tb = [(t, c, x) for c0 in cam_b for (t, k, c, x) in c0[5] if k == 0]
+    # (en el instante de cada escalon del VCD -el de un paso del modelo, o la
+    # muestra siguiente- la curva pasa por su valor)
+    peorb = max([min(abs(ventana.valor_tramos(tb, t) - x), abs(ventana.valor_tramos(tb, t - US) - x))
+                 for t, x in ref if t > US] or [1.0])
+    check(tb and len(tb) < len(tens) / 2 and peorb < 0.0192,
+          "con la banda de omision (19 mV): %d leyes, a %.1f mV como mucho" % (len(tb), peorb * 1e3))
+    refi = o7.get("C1.corriente", [])
+    peori = cerca(corr, refi)
+    check(corr and all(c == ventana.CC_EXPONENCIAL for t, c, x in corr) and peori < 1e-8,
+          "y la corriente, igual: %d leyes, %.1g A de diferencia" % (len(corr), peori))
+
+    # ------------------------------------------------------------------------
+    grupo("C8 Las rectas: lo que no tiene ley, en tramos rectos con su banda")
+    vcd8 = os.path.join(tmp, "c8.vcd")
+    banda = 1e-7
+    cam, avs, f, rc_, out = sesion(sim, [rc, "--ms=12"] + vcd_args(vcd8, ["C1.energia:analogica"]),
+                                   antes=lambda v: captura(v, 80, ["C1.energia:analogica:%g" % banda]))
+    ene = [(t, c, x) for c0 in cam for (t, k, c, x) in c0[5] if k == 0]
+    check(ene and ene[0][1] == ventana.CC_ANALOGICA and all(c == ventana.CC_RECTA for t, c, x in ene[1:]),
+          "la energia llega en RECTAS, tras el valor de partida: %d registros" % len(ene))
+    o8, _, _, _ = lee_vcd(vcd8) if os.path.exists(vcd8) else ({}, "", {}, [])
+    ref = o8.get("C1.energia", [])
+
+    def vcd_en(t):
+        v = None
+        for tr, x in ref:
+            if tr > t:
+                break
+            v = x
+        return v
+    # Cada muestra (cada 1 us); el VCD y la captura la miran desde dos
+    # procesos, asi que vale la de ese instante o la del anterior
+    ultimo = ene[-1][0] if ene else 0
+    peor = 0.0
+    n = 0
+    for t in range(0, ultimo + 1, 10 ** 6):
+        x = ventana.valor_tramos(ene, t)
+        a, b = vcd_en(t), vcd_en(t - 10 ** 6) if t else vcd_en(t)
+        if x is None or a is None:
+            continue
+        peor = max(peor, min(abs(x - a), abs(x - b)))
+        n += 1
+    check(n > 10000 and peor <= banda * 1.01,
+          "las %d muestras quedan a %.2g J de las rectas como mucho (la banda, %g)" % (n, peor, banda))
+    check(len(ene) < n / 20, "con %d registros para %d muestras" % (len(ene), n))
 
     return ventana.resumen("CAPTURA")
 

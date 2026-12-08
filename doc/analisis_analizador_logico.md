@@ -1,6 +1,6 @@
 # Analizador lógico y osciloscopio de la simulación
 
-**Estado:** análisis del 04-12-2026. **Las fases A y B, hechas** (§10 y §11). Compara dos maneras de
+**Estado:** análisis del 04-12-2026. **Las fases A, B y B2, hechas** (§10 a §12). Compara dos maneras de
 ver la simulación como en un analizador lógico o un osciloscopio digital
 —cada flanco en su nanosegundo, con zoom, cursores y disparo—, con lo que
 cambia en `mcu-sim` y en `mcu-sim-gui` y su coste (§6), y propone un camino
@@ -545,6 +545,50 @@ recibe **cada cambio** por el protocolo. En `mcu-sim` y en `mcu-sim-gui`:
   un cambio cada 5 µs exactos). **Ningún invariante se mueve** (`test407`,
   2225, el mismo resto).
 
-**Lo que queda**, en las fases de §7: B2, los tramos (§9); C, el búfer y el
-visor digital en la ventana; D, las analógicas y el disparo; E, avanzar y
-parar donde pasa; F, los decodificadores.
+## 12. Lo hecho: la fase B2
+
+*08-12-2026.* Los tramos de §9, en `T_CAMBIOS`:
+
+* **El formato**: la clase pasa a 3 bits —`sonda·8 + clase`—, con dos nuevas:
+  **RECTA** (4: un `float`, el valor aquí, al que se ha llegado en línea recta
+  desde el punto del registro anterior de la sonda) y **EXPONENCIAL** (5: tres
+  `float`, v0, v_inf y τ en segundos, desde aquí hasta el registro siguiente).
+  Sin subir la versión: no hubo un `mcu-sim` publicado con la de 2 bits. La
+  cuadrática, no (§9.4, lo propuesto).
+* **La ley en la pieza** (§9.3a): `ExtPartBase::ley_observable(i, Ley&)`,
+  virtual, `{t0_s, v0, v_inf, tau_s}`. El **condensador** la tiene para su
+  `tension` y su `corriente`. La captura la mira en cada muestra y manda una
+  EXPONENCIAL en el instante en que la ley empieza —el de un flanco, en su
+  picosegundo, aunque la muestra llegue un microsegundo después— solo si es
+  otra curva: más lejos que su banda muerta en el punto de la nueva, u otra
+  v_inf u otra τ. Hace falta así, y no «una por flanco» como se suponía en
+  §9.1: la resistencia y el condensador se resuelven por relajación, y el
+  modelo ve en cada paso de τ/5 una asíntota algo distinta (3,14 V, 3,17,
+  3,19… hacia 3,3). Con la banda de omisión (19 mV en la `tension`) son
+  38 leyes en 30 ms de un RC de 1 ms cargado y descargado a 100 Hz, frente a
+  30 000 muestras; con una de 1 µV, una por paso del modelo (128), y cada
+  escalón que escribe el VCD es la ley en su paso con 5 nV de diferencia.
+  Las demás familias de §9.1 (el RC del ESP32, la persistencia del LED, las
+  medias) pueden añadir su ley igual, cuando haga falta.
+* **Las rectas** (§9.3b): una analógica de observable sin ley se junta en
+  tramos con la **puerta giratoria**: mientras haya una recta desde el último
+  punto mandado que pase a menos de la banda de todas las muestras, sigue; si
+  no, se cierra en la muestra anterior por el medio del pasillo. Ninguna
+  muestra queda a más de la banda; el tramo abierto se cierra en cada
+  `T_CAMBIOS`. Con banda 0, a escalones, como en la fase B. Las de **nodo**
+  siguen a escalones: un nodo cambia a saltos, en sus eventos, y unir dos
+  saltos con una recta sería inventar.
+* **La cola** se mantiene en orden de tiempo metiendo en su sitio lo que
+  llega con un instante anterior a ahora —el de una ley, el de la muestra que
+  cierra una recta—, nunca antes de lo ya mandado.
+* **Las pruebas**: `make gui-captura` (39): C7, la ley del condensador
+  —una en el picosegundo de cada flanco, τ = 1,0001 ms, cada escalón del VCD
+  en su ley, menos leyes con la banda de omisión y a menos de ella, y la
+  corriente igual— y C8, la energía del mismo condensador en rectas, con
+  ninguna de 12 000 muestras a más de la banda y 159 registros. En
+  `mcu-sim-gui`, `prueba_sesion` G7 lee una RECTA, una EXPONENCIAL y una clase
+  que no existe.
+
+**Lo que queda**, en las fases de §7: C, el búfer y el visor digital en la
+ventana; D, las analógicas y el disparo; E, avanzar y parar donde pasa; F,
+los decodificadores; y, de §9, la ley en el nodo (§9.5).
