@@ -605,6 +605,7 @@ inline std::string lee_analizador(const XmlNodo& h, AnalizadorPlaca& a) {
     }
     bool hay_disparo = false;
     std::vector<std::string> vistas;
+    std::vector<std::string> ids_dec;   // los id= de los decodificadores, en orden
     for (const XmlNodo& e : h.hijos) {
         ElementoAnalizador el;
         el.etiqueta = e.nombre;
@@ -648,9 +649,34 @@ inline std::string lee_analizador(const XmlNodo& h, AnalizadorPlaca& a) {
             if (!(r = solo({"def"})).empty()) return r;
             const std::string d = e.attr_o("def");
             const std::string t = d.substr(0, d.find(' '));
-            if (t != "uart" && t != "spi" && t != "i2c")
+            if (t != "uart" && t != "spi" && t != "i2c" && t != "modbus" && t != "registros" && t != "st7735" &&
+                t != "st7735s")
                 return q + "def=\"" + d + "\": empieza por uart, spi o i2c, como en "
-                       "def=\"uart rx=PA2 baud=115200 8N1\"";
+                       "def=\"uart rx=PA2 baud=115200 8N1\"; o, encima de otro, por modbus, registros "
+                       "o st7735, como en def=\"modbus de=uart1\"";
+            // Las palabras id=X y de=X: el de abajo, antes y con su id
+            std::string id, de;
+            {
+                std::string w;
+                const std::string dd = d + " ";
+                for (char c : dd) {
+                    if (c != ' ' && c != '\t' && c != ',' && c != ';') { w.push_back(c); continue; }
+                    if (w.compare(0, 3, "id=") == 0) id = w.substr(3);
+                    if (w.compare(0, 3, "de=") == 0) de = w.substr(3);
+                    w.clear();
+                }
+            }
+            const bool superior = t == "modbus" || t == "registros" || t == "st7735" || t == "st7735s";
+            if (superior && de.empty())
+                return q + "def=\"" + d + "\": un " + t + " lee otro decodificador: falta de=ID, como de=uart1";
+            if (!superior && !de.empty()) return q + "def=\"" + d + "\": de= es de modbus, registros y st7735";
+            if (superior && std::find(ids_dec.begin(), ids_dec.end(), de) == ids_dec.end())
+                return q + "def=\"" + d + "\": de=" + de + ": no hay antes ningun <decodificador> con id=" + de;
+            if (!id.empty()) {
+                if (std::find(ids_dec.begin(), ids_dec.end(), id) != ids_dec.end())
+                    return q + "def=\"" + d + "\": id=" + id + " repetido";
+                ids_dec.push_back(id);
+            }
             a.elementos.push_back(el);
         } else if (e.nombre == "disparo") {
             if (hay_disparo) return q + "repetido: uno por placa";

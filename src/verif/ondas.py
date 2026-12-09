@@ -32,7 +32,8 @@
 #   O14 (fase G) el <analizador> de la placa: --valida dice sus sondas, son
 #       las de --vcd si no hay ninguna --sonda (y una --sonda las deja), sin
 #       --vcd no graban nada, en un sistema con los nombres cualificados, y
-#       lo que no vale, cada error diciendo que hacer
+#       lo que no vale, cada error diciendo que hacer; y los decodificadores
+#       de segundo nivel (§19): de= sobre un id= de antes
 #   O13 placas/protocolos_f407.xml, la de los decodificadores de la ventana
 #       (fase F): se valida; con vcp_demo, la USART2 en PA2 leida del VCD a
 #       115200 8N1 es lo que saca el puente por la consola; con spi_demo, 64
@@ -551,6 +552,12 @@ def main():
             ('<sonda/>', "sin ref", "una sonda sin ref"),
             ('<cosa/>', "elemento desconocido dentro de <analizador>", "un elemento que no es"),
             ('<decodificador def="can rx=ck"/>', "empieza por uart, spi o i2c", "un decodificador que no es"),
+            ('<decodificador def="modbus"/>', "falta de=ID", "un modbus sin de="),
+            ('<decodificador def="modbus de=uart1"/>', "no hay antes ningun <decodificador> con id=uart1",
+             "un modbus sobre un id que no hay antes"),
+            ('<decodificador def="uart id=u rx=ck"/><decodificador def="spi id=u sclk=ck"/>', "id=u repetido",
+             "dos con el mismo id"),
+            ('<decodificador def="uart rx=ck de=x"/>', "de= es de modbus, registros y st7735", "de= en un uart"),
             ('<disparo tipo="flanco"/>', "un flanco necesita su sonda=", "un flanco sin sonda"),
             ('<disparo tipo="patron" patron="ck=2"/>', "no se entiende", "un patron mal escrito"),
             ('<disparo tipo="flanco" sonda="ck" dly="pronto"/>', "dly=\"pronto\": es un tiempo", "un dly que no es un tiempo"),
@@ -562,6 +569,17 @@ def main():
             f.write(base.replace("</placa>", "<analizador>%s</analizador>\n</placa>" % an))
         rc, out, err = corre(sim, [ruta, "--valida"])
         check(rc != 0 and debe in out + err, "%s: %s" % (que, (out + err).strip().splitlines()[-1][:110]))
+
+    # El segundo nivel (§19): uart, modbus encima; y la TFT, con sus tres niveles
+    ruta = os.path.join(tmp, "an_bien.xml")
+    with open(ruta, "w", encoding="utf-8") as f:
+        f.write(base.replace("</placa>", '<analizador><decodificador def="uart id=u1 rx=ck"/>'
+                             '<decodificador def="modbus de=u1 gap=3.5"/></analizador>\n</placa>'))
+    rc, out, err = corre(sim, [ruta, "--valida"])
+    check(rc == 0, "modbus de=u1 sobre un uart id=u1 de antes: vale")
+    rc, out, err = corre(sim, [os.path.join("placas", "nucleo_f446re_tft.xml"), "--valida"])
+    check(rc == 0 and "[sonda de la placa] N/u0.PC7: nodo" in out,
+          "placas/nucleo_f446re_tft.xml, con spi, registros y st7735 en su <analizador>, se valida")
 
     print("\nTOTAL: %d comprobaciones, %d fallos" % (n_ok + n_mal, n_mal))
     sys.exit(1 if n_mal else 0)

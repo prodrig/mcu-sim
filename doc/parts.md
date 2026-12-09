@@ -912,7 +912,7 @@ abra ya mirando lo que importa:
 | :--- | :--- | :--- |
 | `<analizador>` | `completa` (`si` o `no`: la captura completa o con huecos) | Uno por placa o por sistema, hijo de la raíz. En una placa de un sistema se comprueba y no se usa: vale el del sistema, con los nombres cualificados (`N/u0.PA5`) |
 | `<sonda>` | `ref` (un nodo, `PA5`, o lo que deja ver una pieza, `LD1.encendido`); `tipo` (`digital` o `analogica`); `umbral` (de una digital) o `banda` (la banda muerta de una analógica), en V | Una sonda, como `--sonda ref:tipo:umbral` |
-| `<decodificador>` | `def`, como se escribe en la ventana: `uart rx=PA2 baud=115200 8N1`, `spi sclk=PA5 mosi=PA7 miso=PA6 modo=0`, `i2c scl=PB6 sda=PB7` | Un decodificador UART, SPI o I²C |
+| `<decodificador>` | `def`, como se escribe en la ventana: `uart rx=PA2 baud=115200 8N1`, `spi sclk=PA5 mosi=PA7 miso=PA6 modo=0`, `i2c scl=PB6 sda=PB7`; con `id=` para leerlo encima, y de segundo nivel `modbus de=uart1`, `registros de=spi1 dc=PC7` (o sobre un i2c), `st7735 de=reg1` | Un decodificador UART, SPI o I²C; o uno que lee otro, por su `id`, que debe ir antes (`doc/analisis_analizador_logico.md` §19) |
 | `<disparo>` | `tipo` (`flanco`, `nivel` o `patron`); `sonda` (de un flanco o un nivel); `sentido` (`sube`, `baja`, `ambos`; en un nivel, `encima` o `debajo`); `nivel` (V, el de una analógica); `patron` (`qa=1 qd=0 dir=X`); `dly` (`1ms`, `250us`, `40ns`); `modo` (`unico`, `normal` o `automatico`); `antes` (0 a 100, el % de la vista antes del disparo); `para` (`si`: parar la simulación en él) | Un disparo, uno por placa |
 
 **Lo que hace `mcu-sim` con él**: comprueba todo al leer la placa —los
@@ -921,7 +921,18 @@ existe—. Las sondas son las de **`--vcd` si no se pide ninguna `--sonda`**
 (con una, solo las pedidas); `--valida` las dice como «`[sonda de la placa]`».
 Sin `--vcd` no graba nada: lo manda todo en `T_PLACA` para la ventana, que lo
 pone si no tiene lo suyo guardado para esa placa. `mcu-sim-build` lo conserva
-tal cual. Lo traen `placas/sondas_demo.xml` y `placas/protocolos_f407.xml`.
+tal cual. Lo traen `placas/sondas_demo.xml`, `placas/protocolos_f407.xml` y
+`placas/nucleo_f446re_tft.xml`, con tres niveles sobre el SPI de la pantalla:
+
+```xml
+<decodificador def="spi id=spi1 sclk=N/u0.PA5 mosi=N/u0.PA7 cs=N/u0.PB6"/>
+<decodificador def="registros id=reg1 de=spi1 dc=N/u0.PC7"/>
+<decodificador def="st7735 id=tft de=reg1"/>
+```
+
+De los decodificadores, `mcu-sim` mira el tipo, que cada `de=` nombre el
+`id=` de uno de antes, que un `id=` no se repita y que `de=` no vaya en un
+uart, spi o i2c; el resto lo mira la ventana.
 
 ## 3. Parámetros comunes
 

@@ -1,6 +1,6 @@
 # Analizador lógico y osciloscopio de la simulación
 
-**Estado:** análisis del 04-12-2026. **Las fases A, B, B2, C, D, E, F y G, hechas** (§10 a §14 y §16 a §18), con el retardo del disparo (§14.1); cómo se guardan las sondas y el disparo, en §15 y §18. Compara dos maneras de
+**Estado:** análisis del 04-12-2026. **Las fases A, B, B2, C, D, E, F y G, hechas** (§10 a §14 y §16 a §18), con el retardo del disparo (§14.1) y el segundo nivel de los decodificadores —Modbus, registros y el ST7735S— (§19); cómo se guardan las sondas y el disparo, en §15 y §18. Compara dos maneras de
 ver la simulación como en un analizador lógico o un osciloscopio digital
 —cada flanco en su nanosegundo, con zoom, cursores y disparo—, con lo que
 cambia en `mcu-sim` y en `mcu-sim-gui` y su coste (§6), y propone un camino
@@ -988,3 +988,91 @@ decodificadores por su cuenta.
 
 **Lo que queda**, de todo el análisis: la ley en el nodo (§9.5), si hace
 falta; FST (§8.3), si el tamaño molesta; y lo que no entró en cada fase.
+
+## 19. Lo hecho: el segundo nivel de los decodificadores
+
+*09-12-2026.* Sobre los bytes de un decodificador, **otra lectura**: lo que
+dicen como protocolo. Un decodificador puede leer las tramas de otro —o los
+mensajes de otro de segundo nivel— en vez de las sondas, y saca **mensajes**:
+cada uno con su principio y su fin, un título corto, un detalle entero y sus
+**campos**, cada uno en el trozo de tiempo de sus bytes.
+
+* **Cómo se nombran**: cada decodificador tiene un **`id=`** —lo pone la
+  ventana al añadirlo si no se escribe: `uart1`, `spi1`, `registros1`,
+  `st7735_1`— y el de segundo nivel dice de cuál lee con **`de=`**. El de
+  abajo va antes en la lista; quitarlo quita los que leen de él. El nombre
+  de la fila lleva el id (`uart1 PA2`, `tft ← reg1`).
+* **`modbus de=uart1 [gap=2.5]`**: Modbus RTU sobre los bytes de un UART. Las
+  tramas se parten por el **silencio** (2,5 caracteres por omisión, contados
+  con el formato y los baudios del UART; la norma pide 3,5 entre tramas y
+  como mucho 1,5 dentro). Cada trama: el **esclavo**, la **función** con su
+  nombre (01 a 06, 15 y 16, y las de diagnóstico con su número), los
+  **parámetros** —petición o respuesta, por la longitud y el contador de
+  bytes: «@1 03 Leer registros: 0x006B ×3» y «@1 03 Leer registros: → 022B
+  0000 0064»—, las **excepciones** (función | 0x80, con su código: «dirección
+  ilegal»…) y el **CRC-16** (polinomio 0xA001 desde 0xFFFF, byte bajo
+  primero), comprobado: si no cuadra, el campo y el mensaje en rojo con el
+  que debería ser. La última trama está **abierta** —discontinua— hasta que
+  llega su silencio.
+* **`registros de=…`**: accesos a registros.
+  * Sobre un **SPI con `dc=SONDA`** (D/C, como en los controladores de
+    pantalla): cada byte con D/C a 0 es una **orden** y los que siguen a 1,
+    sus datos; acaba con la orden siguiente o al soltar CS: «W 0x2A ← 00 02
+    00 7F».
+  * Sobre un **SPI sin D/C**, con su `cs`: cada selección es un acceso; el
+    primer byte es el **registro** y, con **`rw=bit7`** (lo de omisión, como
+    en tantos sensores), el bit 7 dice si se lee; los valores, por MOSI al
+    escribir y por MISO al leer: «R 0x0F → 33». `inc=bit6` quita el bit de
+    autoincremento; `rw=no`, todo escritura.
+  * Sobre un **I²C**: la dirección, el registro y los datos de cada
+    transacción, escritos o leídos tras el START repetido: «@0x3C R 0x75 →
+    9A»; un NACK, en rojo.
+  * `valor=16` junta los bytes de dos en dos (big-endian; `le`, al revés).
+* **`st7735 de=reg1`** (también `st7735s`): el controlador de TFT **ST7735S**
+  sobre esos registros. Cada orden con su **nombre** —las 47 de la hoja:
+  SWRESET, SLPOUT, NORON, INVON, DISPON, CASET, RASET, RAMWR, MADCTL, COLMOD,
+  FRMCTR1-3, PWCTR1-6, VMCTR1, GMCTRP1/N1, RDID1-3…—, sus **parámetros**
+  leídos (CASET «x 0–127», MADCTL «0x60: MX MV RGB», COLMOD «16 bits por
+  pixel») y el número de parámetros comprobado. Sigue el **estado del chip**
+  —el formato del color, la ventana de CASET y RASET, MADCTL, dormido o
+  despierto, tras cada orden, empezando por el del reset—, y con él dice lo
+  que hace cada **RAMWR**: cuántos píxeles, si llenan la ventana, y el color
+  («RAMWR 20 px, la ventana entera (10×2), todos #F800 rojo»), avisando si se
+  escribe dormido. Las **lecturas** por la SDA de 3 hilos (RDDID, RDDST,
+  RDDPM, RDDCOLMOD, RDID1-3…), con D/C a 0, llegan como «órdenes» corridas un
+  bit por el ciclo vacío: se juntan y se enderezan («RDDID → 0x7C89F0
+  (fabricante 0x7C, version 0x89, modulo 0xF0)»; el último bit no llega a
+  ser un byte, y se dice). Una orden que no existe o un formato que no hay,
+  en rojo.
+* **Incremental**, como los de abajo: con cada `T_CAMBIOS`, cada uno vuelve
+  a leer desde el principio de su primer mensaje abierto; el estado del
+  ST7735S se guarda en cada mensaje, así que a trozos sale lo mismo que de
+  una vez. Se actualizan en orden: el de abajo antes.
+* **En la ventana**: una fila por cada uno, debajo de la de su fuente; cada
+  mensaje es una caja —azul la petición, ámbar la respuesta, verde lo demás;
+  roja con un error, discontinua si está abierta— con sus campos dentro si
+  caben (con líneas de puntos entre ellos) y si no, su título. Los cursores
+  se pegan a los bordes de los mensajes y de los campos. Las medidas de la
+  fila elegida dicen los títulos de lo que se ve, o el detalle entero si hay
+  uno solo; «Exportar tramas…» pone una línea por mensaje (`mensaje`, el
+  registro, el detalle).
+* **En `mcu-sim`**: `lee_analizador` acepta `modbus`, `registros` y `st7735`
+  en `def`, y comprueba que cada `de=` nombra un `id=` de un decodificador
+  anterior, que no se repite un `id=` y que `de=` no va en un uart, spi o
+  i2c. **`placas/nucleo_f446re_tft.xml`** trae un `<analizador>` con las cuatro
+  líneas de la pantalla y los tres niveles: `spi id=spi1`, `registros id=reg1
+  de=spi1 dc=N/u0.PC7` y `st7735 id=tft de=reg1`.
+* **Las pruebas**: `make ondas` O14 (77 en total): cuatro errores nuevos y
+  las dos placas buenas. En `mcu-sim-gui`, **`prueba_superiores`** (S1–S9):
+  lo que se escribe; Modbus a 19200 baudios con petición, respuesta,
+  escritura, excepción y un CRC mal, y a trozos; registros sobre SPI con D/C,
+  con CS y el bit 7, en 16 bits, y sobre I²C; el ST7735S con lo que dibuja y
+  una RDDID con su ciclo vacío, de una vez y a trozos; el visor y la pestaña;
+  y contra `mcu-sim` con `tft_demo`: la RDDID da 7C89F0 —lo mismo que el
+  firmware saca por el VCP—, y salen SLPOUT, COLMOD de 16 bits, MADCTL 0x60,
+  NORON, DISPON, CASET, RASET y RAMWR del fondo.
+
+**Lo que no entra**: Modbus ASCII y TCP; lecturas de registros de más de un
+dispositivo SPI por la misma línea sin CS propio; otros controladores (el
+ILI9341 o el SSD1306 se harían como el ST7735S, con su tabla de órdenes); y
+decodificar los píxeles a una imagen.
