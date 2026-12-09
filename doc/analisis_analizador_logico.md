@@ -988,6 +988,7 @@ decodificadores por su cuenta.
 
 **Lo que queda**, de todo el análisis: la ley en el nodo (§9.5), si hace
 falta; FST (§8.3), si el tamaño molesta; y lo que no entró en cada fase.
+Las dos primeras, para más adelante en `doc/todo.md`, **P-27**.
 
 ## 19. Lo hecho: el segundo nivel de los decodificadores
 
@@ -1075,4 +1076,5 @@ cada uno con su principio y su fin, un título corto, un detalle entero y sus
 **Lo que no entra**: Modbus ASCII y TCP; lecturas de registros de más de un
 dispositivo SPI por la misma línea sin CS propio; otros controladores (el
 ILI9341 o el SSD1306 se harían como el ST7735S, con su tabla de órdenes); y
-decodificar los píxeles a una imagen.
+decodificar los píxeles a una imagen. Modbus ASCII y TCP, CAN, USB, el ILI9341 y el
+SSD1306 quedan pendientes en `doc/todo.md`, **P-28**.

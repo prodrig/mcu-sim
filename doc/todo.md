@@ -1338,18 +1338,19 @@ la ventana, el panel y la línea lo dicen.
 
 ### P-24 — Analizador lógico y osciloscopio de la simulación
 
-**Analizado en `doc/analisis_analizador_logico.md`** (04-12-2026). **Fase
-A hecha** (§10): `--vcd` y `--sonda`, `parts/grabador.h`,
-`placas/sondas_demo.xml`, `make ondas`. Siguiente: B. Ver cada cambio de unas señales elegidas, no solo las instantáneas.
-Dos opciones: grabar en `mcu-sim` a un fichero de ondas (VCD) con control
-del tiempo, como ModelSim (unas 2 semanas, con GTKWave de visor), o mandar
-la historia de cambios por el protocolo (`T_CAPTURA`, `T_CAMBIOS`) y verla
-en un visor de la ventana (unas 4 semanas). Comparten el grabador; la
-propuesta es hacerlas por fases, A a F, empezando por el grabador con
-salida a VCD. Ampliado (§9) con las sondas que mandan la LEY de la curva
-—recta o exponencial, exacta para un RC— en vez de sus puntos, para que la
-ventana interpole (fase B2, 6-11 días más). Nueve decisiones pendientes
-(§8).
+**Hecho** (04 a 09-12-2026), en `doc/analisis_analizador_logico.md`: las
+fases A a G (§10 a §14 y §16 a §18), con el retardo del disparo (§14.1) y el
+segundo nivel de los decodificadores —Modbus RTU, registros y el ST7735S—
+(§19). `--vcd` y `--sonda` graban un VCD (`make ondas`); la ventana pide sus
+sondas con `T_CAPTURA` y recibe cada cambio en `T_CAMBIOS`, con las curvas
+como su ley (`make gui-captura`); la pestaña «Analizador» de `mcu-sim-gui`
+las pinta, con cursores, medidas, disparo y decodificadores; la simulación
+se para en el disparo con `T_PARA_SI` y avanza un tiempo exacto con
+`T_AVANZA` (`make gui-disparo`); y una placa trae puesto su analizador en un
+`<analizador>` (`doc/parts.md` §2.9).
+
+Lo que no se hizo y se deja para más adelante: la ley en el nodo y FST
+(**P-27**) y más decodificadores (**P-28**).
 
 ### P-25 — Un condensador no se entera de lo que cambia fuera si su nodo apenas se mueve
 
@@ -1608,6 +1609,71 @@ como un sistema, no rama a rama. Las otras piezas de `RamaDosNodos` (el
 `Led` de dos patillas, el `Encoder`, el `Optoacoplador`, el
 `ChopperFrenado`, las cargas de los drivers) siguen como estaban: o no
 sujetan el nodo o llevan corrientes que lo mueven de sobra.
+
+### P-27 — Analizador: la curva exacta en el nodo, y FST
+
+Lo que dejaron las fases A a G de `doc/analisis_analizador_logico.md`, para
+más adelante:
+
+* **La ley en el nodo** (§9.5). Hoy la curva exacta —una exponencial, una
+  recta— la manda la **pieza** que la conoce (`ley_observable`: el
+  `Condensador`, su `tension` y su `corriente`); el **nodo** eléctrico que la
+  une a lo demás sigue cambiando a escalones, en sus eventos (cada τ/5 en un
+  RC). Una sonda en el nodo ve escalones, y es lo que ven también las demás
+  piezas: un comparador conmuta cuando el escalón cruza su umbral, no la
+  curva. Que el nodo siga la curva exacta pide llevar la ley en
+  `AnalogDrive` y combinarla en `AnalogNet::update()` —un nodo es la suma de
+  los Thévenin de sus drivers: si uno solo sigue una exponencial y los demás
+  están quietos, el nodo sigue una exponencial con la misma τ; con dos de
+  distinta τ ya no es una sola, y se vuelve a los puntos—. Toca el corazón
+  eléctrico y puede mover invariantes: 3-5 días, con riesgo, en una fase
+  aparte. Solo si hace falta.
+* **FST** (§8.3), el formato de ondas binario y comprimido de GTKWave, en
+  vez de —o además de— VCD, **si los ficheros VCD llegan a ser demasiado
+  grandes** (cientos de MB por segundo simulado con un bus a varios MHz). Hoy
+  `--vcd` escribe VCD en `parts/grabador.h` y la ventana exporta VCD
+  («Exportar VCD…»); FST sería otra salida del mismo grabador, con su
+  biblioteca o un escritor propio, y la misma en la ventana. 1-2 días.
+
+### P-28 — Analizador: más decodificadores
+
+Los decodificadores de la ventana (`src/decodificadores.h` y
+`src/decodificadores_superiores.cpp` de `mcu-sim-gui`; §17 y §19 de
+`doc/analisis_analizador_logico.md`) leen hoy UART, SPI e I²C sobre las
+sondas, y encima Modbus RTU, accesos a registros y el ST7735S. Pendientes:
+
+* **Modbus ASCII**, sobre un UART: cada trama entre `:` y CR LF, los bytes
+  en dos cifras hexadecimales y el **LRC** en vez del CRC; la misma tabla de
+  funciones, excepciones y parámetros que el Modbus RTU de hoy.
+* **Modbus TCP**: la cabecera MBAP (transacción, protocolo, longitud,
+  unidad) y la misma PDU, sin CRC. Va sobre TCP/IP en Ethernet: hace falta
+  antes **una fuente de tramas Ethernet** —leer las líneas MII/RMII si el
+  modelo las mueve en los pines, o las tramas del MAC o del puente Ethernet—
+  y un decodificador de IP y TCP debajo.
+* **CAN**, sobre la línea CAN_TX o CAN_RX de un MCU (o el bus tras el
+  transceptor): el bit de arranque, el relleno de bits (*bit stuffing*), el
+  identificador de 11 o 29 bits, RTR, DLC, los datos, el **CRC-15**, el ACK y
+  el fin de trama; las tramas de error y de sobrecarga, en rojo. Con los
+  baudios y el punto de muestreo dichos, como el UART.
+* **USB**: los paquetes —SYNC, PID, dirección y endpoint, datos, CRC5 y
+  CRC16, ACK/NAK/STALL— y, encima, las transferencias de control (las
+  peticiones estándar, los descriptores). El modelo no lleva D+ y D− bit a
+  bit (`periph/otg.h`: no modela NRZI, ni el relleno de bits, ni el CRC), así
+  que habría que leer los paquetes de lo que el modelo sí tiene, no de las
+  sondas.
+* **ILI9341** y **SSD1306**, encima de `registros`, como el ST7735S: la
+  tabla de órdenes de cada uno con sus parámetros y el estado que hace falta
+  para leer lo que se dibuja —en el ILI9341 (240×320, SPI con D/C), CASET,
+  PASET, RAMWR y el formato del píxel; en el SSD1306 (OLED de 128×64, SPI con
+  D/C o I²C con el byte de control 0x00/0x40 en vez de D/C), el modo de
+  direccionamiento, las páginas y columnas, y los bytes de 8 píxeles en
+  vertical—. Lo que se haga debe servir también para el byte de control del
+  SSD1306 sobre I²C.
+
+En `mcu-sim`, cada tipo nuevo se añade a la lista que comprueba
+`lee_analizador` (`parts/netlist_xml.h`). Lo mejor, con una placa y un
+firmware que lo use para probarlo contra el modelo, como
+`placas/nucleo_f446re_tft.xml` con `tft_demo` para el ST7735S.
 
 ---
 
@@ -1951,16 +2017,16 @@ porque en casi todos los casos la respuesta ha sido, hasta ahora, ninguno.
 
 | Categoría | Puntos |
 | :--- | ---: |
-| **P** — Pendientes de plan | 20 *(una cerrada: P-14, con la matriz manual a medias; P-15, hecha su primera parte)* |
+| **P** — Pendientes de plan | 28 *(cerradas: P-14, con la matriz manual a medias, P-24, P-25 y P-26; P-15, hecha su primera parte)* |
 | **F** — Funciones no modeladas | 51 |
 | **T** — Temporización y física | 25 *(cuatro cerradas: T-22, T-23, T-24 y T-25)* |
 | **D** — Datos sin fuente | 14 |
 | **X** — Discrepancias, silencios de [IR] y erratas de ST | 14 |
 | **V** — Huecos de verificación | 12 |
 | **I** — Deuda de instrumentación y proyecto | 52 *(treinta y cinco cerradas: I-11, I-12, I-15, I-16, I-17, I-20, I-22, I-23, I-24, I-25, I-26, I-28, I-30, I-31, I-32, I-33, I-34, I-35, I-36, I-37, I-38, I-39, I-40, I-41, I-42, I-43, I-44, I-45, I-46, I-47, I-48, I-50, I-51, I-53 e I-54)* |
-| **Total** | **188** |
+| **Total** | **196** |
 
-De los 188, **uno solo** (P-01) es un pendiente de plan de primer orden; **once**
+De los 196, **uno solo** (P-01) es un pendiente de plan de primer orden; **once**
 son trabajo acotado y barato (bloque 1 y 2 de la sección 10); y **la gran
 mayoría** son decisiones conscientes de alcance, cada una con su motivo escrito
 en el informe que la originó.
@@ -1988,3 +2054,8 @@ en el informe que la originó.
 >
 > **Y la sexta (2026-11-16), al dar de alta P-20 (los MSP430).** Una P más
 > (la V-12 de `asanc6` ya estaba contada): 20 + 51 + 25 + 14 + 14 + 12 + 52 = **188**.
+>
+> **Y la séptima (2026-12-09), al dar de alta P-27 y P-28 (lo que deja el
+> analizador lógico).** La fila de la P seguía en 20 con P-21 a P-26 ya
+> escritas; con las dos nuevas son 28:
+> 28 + 51 + 25 + 14 + 14 + 12 + 52 = **196**.
