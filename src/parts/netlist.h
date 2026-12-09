@@ -490,6 +490,45 @@ struct RutaLinea {
     std::vector<double> codos;         // mm, alternando x e y
 };
 
+// LO QUE LA PLACA DICE DEL ANALIZADOR LÓGICO (fase G de
+// doc/analisis_analizador_logico.md, §18): `<analizador>` con sus `<sonda>`,
+// `<decodificador>` y un `<disparo>`, tal como se escribieron. `mcu-sim` usa
+// las sondas -las de --vcd si no hay ninguna --sonda, y las comprueba
+// siempre-; lo demás lo valida y lo manda en T_PLACA para la ventana
+struct ElementoAnalizador {
+    std::string etiqueta;      // "sonda", "decodificador", "disparo"
+    std::vector<std::pair<std::string, std::string>> attrs;
+    unsigned linea = 0;
+    std::string attr(const std::string& k) const {
+        for (const auto& a : attrs) if (a.first == k) return a.second;
+        return std::string();
+    }
+    bool tiene(const std::string& k) const {
+        for (const auto& a : attrs) if (a.first == k) return true;
+        return false;
+    }
+};
+struct AnalizadorPlaca {
+    bool hay = false;
+    std::vector<std::pair<std::string, std::string>> attrs;   // los de <analizador>
+    std::vector<ElementoAnalizador> elementos;
+    // Las sondas, como se escriben en --sonda: «qd», «clr:analogica:0.01»
+    std::vector<std::string> sondas() const {
+        std::vector<std::string> v;
+        for (const ElementoAnalizador& e : elementos) {
+            if (e.etiqueta != "sonda") continue;
+            std::string s = e.attr("ref");
+            std::string tipo = e.attr("tipo");
+            const std::string n = e.tiene("umbral") ? e.attr("umbral") : e.attr("banda");
+            if (tipo.empty() && !n.empty()) tipo = e.tiene("banda") ? "analogica" : "digital";
+            if (!tipo.empty()) s += ":" + tipo;
+            if (!n.empty()) s += ":" + n;
+            v.push_back(s);
+        }
+        return v;
+    }
+};
+
 struct PlacaDeSistema {
     std::string id, nombre, fichero;
     Ilustracion ilustracion;
@@ -678,6 +717,9 @@ public:
     void pon_ilustracion(Ilustracion i) { ilustracion_ = std::move(i); }
     // Plan §38 de mcu-sim-gui: el lienzo y las rutas de las líneas
     void pon_lienzo(const LienzoVentana& l) { lienzo_ = l; }
+    // Fase G del analizador lógico: el <analizador> de la placa o del sistema
+    void pon_analizador(AnalizadorPlaca a) { analizador_ = std::move(a); }
+    const AnalizadorPlaca& analizador() const { return analizador_; }
     // La revisión de la PCB de cada placa que la dice: "" para una suelta,
     // su id en un sistema
     void pon_revision(const std::string& placa, const std::string& r) { revisiones_[placa] = r; }
@@ -2106,6 +2148,20 @@ public:
             tabla(ilustracion_, "  ");
             vista3d(ilustracion_, "  ");
         }
+        // El analizador lógico (fase G), como se escribió: para la ventana
+        if (analizador_.hay) {
+            os << "  <analizador";
+            for (const auto& a : analizador_.attrs)
+                os << " " << a.first << "=\"" << xml_escapa(a.second) << "\"";
+            os << ">\n";
+            for (const ElementoAnalizador& e : analizador_.elementos) {
+                os << "    <" << e.etiqueta;
+                for (const auto& a : e.attrs)
+                    os << " " << a.first << "=\"" << xml_escapa(a.second) << "\"";
+                os << "/>\n";
+            }
+            os << "  </analizador>\n";
+        }
         if (sis)
             for (const PlacaDeSistema& p : placas_) {
                 unsigned n = 0;
@@ -2258,6 +2314,7 @@ private:
     std::vector<PlacaDeSistema> placas_;
     Ilustracion ilustracion_;
     LienzoVentana lienzo_;
+    AnalizadorPlaca analizador_;
     std::map<std::string, std::string> revisiones_;
     std::vector<RutaLinea> rutas_;
     std::vector<std::string> avisos_build_;

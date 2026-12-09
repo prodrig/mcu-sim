@@ -71,4 +71,18 @@
     <pin nombre="scl" nodo="PB6"/>
     <pin nombre="sda" nodo="PB7"/>
   </componente>
+
+  <!-- El analizador logico (fase G): las seis sondas y los tres
+       decodificadores, para que la ventana los traiga puestos -->
+  <analizador>
+    <sonda ref="PA2"/>
+    <sonda ref="PA5"/>
+    <sonda ref="PA7"/>
+    <sonda ref="PA6"/>
+    <sonda ref="PB6"/>
+    <sonda ref="PB7"/>
+    <decodificador def="uart rx=PA2 baud=115200 8N1 ver=ascii"/>
+    <decodificador def="spi sclk=PA5 mosi=PA7 miso=PA6 modo=0 ver=ascii"/>
+    <decodificador def="i2c scl=PB6 sda=PB7"/>
+  </analizador>
 </placa>

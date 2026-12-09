@@ -29,6 +29,10 @@
 #       carga de menos de 1 mA que cambia
 #   O12 P-26: una resistencia de 0,1 ohm -un shunt- entre la fuente y esa
 #       carga, y el amplificador cuya entrada y cuya masa se mueven juntas
+#   O14 (fase G) el <analizador> de la placa: --valida dice sus sondas, son
+#       las de --vcd si no hay ninguna --sonda (y una --sonda las deja), sin
+#       --vcd no graban nada, en un sistema con los nombres cualificados, y
+#       lo que no vale, cada error diciendo que hacer
 #   O13 placas/protocolos_f407.xml, la de los decodificadores de la ventana
 #       (fase F): se valida; con vcp_demo, la USART2 en PA2 leida del VCD a
 #       115200 8N1 es lo que saca el puente por la consola; con spi_demo, 64
@@ -368,10 +372,13 @@ def main():
           "y el LED del shield, en la otra placa, da sus 3 mA cada vez")
 
     grupo("O9 Los errores, cada uno diciendo que hacer")
+    SIN_ANALIZADOR = os.path.join(tmp, "sin_analizador.xml")
+    with open(SIN_ANALIZADOR, "w", encoding="utf-8") as f:
+        f.write(RC_RELOJ % "10000")
     for a2, debe, que in (
             ([DEMO, "--sonda", "ck"], "--sonda sin --vcd", "una sonda sin fichero"),
-            ([DEMO, "--vcd", os.path.join(tmp, "x.vcd")], "sin ninguna --sonda no hay nada que grabar",
-             "un fichero sin sondas"),
+            ([SIN_ANALIZADOR, "--vcd", os.path.join(tmp, "x.vcd")], "sin ninguna --sonda no hay nada que grabar",
+             "un fichero sin sondas, en una placa que no trae las suyas"),
             ([DEMO, "--vcd", os.path.join(tmp, "x.vcd"), "--sonda", "nada"],
              "--sonda nada: no es un nodo de la placa, ni el observable de una pieza", "una que no existe"),
             ([DEMO, "--vcd", os.path.join(tmp, "x.vcd"), "--sonda", "LD1.brillo"],
@@ -502,6 +509,59 @@ def main():
     scl, sda = o.get("PB6", []), o.get("PB7", [])
     check(len(scl) > 100 and scl and scl[-1][1] == "1" and sda and sda[-1][1] == "1",
           "i2c_demo: %d cambios en SCL, y el bus en reposo alto al acabar" % len(scl))
+
+    # ------------------------------------------------------------------------
+    grupo("O14 El <analizador> de la placa (fase G)")
+    rc, out, err = corre(sim, [DEMO, "--valida"])
+    de_placa = [l.strip() for l in (out + err).splitlines() if "[sonda de la placa]" in l]
+    check(rc == 0 and len(de_placa) == 5 and de_placa[0].startswith("[sonda de la placa] ck: nodo ck") and
+          "CR.tension: observable tension de CR" in de_placa[4],
+          "--valida dice las cinco sondas de la placa")
+    vcd = os.path.join(tmp, "placa.vcd")
+    rc, out, err = corre(sim, [DEMO, "--ms=0.1", "--vcd", vcd])
+    o, _, tipos, _ = lee_vcd(vcd) if rc == 0 else ({}, "", {}, [])
+    check(sorted(tipos) == ["CR.tension", "ck", "clr", "qa", "qd"] and tipos["clr"] == "real",
+          "--vcd sin --sonda graba las de la placa: %s" % ", ".join(sorted(tipos)))
+    rc, out, err = corre(sim, [DEMO, "--ms=0.1", "--vcd", vcd, "--sonda", "qb"])
+    o, _, tipos, _ = lee_vcd(vcd) if rc == 0 else ({}, "", {}, [])
+    check(list(tipos) == ["qb"] and "[sonda] qb" in out and "de la placa" not in out,
+          "con una --sonda, solo esa: las de la placa se dejan")
+    rc, out, err = corre(sim, [DEMO, "--ms=0.1"])
+    check(rc == 0 and "[sonda" not in out + err and "ondas:" not in out,
+          "sin --vcd no graban nada: son para la ventana")
+    with open(os.path.join(SRC, "placas", "nucleo_y_shield.xml"), encoding="utf-8") as f:
+        sis = f.read()
+    for x in ("nucleo_f446re.xml", "shield_leds.xml"):
+        sis = sis.replace('fichero="%s"' % x, 'fichero="%s"' % os.path.join(SRC, "placas", x))
+    sis = sis.replace("</sistema>", '  <analizador><sonda ref="N/u0.PA5"/><sonda ref="S/LD_D13.corriente"/>'
+                      '<disparo tipo="flanco" sonda="N/u0.PA5"/></analizador>\n</sistema>')
+    ruta = os.path.join(tmp, "sis_analizador.xml")
+    with open(ruta, "w", encoding="utf-8") as f:
+        f.write(sis)
+    rc, out, err = corre(sim, [ruta, "--valida"])
+    check(rc == 0 and "[sonda de la placa] N/u0.PA5: nodo" in out and
+          "[sonda de la placa] S/LD_D13.corriente: observable" in out,
+          "en un sistema, con los nombres cualificados")
+    base = RC_RELOJ % "10000"
+    for an, debe, que in (
+            ('<sonda ref="nada"/>', "<analizador> de la placa: ", "una sonda que la placa no tiene"),
+            ('<sonda ref="ck"/><sonda ref="ck"/>', "la sonda ck esta dos veces", "una sonda dos veces"),
+            ('<sonda ref="c" tipo="analogica" umbral="1"/>', "una analogica no tiene umbral", "un umbral en una analogica"),
+            ('<sonda ref="c" tipo="rara"/>', "es digital o analogica", "un tipo que no existe"),
+            ('<sonda/>', "sin ref", "una sonda sin ref"),
+            ('<cosa/>', "elemento desconocido dentro de <analizador>", "un elemento que no es"),
+            ('<decodificador def="can rx=ck"/>', "empieza por uart, spi o i2c", "un decodificador que no es"),
+            ('<disparo tipo="flanco"/>', "un flanco necesita su sonda=", "un flanco sin sonda"),
+            ('<disparo tipo="patron" patron="ck=2"/>', "no se entiende", "un patron mal escrito"),
+            ('<disparo tipo="flanco" sonda="ck" dly="pronto"/>', "dly=\"pronto\": es un tiempo", "un dly que no es un tiempo"),
+            ('<disparo tipo="flanco" sonda="ck" modo="a_veces"/>', "es unico, normal o automatico", "un modo que no existe"),
+            ('<disparo tipo="flanco" sonda="ck" antes="150"/>', "de 0 a 100", "antes= de mas de 100"),
+            ('<disparo tipo="nivel" sonda="ck"/><disparo tipo="nivel" sonda="ck"/>', "repetido", "dos disparos")):
+        ruta = os.path.join(tmp, "an_mal.xml")
+        with open(ruta, "w", encoding="utf-8") as f:
+            f.write(base.replace("</placa>", "<analizador>%s</analizador>\n</placa>" % an))
+        rc, out, err = corre(sim, [ruta, "--valida"])
+        check(rc != 0 and debe in out + err, "%s: %s" % (que, (out + err).strip().splitlines()[-1][:110]))
 
     print("\nTOTAL: %d comprobaciones, %d fallos" % (n_ok + n_mal, n_mal))
     sys.exit(1 if n_mal else 0)

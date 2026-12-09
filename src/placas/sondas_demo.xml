@@ -57,4 +57,17 @@
     <pin nombre="14" nodo="vcc"/>   <!-- VCC -->
   </componente>
   <componente tipo="Led" id="LD1" a_vss="si" vdd="3.3" vf="1.8" r="330"><pin nombre="anodo" nodo="qd"/></componente>
+
+  <!-- El analizador logico (fase G, doc/analisis_analizador_logico.md §18):
+       las sondas con las que viene -las de la ventana si no tiene las suyas,
+       y las de --vcd si no se pide ninguna -sonda-, y un disparo: la primera
+       subida de qd, con un cuarto de la vista antes -->
+  <analizador>
+    <sonda ref="ck"/>
+    <sonda ref="qa"/>
+    <sonda ref="qd"/>
+    <sonda ref="clr" tipo="analogica"/>
+    <sonda ref="CR.tension"/>
+    <disparo tipo="flanco" sonda="qd" sentido="sube" modo="unico" antes="25"/>
+  </analizador>
 </placa>

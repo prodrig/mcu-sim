@@ -1,6 +1,6 @@
 # Analizador lógico y osciloscopio de la simulación
 
-**Estado:** análisis del 04-12-2026. **Las fases A, B, B2, C, D, E y F, hechas** (§10 a §14, §16 y §17), con el retardo del disparo (§14.1); cómo se guardan las sondas y el disparo, en §15. Compara dos maneras de
+**Estado:** análisis del 04-12-2026. **Las fases A, B, B2, C, D, E, F y G, hechas** (§10 a §14 y §16 a §18), con el retardo del disparo (§14.1); cómo se guardan las sondas y el disparo, en §15 y §18. Compara dos maneras de
 ver la simulación como en un analizador lógico o un osciloscopio digital
 —cada flanco en su nanosegundo, con zoom, cursores y disparo—, con lo que
 cambia en `mcu-sim` y en `mcu-sim-gui` y su coste (§6), y propone un camino
@@ -252,7 +252,7 @@ los de los nodos).
 | **D** | Las analógicas (mínimo y máximo por columna) y el **disparo** | El osciloscopio |
 | **E** | `T_AVANZA` y `T_PARA_SI`: avanzar un tiempo, y parar la simulación en el disparo (hecha, §16) | Lo que falta de ModelSim: parar donde pasa |
 | **F** | Decodificadores UART, SPI e I²C (hecha, §17) | Leer el protocolo en las ondas |
-| **G** | Las sondas y el disparo en el XML de la placa (`<sonda>`, `<disparo>`), conservados por `mcu-sim-build` (§15; añadida el 08-12-2026) | Que un ejemplo venga con sus sondas y su disparo |
+| **G** | Las sondas y el disparo en el XML de la placa (`<sonda>`, `<disparo>`), conservados por `mcu-sim-build` (§15; añadida el 08-12-2026; hecha, §18) | Que un ejemplo venga con sus sondas y su disparo |
 
 Así la opción 1 sale casi gratis al principio (fase A) y la 2 se construye
 encima, sin hacer dos veces el trabajo del modelo.
@@ -759,7 +759,12 @@ en 2 ms, el disparo en 3 ms) y la condición a trazos en el visor.
   ejecución. La condición de parada de la fase E (§16) la manda la ventana
   en cada ejecución (`T_PARA_SI`); `mcu-sim` no la guarda.
 
-**Lo previsto** (§8.4, «las tres»; sin fase propia en §7 todavía):
+*Así estaba el 08-12-2026; desde la fase G (§18), las sondas, los
+decodificadores y el disparo también van en el XML de la placa, y la ventana
+guarda el disparo.*
+
+**Lo previsto** (§8.4, «las tres»; hecho como fase G, §18, con
+`<analizador>` agrupándolo todo):
 
 1. **`<sonda>` en el XML de la placa o del sistema**, para que un ejemplo
    venga con sus sondas puestas: `<sonda ref="qd"/>`,
@@ -924,5 +929,62 @@ los visores externos ya traen los suyos—; CAN, 1-Wire, I²S o USB; buscar o
 disparar por un valor decodificado; y los huecos: una trama que cae en uno
 sale como salga.
 
-**Lo que queda**: G, guardar las sondas y el disparo en la placa (§15; los
-decodificadores ya se recuerdan en la ventana); y la ley en el nodo (§9.5).
+**Lo que queda**: G (hecha, §18); y la ley en el nodo (§9.5).
+
+## 18. Lo hecho: la fase G
+
+*09-12-2026.* Lo de §15: que una placa **traiga puesto** su analizador.
+
+* **`<analizador>`**, hijo de `<placa>` o de `<sistema>` (`doc/parts.md` §2.9),
+  agrupa lo que antes §15 proponía suelto: `<sonda ref tipo umbral|banda>`,
+  `<decodificador def="uart rx=PA2 …">` y un `<disparo tipo sonda sentido
+  nivel patron dly modo antes para>`, con `completa=` para el modo de captura.
+  Todo en atributos (el lector de XML de `mcu-sim` no guarda texto).
+* **En `mcu-sim`** (`lee_analizador` en `parts/netlist_xml.h`): se comprueba al
+  leer la placa —los elementos y los atributos que van, `tipo`, `umbral` o
+  `banda` (no los dos, ni el que no toca), una sonda repetida, el principio
+  de un `def`, cada parte de un `patron`, `dly` como un tiempo, `modo`,
+  `antes` de 0 a 100, un solo disparo— y, con la placa montada, que cada sonda
+  existe (`resuelve_sonda`, en `prepara_sondas`). El `Netlist` lo guarda
+  (`AnalizadorPlaca`) y lo vuelve a escribir en `T_PLACA`. Las sondas son las
+  de **`--vcd` si no se pide ninguna `--sonda`** —con una, solo las pedidas—, y
+  `--valida` las dice como «`[sonda de la placa]`»; sin `--vcd` no se graba
+  nada. En una placa de un sistema se comprueba y no se usa: vale el del
+  sistema, con los nombres cualificados.
+* **En la ventana**: `junta_placa` lee el `<analizador>` de `T_PLACA`
+  (`AnalizadorGui`). Al abrir una placa, por cada cosa —las sondas, los
+  decodificadores, el disparo—, lo guardado en la configuración para esa
+  placa, y si no hay, lo de la placa; el modo de captura, el de la placa si
+  trae `completa=` y no hay sondas guardadas. El disparo se guarda en cuanto
+  cambia (`analizador.disparos`, con los mismos atributos que `<disparo>`:
+  `ConfigDisparo`, `lee_config_disparo` y `atributos_disparo` en
+  `src/disparo.h`). **«Los de la placa»** olvida lo guardado para ella, vuelve
+  a lo de la placa y, con el modelo ya conectado, vuelve a pedir las sondas.
+* **En `mcu-sim-build`**: el `<analizador>` se conserva **tal cual**, con sus
+  comentarios y el de encima, como la `<vista3d>` (`Documento::analizador`),
+  y se edita como XML en el panel de la placa. En un sistema, el texto que no
+  es suyo ya se quedaba sin tocar.
+* **Las placas**: `placas/sondas_demo.xml` trae cinco sondas y un disparo en
+  la subida de `qd`, único y con un cuarto de vista antes; y
+  `placas/protocolos_f407.xml`, sus seis sondas y los tres decodificadores.
+* **Las pruebas**: `make ondas` O14 (71 en total): `--valida` con las sondas
+  de la placa, `--vcd` sin `--sonda` que las graba, una `--sonda` que las
+  deja, sin `--vcd` nada, un sistema con sus nombres cualificados y trece
+  errores, cada uno diciendo qué hacer. En `mcu-sim-gui`,
+  `prueba_analizador` A15 (el `<analizador>` leído de `T_PLACA`, el disparo
+  como atributos de ida y vuelta, lo que no vale, la pestaña que avisa de cada
+  cambio del disparo y «Los de la placa») y A8 contra `mcu-sim` (sondas_demo
+  sin nada guardado: sus sondas y su disparo; lo que se cambia, guardado;
+  «Los de la placa», olvidado); y `prueba_reabre`: `protocolos_f407.xml`
+  importada y exportada con el `<analizador>` tal cual, reabierta con los
+  mismos bytes y validada por `mcu-sim` con sus sondas. **Ningún invariante
+  se mueve** (`test407`, 2225, el mismo resto).
+
+**Lo que no entra**: que `mcu-sim-build` siga una pieza renombrada o borrada
+dentro del `<analizador>` (lo dice `mcu-sim` al validar); guardar en la
+placa desde la ventana —la ventana guarda en su configuración; la placa se
+escribe a mano o en `mcu-sim-build`—; y que `mcu-sim` use el disparo o los
+decodificadores por su cuenta.
+
+**Lo que queda**, de todo el análisis: la ley en el nodo (§9.5), si hace
+falta; FST (§8.3), si el tamaño molesta; y lo que no entró en cada fase.

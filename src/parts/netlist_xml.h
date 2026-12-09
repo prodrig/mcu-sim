@@ -54,6 +54,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <cmath>
 #include <functional>
 #include <map>
@@ -562,6 +563,139 @@ inline std::string lee_vista3d(Netlist& nl, const XmlNodo& h, const std::string&
     return std::string();
 }
 
+// EL <analizador> (fase G de doc/analisis_analizador_logico.md, §18): las
+// sondas, los decodificadores y el disparo que la placa -o el sistema- trae
+// para el analizador lógico. Se comprueba lo que se puede sin montar nada
+// -los atributos, los valores, los tiempos-; las referencias de las sondas,
+// en sim_main con los nodos ya hechos. Lo de los decodificadores y el disparo
+// es de la ventana: aquí solo su forma
+inline std::string lee_analizador(const XmlNodo& h, AnalizadorPlaca& a) {
+    char pos[48];
+    auto donde = [&](const XmlNodo& n) {
+        std::snprintf(pos, sizeof pos, "linea %u: ", n.linea);
+        return std::string(pos);
+    };
+    auto numero = [](const std::string& t, double& v) {
+        char* f = nullptr;
+        v = std::strtod(t.c_str(), &f);
+        return !t.empty() && f && *f == 0 && std::isfinite(v);
+    };
+    auto es_tiempo = [&](const std::string& t) {
+        // 0, o un número con ps, ns, us, µs, ms o s
+        size_t k = 0;
+        while (k < t.size() && (std::isdigit((unsigned char)t[k]) || t[k] == '.' || t[k] == ',')) ++k;
+        if (k == 0) return false;
+        std::string u = t.substr(k);
+        while (!u.empty() && u[0] == ' ') u.erase(0, 1);
+        if (u.empty()) return std::strtod(t.c_str(), nullptr) == 0;
+        return u == "ps" || u == "ns" || u == "us" || u == "\xC2\xB5s" || u == "ms" || u == "s";
+    };
+    auto uno_de = [](const std::string& v, std::initializer_list<const char*> l) {
+        for (const char* x : l) if (v == x) return true;
+        return false;
+    };
+    a = AnalizadorPlaca();
+    a.hay = true;
+    for (const auto& x : h.attrs) {
+        if (x.first != "completa")
+            return donde(h) + "<analizador>: atributo desconocido: " + x.first + " (lo que va aqui: completa)";
+        if (x.second != "si" && x.second != "no")
+            return donde(h) + "<analizador completa=\"" + x.second + "\">: es si o no";
+        a.attrs.push_back(x);
+    }
+    bool hay_disparo = false;
+    std::vector<std::string> vistas;
+    for (const XmlNodo& e : h.hijos) {
+        ElementoAnalizador el;
+        el.etiqueta = e.nombre;
+        el.attrs = e.attrs;
+        el.linea = e.linea;
+        const std::string q = donde(e) + "<" + e.nombre + ">: ";
+        if (!e.hijos.empty()) return q + "no lleva hijos: todo va en sus atributos";
+        auto solo = [&](std::initializer_list<const char*> l) -> std::string {
+            for (const auto& x : e.attrs) {
+                bool ok = false;
+                for (const char* n : l) ok = ok || x.first == n;
+                if (!ok) {
+                    std::string t;
+                    for (const char* n : l) t += (t.empty() ? "" : ", ") + std::string(n);
+                    return q + "atributo desconocido: " + x.first + " (lo que va aqui: " + t + ")";
+                }
+            }
+            return std::string();
+        };
+        std::string r;
+        double v = 0;
+        if (e.nombre == "sonda") {
+            if (!(r = solo({"ref", "tipo", "umbral", "banda"})).empty()) return r;
+            if (!e.tiene("ref") || e.attr_o("ref").empty()) return q + "sin ref: el nodo (PA5) o lo que deja ver una pieza (LD1.encendido)";
+            const std::string tipo = e.attr_o("tipo");
+            if (!tipo.empty() && tipo != "digital" && tipo != "analogica")
+                return q + "tipo=\"" + tipo + "\": es digital o analogica";
+            if (e.tiene("umbral") && e.tiene("banda")) return q + "umbral o banda, no los dos";
+            if (e.tiene("umbral") && tipo == "analogica")
+                return q + "una analogica no tiene umbral: su banda muerta es banda=";
+            if (e.tiene("banda") && tipo == "digital") return q + "una digital no tiene banda: su umbral es umbral=";
+            for (const char* n : {"umbral", "banda"})
+                if (e.tiene(n) && (!numero(e.attr_o(n), v) || v < 0))
+                    return q + n + "=\"" + e.attr_o(n) + "\": es un numero, en voltios";
+            a.elementos.push_back(el);
+            const std::string s = a.sondas().back();
+            for (const std::string& o : vistas)
+                if (o == s) return q + "la sonda " + s + " esta dos veces";
+            vistas.push_back(s);
+        } else if (e.nombre == "decodificador") {
+            if (!(r = solo({"def"})).empty()) return r;
+            const std::string d = e.attr_o("def");
+            const std::string t = d.substr(0, d.find(' '));
+            if (t != "uart" && t != "spi" && t != "i2c")
+                return q + "def=\"" + d + "\": empieza por uart, spi o i2c, como en "
+                       "def=\"uart rx=PA2 baud=115200 8N1\"";
+            a.elementos.push_back(el);
+        } else if (e.nombre == "disparo") {
+            if (hay_disparo) return q + "repetido: uno por placa";
+            hay_disparo = true;
+            if (!(r = solo({"tipo", "sonda", "sentido", "nivel", "patron", "dly", "modo", "antes", "para"})).empty())
+                return r;
+            const std::string tipo = e.attr_o("tipo");
+            if (!uno_de(tipo, {"flanco", "nivel", "patron"})) return q + "tipo=\"" + tipo + "\": es flanco, nivel o patron";
+            if (tipo != "patron" && e.attr_o("sonda").empty()) return q + "un " + tipo + " necesita su sonda=";
+            if (tipo == "patron" && e.attr_o("patron").empty())
+                return q + "un patron necesita patron=, como patron=\"qa=1 qd=1\"";
+            if (e.tiene("sentido") && !uno_de(e.attr_o("sentido"), {"sube", "baja", "ambos", "encima", "debajo"}))
+                return q + "sentido=\"" + e.attr_o("sentido") + "\": es sube, baja, ambos, encima o debajo";
+            if (e.tiene("nivel") && !numero(e.attr_o("nivel"), v)) return q + "nivel=\"" + e.attr_o("nivel") + "\": es un numero";
+            if (e.tiene("dly") && !es_tiempo(e.attr_o("dly")))
+                return q + "dly=\"" + e.attr_o("dly") + "\": es un tiempo, como 1ms, 250us o 40ns";
+            if (e.tiene("modo") && !uno_de(e.attr_o("modo"), {"unico", "normal", "automatico"}))
+                return q + "modo=\"" + e.attr_o("modo") + "\": es unico, normal o automatico";
+            if (e.tiene("antes") && (!numero(e.attr_o("antes"), v) || v < 0 || v > 100))
+                return q + "antes=\"" + e.attr_o("antes") + "\": es un tanto por ciento, de 0 a 100";
+            if (e.tiene("para") && !uno_de(e.attr_o("para"), {"si", "no"})) return q + "para= es si o no";
+            if (tipo == "patron") {
+                // Cada uno NOMBRE=0, NOMBRE=1, NOMBRE=X o dly=TIEMPO
+                std::string pt = e.attr_o("patron"), t;
+                for (char& c : pt) if (c == ',' || c == ';' || c == '\t') c = ' ';
+                pt += ' ';
+                for (char c : pt) {
+                    if (c != ' ') { t.push_back(c); continue; }
+                    if (t.empty()) continue;
+                    const size_t i = t.rfind('=');
+                    const std::string n = i == std::string::npos ? "" : t.substr(0, i), x = i == std::string::npos ? "" : t.substr(i + 1);
+                    if (n == "dly" ? !es_tiempo(x) : (n.empty() || (x != "0" && x != "1" && x != "X" && x != "x")))
+                        return q + "patron=: \"" + t + "\" no se entiende; cada uno, NOMBRE=0, NOMBRE=1 o NOMBRE=X";
+                    t.clear();
+                }
+            }
+            a.elementos.push_back(el);
+        } else {
+            return q + "elemento desconocido dentro de <analizador>; lo que va aqui: <sonda>, "
+                       "<decodificador> y <disparo>";
+        }
+    }
+    return std::string();
+}
+
 // Rellena `nl` a partir del árbol ya analizado. Devuelve "" si todo bien, o el
 // primer problema con su línea. `cx` dice si la placa es una de un <sistema>.
 // En `ilus`, si se pide, lo que la placa dice de su dibujo: el fichero tal
@@ -735,7 +869,7 @@ inline std::string netlist_desde_xml(Netlist& nl, const XmlNodo& raiz,
     // orden de construccion, y de eso depende que una referencia funcione.
     for (const XmlNodo& h : raiz.hijos) {
         if (h.nombre == "nodo" || h.nombre == "mcu" || h.nombre == "ilustracion" ||
-            h.nombre == "vista3d" || h.nombre == "build")
+            h.nombre == "vista3d" || h.nombre == "build" || h.nombre == "analizador")
             continue;
         // UNA CADENA MECANICA (parts/cadena.h): `<transmision id cadena="M V">`
         // es una pieza Transmision cuyas referencias e0, e1... son las piezas
@@ -966,6 +1100,18 @@ inline std::string netlist_desde_xml(Netlist& nl, const XmlNodo& raiz,
         const std::string e = lee_build(h, false, existe, nullptr, &av);
         if (!e.empty()) return e;
         for (const std::string& a : av) nl.pon_aviso_build(a);
+    }
+    // Sexta: el analizador lógico (fase G). En una placa de un sistema se
+    // comprueba y no se usa: vale el del sistema, con los nombres cualificados
+    bool hay_an = false;
+    for (const XmlNodo& h : raiz.hijos) {
+        if (h.nombre != "analizador") continue;
+        if (hay_an) return donde(h) + "<analizador> repetido: uno por placa";
+        hay_an = true;
+        AnalizadorPlaca an;
+        const std::string e = lee_analizador(h, an);
+        if (!e.empty()) return e;
+        if (!cx.en_sistema()) nl.pon_analizador(an);
     }
     if (ilus) *ilus = il;
     return std::string();
@@ -1382,10 +1528,17 @@ inline std::string sistema_desde_xml(Netlist& nl, const XmlNodo& raiz,
             // Lo de mcu-sim-build: se mira al final, con las lineas ya puestas
             if (build) return donde(h) + "<build> repetido: uno por sistema";
             build = &h;
+        } else if (h.nombre == "analizador") {
+            // El analizador lógico (fase G), con las sondas cualificadas
+            if (nl.analizador().hay) return donde(h) + "<analizador> repetido: uno por sistema";
+            AnalizadorPlaca an;
+            const std::string e = lee_analizador(h, an);
+            if (!e.empty()) return e;
+            nl.pon_analizador(an);
         } else {
             return donde(h) + "elemento desconocido dentro de <sistema>: <" + h.nombre +
                    ">. Lo que va aqui: <placa>, <acopla>, <hilo>, <mcu ref>, <jumper ref>, "
-                   "<memoria ref>, <ref pieza>, <ruta> y <build>";
+                   "<memoria ref>, <ref pieza>, <ruta>, <build> y <analizador>";
         }
     }
     // Las rutas, de líneas que hay: ya están todos los acoples y los hilos

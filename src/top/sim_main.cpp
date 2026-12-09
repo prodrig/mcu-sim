@@ -907,19 +907,32 @@ SC_MODULE(Sim) {
     // y se abre el fichero. Con --valida solo se comprueban
     // -----------------------------------------------------------------------
     void prepara_sondas() {
-        if (g_sondas.empty()) {
+        // Las de la placa (fase G, <analizador>): se comprueban siempre -una
+        // que no existe es un error de la placa, como cualquier otro- y son
+        // las de --vcd si no se pide ninguna --sonda
+        const std::vector<std::string> de_placa = placa.analizador().sondas();
+        for (const std::string& q : de_placa) {
+            stm32::DefSonda d;
+            const std::string e = stm32::resuelve_sonda(q, nodos, placa, d, "<sonda ref>");
+            if (!e.empty()) muere("<analizador> de la placa: " + e);
+        }
+        const bool de_la_placa = g_sondas.empty() && !de_placa.empty();
+        if (g_sondas.empty() && de_placa.empty()) {
             if (!g_vcd.empty() && !g_solo_valida)
                 muere("--vcd " + g_vcd + ": sin ninguna --sonda no hay nada que grabar. Se piden "
-                      "como --sonda PA5 (un nodo) o --sonda LD1.encendido (lo que deja ver una pieza)");
+                      "como --sonda PA5 (un nodo) o --sonda LD1.encendido (lo que deja ver una pieza), "
+                      "o en la placa, con <analizador><sonda ref=\"PA5\"/></analizador>");
             return;
         }
+        // Las de la placa sin --vcd: para la ventana; aquí no se graban
+        if (de_la_placa && g_vcd.empty() && !g_solo_valida) return;
         grabador.periodo(g_sonda_periodo_ns);
-        for (const std::string& q : g_sondas) {
+        for (const std::string& q : de_la_placa ? de_placa : g_sondas) {
             const std::string e = grabador.anade(q, nodos, placa);
             if (!e.empty()) muere(e);
         }
         for (const stm32::Grabador::Sonda& so : grabador.sondas())
-            std::printf("  [sonda] %s\n", grabador.describe(so).c_str());
+            std::printf("  [sonda%s] %s\n", de_la_placa ? " de la placa" : "", grabador.describe(so).c_str());
         if (g_solo_valida) return;
         if (g_vcd.empty())
             muere("--sonda sin --vcd: las sondas se graban en un fichero de ondas, como en "

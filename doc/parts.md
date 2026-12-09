@@ -888,6 +888,41 @@ quien lo arregla al abrirla. Salen como `[build]` con `--verbose`, y se
 cuentan en los avisos de la placa. En una placa leída desde un sistema no se
 miran, porque los dice su propio `--valida`.
 
+### 2.9 El analizador lógico: `<analizador>`
+
+Una placa —o un sistema— puede traer puestas las **sondas**, los
+**decodificadores** y el **disparo** del analizador lógico
+(`doc/analisis_analizador_logico.md`, fase G, §18), para que un ejemplo se
+abra ya mirando lo que importa:
+
+```xml
+<placa nombre="sondas-demo">
+  ...
+  <analizador>
+    <sonda ref="ck"/>
+    <sonda ref="clr" tipo="analogica" banda="0.01"/>
+    <sonda ref="CR.tension"/>
+    <decodificador def="uart rx=PA2 baud=115200 8N1 ver=ascii"/>
+    <disparo tipo="flanco" sonda="qd" sentido="sube" modo="unico" antes="25"/>
+  </analizador>
+</placa>
+```
+
+| Elemento | Atributos | Qué es |
+| :--- | :--- | :--- |
+| `<analizador>` | `completa` (`si` o `no`: la captura completa o con huecos) | Uno por placa o por sistema, hijo de la raíz. En una placa de un sistema se comprueba y no se usa: vale el del sistema, con los nombres cualificados (`N/u0.PA5`) |
+| `<sonda>` | `ref` (un nodo, `PA5`, o lo que deja ver una pieza, `LD1.encendido`); `tipo` (`digital` o `analogica`); `umbral` (de una digital) o `banda` (la banda muerta de una analógica), en V | Una sonda, como `--sonda ref:tipo:umbral` |
+| `<decodificador>` | `def`, como se escribe en la ventana: `uart rx=PA2 baud=115200 8N1`, `spi sclk=PA5 mosi=PA7 miso=PA6 modo=0`, `i2c scl=PB6 sda=PB7` | Un decodificador UART, SPI o I²C |
+| `<disparo>` | `tipo` (`flanco`, `nivel` o `patron`); `sonda` (de un flanco o un nivel); `sentido` (`sube`, `baja`, `ambos`; en un nivel, `encima` o `debajo`); `nivel` (V, el de una analógica); `patron` (`qa=1 qd=0 dir=X`); `dly` (`1ms`, `250us`, `40ns`); `modo` (`unico`, `normal` o `automatico`); `antes` (0 a 100, el % de la vista antes del disparo); `para` (`si`: parar la simulación en él) | Un disparo, uno por placa |
+
+**Lo que hace `mcu-sim` con él**: comprueba todo al leer la placa —los
+atributos, los valores, los tiempos y, con la placa montada, que cada sonda
+existe—. Las sondas son las de **`--vcd` si no se pide ninguna `--sonda`**
+(con una, solo las pedidas); `--valida` las dice como «`[sonda de la placa]`».
+Sin `--vcd` no graba nada: lo manda todo en `T_PLACA` para la ventana, que lo
+pone si no tiene lo suyo guardado para esa placa. `mcu-sim-build` lo conserva
+tal cual. Lo traen `placas/sondas_demo.xml` y `placas/protocolos_f407.xml`.
+
 ## 3. Parámetros comunes
 
 ### 3.1 Los tres de todos los componentes
