@@ -86,6 +86,11 @@
 #       cada senal; y placas/logica_banco.xml, el 74HC00 con su banco, que
 #       enciende un LED y deja ver sus niveles en el catalogo.
 #
+#   C27 las carpetas de busqueda (--buscar, MCU_SIM_BUSCAR): un sistema de un
+#       catalogo propio que nombra las placas de placas/ por su nombre, sin
+#       ruta; el sistema tambien por el suyo; con dos del mismo nombre, el de
+#       la primera carpeta; junto al sistema, antes; y lo que no esta.
+#
 #   make -f Makefile.mcu-sim gui-sistema
 #   python3 verif/gui/sistema.py [--sim build/mcu-sim]
 #
@@ -379,7 +384,7 @@ def c6_errores(sim, cp):
         ('<placa id="A/B" fichero="shield.xml"/>', "el id de una placa", "un id con barra"),
         ('<placa id="A" fichero="shield.xml"/><placa id="A" fichero="shield.xml"/>',
          "id repetido", "dos placas con el mismo id"),
-        ('<placa id="A" fichero="no_existe.xml"/>', "no se puede abrir",
+        ('<placa id="A" fichero="no_existe.xml"/>', "no esta; se ha buscado en",
          "un fichero que no esta"),
         ('<placa id="A" fichero="shield.xml"/><placa id="B" fichero="shield.xml"/>'
          '<acopla a="A/LD_D13" b="B/J5"/>', "no un Conector",
@@ -1826,6 +1831,56 @@ def c26_giro(sim, cp):
           "un 74HC00 girado 180 en el zocalo de 20, con su 1 en el 14: su 8 cae en el 1 (como en mcu-sim-build)")
 
 
+SIS_BUSCAR = """<sistema nombre="mi-montaje">
+  <placa id="N" fichero="nucleo_f446re"/>
+  <placa id="T" fichero="tft_128x160.xml"/>
+</sistema>
+"""
+
+
+def c27_buscar(sim, cp):
+    grupo("C27 Las carpetas de busqueda: placas y sistemas por su nombre, sin ruta")
+    placas = os.path.join(SRC, "placas")
+    cat = os.path.join(cp.d, "catalogo")
+    otra = os.path.join(cp.d, "otra")
+    os.makedirs(cat, exist_ok=True)
+    os.makedirs(otra, exist_ok=True)
+    mi = os.path.join(cat, "mi_montaje.xml")
+    with open(mi, "w", encoding="utf-8") as f:
+        f.write(SIS_BUSCAR)
+    rc, out, err = corre(sim, [mi, "--valida"])
+    check(rc != 0 and 'fichero="nucleo_f446re">: no esta; se ha buscado en ' + cat in err and "--buscar" in err,
+          "sin carpetas de busqueda, nucleo_f446re no esta junto al sistema: error, con donde se busco")
+    rc, out, err = corre(sim, ["--buscar", placas, mi, "--valida"])
+    check(rc == 0 and "sistema 'mi-montaje': 2 placas" in out,
+          "--buscar placas: las dos placas por su nombre (una sin .xml)")
+    rc, out, err = corre(sim, ["mi_montaje", "--buscar", cat, "--buscar=" + placas, "--valida"])
+    check(rc == 0 and "sistema 'mi-montaje'" in out, "el sistema tambien por su nombre, y --buscar=CARPETA")
+    env = dict(os.environ, MCU_SIM_BUSCAR=os.pathsep.join([cat, placas]))
+    p = subprocess.run([sim, "mi_montaje", "--valida"], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                       timeout=60, cwd=SRC, env=env)
+    check(p.returncode == 0, "o con MCU_SIM_BUSCAR, separadas por '%s'" % os.pathsep)
+    # Dos del mismo nombre: vale el de la primera carpeta
+    with open(os.path.join(otra, "nucleo_f446re.xml"), "w", encoding="utf-8") as f:
+        f.write('<placa nombre="otra"><esto no cierra></placa>\n')
+    rc, out, err = corre(sim, ["--buscar", otra, "--buscar", placas, mi, "--valida"])
+    check(rc != 0 and os.path.join(otra, "nucleo_f446re.xml") in err,
+          "con otra nucleo_f446re.xml en la primera carpeta, vale esa (rota: el error la nombra)")
+    rc, out, err = corre(sim, ["--buscar", placas, "--buscar", otra, mi, "--valida"])
+    check(rc == 0, "en el otro orden, la de placas/")
+    # Junto al sistema, antes que la lista
+    with open(os.path.join(cat, "nucleo_f446re.xml"), "w", encoding="utf-8") as f:
+        f.write('<placa nombre="junto"><esto no cierra></placa>\n')
+    rc, out, err = corre(sim, ["--buscar", placas, mi, "--valida"])
+    check(rc != 0 and os.path.join(cat, "nucleo_f446re.xml") in err,
+          "la de junto al sistema va antes que las carpetas de busqueda")
+    os.remove(os.path.join(cat, "nucleo_f446re.xml"))
+    rc, out, err = corre(sim, ["--buscar", cat, "no_hay_tal", "--valida"])
+    check(rc != 0 and "no_hay_tal: no esta; se ha buscado en" in err, "una placa que no esta: donde se busco")
+    rc, out, err = corre(sim, [mi, "--valida", "--buscar"])
+    check(rc != 0 and "--buscar: falta la carpeta" in err, "--buscar sin carpeta: error")
+
+
 def main():
     a = argparse.ArgumentParser(description="conectores y sistemas de placas")
     exe = "build/mcu-sim.exe" if os.name == "nt" else "build/mcu-sim"
@@ -1863,6 +1918,7 @@ def main():
         c24_logica(sim, cp)
         c25_primer_pin(sim, cp)
         c26_giro(sim, cp)
+        c27_buscar(sim, cp)
     finally:
         cp.borra()
     return ventana.resumen("SISTEMA")

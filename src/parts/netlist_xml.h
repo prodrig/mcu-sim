@@ -1231,6 +1231,92 @@ inline std::string junto_a(const std::string& carpeta, const std::string& f) {
     return ruta_absoluta(f) ? f : carpeta + f;
 }
 
+// ---------------------------------------------------------------------------
+// LAS CARPETAS DE BÚSQUEDA de placas y sistemas: `--buscar CARPETA`
+// (repetible) y, detrás, las de la variable de entorno MCU_SIM_BUSCAR
+// (separadas por ';' en Windows y por ':' en los demás). Para tener un
+// catálogo propio de placas y sistemas que nombra las de `mcu-sim` -o las de
+// otro catálogo- POR SU NOMBRE, sin una ruta en el XML.
+//
+// Un `fichero=` relativo de un <placa> de un sistema, y la placa que se le
+// da a `mcu-sim` si no está donde se dice, se buscan:
+//   1. en la carpeta del sistema (para la placa de la línea de órdenes, el
+//      directorio actual): lo de siempre, así que lo que ya funcionaba sigue;
+//   2. en cada carpeta de la lista, EN SU ORDEN: con dos ficheros del mismo
+//      nombre, vale el de la primera carpeta que lo tenga.
+// Sin `.xml` al final, se prueba también con él (`fichero="nucleo_f446re"`).
+// Una ruta absoluta va tal cual.
+// ---------------------------------------------------------------------------
+struct CarpetasBusqueda {
+    std::vector<std::string> carpetas;     // las de --buscar, en orden
+    bool entorno_leido = false;
+    static CarpetasBusqueda& g() {
+        static CarpetasBusqueda c;
+        return c;
+    }
+    // Las de --buscar y, detrás, las de MCU_SIM_BUSCAR
+    std::vector<std::string> todas() {
+        std::vector<std::string> r = carpetas;
+        if (const char* v = std::getenv("MCU_SIM_BUSCAR")) {
+#ifdef _WIN32
+            const char sep = ';';
+#else
+            const char sep = ':';
+#endif
+            std::string w;
+            const std::string t = std::string(v) + sep;
+            for (char c : t) {
+                if (c != sep) { w.push_back(c); continue; }
+                if (!w.empty() && std::find(r.begin(), r.end(), w) == r.end()) r.push_back(w);
+                w.clear();
+            }
+        }
+        return r;
+    }
+};
+
+inline bool hay_fichero(const std::string& r) {
+    std::FILE* f = std::fopen(r.c_str(), "rb");
+    if (!f) return false;
+    std::fclose(f);
+    return true;
+}
+
+inline std::string con_barra(const std::string& c) {
+    if (c.empty()) return c;
+    const char u = c.back();
+    return (u == '/' || u == '\\') ? c : c + "/";
+}
+
+// `f`, como va en el XML; `carpeta`, la del sistema (con su barra) o "" para
+// el directorio actual. La ruta del primero que exista; si no hay ninguno, ""
+// y en `buscadas` dónde se miró
+inline std::string busca_placa(const std::string& f, const std::string& carpeta,
+                               std::vector<std::string>* buscadas = nullptr) {
+    std::vector<std::string> nombres{f};
+    if (f.size() < 4 || f.compare(f.size() - 4, 4, ".xml") != 0) nombres.push_back(f + ".xml");
+    if (ruta_absoluta(f)) {
+        for (const std::string& n : nombres)
+            if (hay_fichero(n)) return n;
+        if (buscadas) buscadas->push_back(f);
+        return std::string();
+    }
+    std::vector<std::string> sitios{carpeta};
+    for (const std::string& c : CarpetasBusqueda::g().todas()) sitios.push_back(con_barra(c));
+    for (const std::string& c : sitios) {
+        for (const std::string& n : nombres)
+            if (hay_fichero(c + n)) return c + n;
+        if (buscadas) buscadas->push_back(c.empty() ? std::string("el directorio actual") : c);
+    }
+    return std::string();
+}
+
+inline std::string donde_se_busco(const std::vector<std::string>& b) {
+    std::string r;
+    for (size_t i = 0; i < b.size(); ++i) r += (i ? ", " : "") + b[i];
+    return r;
+}
+
 inline std::string sistema_desde_xml(Netlist& nl, const XmlNodo& raiz,
                                      const std::string& carpeta,
                                      std::string* nombre = nullptr,
@@ -1284,8 +1370,14 @@ inline std::string sistema_desde_xml(Netlist& nl, const XmlNodo& raiz,
             // La revisión que monta ESTE sistema, sobre la de la placa
             if (h.tiene("revision")) cx.revision = h.attr_o("revision");
             else cx.revision = revision_omision;
-            const std::string ruta = ruta_absoluta(ps.fichero) ? ps.fichero
-                                                               : carpeta + ps.fichero;
+            // En la carpeta del sistema y, si no, en las de búsqueda, en su orden
+            std::vector<std::string> buscadas;
+            const std::string ruta = busca_placa(ps.fichero, carpeta, &buscadas);
+            if (ruta.empty())
+                return donde(h) + "<placa id=\"" + id + "\" fichero=\"" + ps.fichero +
+                       "\">: no esta; se ha buscado en " + donde_se_busco(buscadas) +
+                       ". Las carpetas de busqueda se dan con --buscar CARPETA o en "
+                       "MCU_SIM_BUSCAR";
             XmlLector lx;
             if (!lx.parse_fichero(ruta))
                 return donde(h) + "<placa id=\"" + id + "\">: " + lx.error();

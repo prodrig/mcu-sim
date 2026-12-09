@@ -431,7 +431,7 @@ y lo que las une se dice en el sistema, que es donde se sabe.
 
 | Elemento | Qué dice |
 | :--- | :--- |
-| `<placa id="A" fichero="x.xml"/>` | Una placa, de su fichero (relativo a la carpeta del sistema) |
+| `<placa id="A" fichero="x.xml"/>` | Una placa, de su fichero: relativo a la carpeta del sistema, o **solo su nombre** (con o sin `.xml`), que se busca junto al sistema y luego en las **carpetas de búsqueda** (abajo) |
 | `<placa id="A" nombre="..."> ... </placa>` | O escrita dentro, con lo mismo que una `<placa>` suelta |
 | `<acopla a="A/CN9" b="B/J9" [espejo="si"]/>` | Dos `Conector` (§4.1) enchufados: el pin *k* de uno con el *k* del otro; en espejo, con el que le cae enfrente. Si los dos tienen `perfil`, cada pin tiene que caer sobre uno con el mismo uso |
 | `<acopla a="A/J1" b="B/J1" giro="180"/>` | **Una placa vista desde abajo** (bottom-view): la unión entre pines va girada 180 grados —en una tira, el 1 sobre el último; en un 2×N, el 1 sobre el N; en un DIP, el 1 sobre la otra punta de la U—. Con `giro="0"` (o sin él), las dos se ven desde arriba. **Todos los acoples entre las mismas dos placas llevan el mismo giro**, y una pila no gira: si no, es un error que dice cuáles. Se combina con `espejo` y con `primer_pin` (el pequeño, girado antes de colocarlo). No es el `giro` de una `<placa>`, que gira su dibujo |
@@ -441,6 +441,32 @@ y lo que las une se dice en el sistema, que es donde se sabe.
 | `<mcu ref="A/u0" firmware= depuracion= puerto_gdb= contenido=/>` | Lo que el montaje decide de un chip de una placa, sin tocar su fichero |
 | `<memoria ref="A/U5" contenido="e.hex"/>` | El fichero de la memoria no volátil de un chip o de una pieza de una placa (§2.7), sin tocar su fichero |
 | `<jumper ref="A/JP1" puente="..."/>` | Dónde va el puente de un `Jumper` de una placa en este montaje, sin tocar su fichero (`Jumper`, §4) |
+
+**Las carpetas de búsqueda: un catálogo propio.** Un `fichero=` relativo se
+busca primero **junto al sistema**, como siempre, y si no está, en cada
+carpeta de **`--buscar CARPETA`** (repetible) y, detrás, de la variable de
+entorno **`MCU_SIM_BUSCAR`** (separadas por `:`; `;` en Windows), **en ese
+orden**: con dos ficheros del mismo nombre, vale el de la primera carpeta que
+lo tiene. Lo mismo la placa o el sistema que se le da a `mcu-sim` si no está
+donde se dice. Así una carpeta propia de sistemas nombra las placas de
+`placas/` —o las de otro catálogo— por su nombre, sin rutas:
+
+```xml
+<sistema nombre="mi-montaje">                <!-- en mis_placas/mi_montaje.xml -->
+  <placa id="N" fichero="nucleo_f446re"/>
+  <placa id="T" fichero="tft_128x160.xml"/>
+</sistema>
+```
+
+```
+./build/mcu-sim mi_montaje --buscar ../mis_placas --buscar placas --valida
+```
+
+Si no está en ninguna, el error dice dónde se ha buscado. `mcu-sim-gui` y
+`mcu-sim-build` guardan la lista en su configuración, la editan en un
+diálogo que enseña el catálogo que resulta y se la pasan a `mcu-sim` como
+`--buscar`. El firmware, los contenidos y los dibujos no se buscan: siguen
+siendo rutas.
 
 **Todo lo de la placa `A` se llama `A/...`**: `A/LD2`, `A/u0`, `A/vcc`, el
 pin de conector `A/CN9.2`. Dentro del fichero de la placa se escribe como

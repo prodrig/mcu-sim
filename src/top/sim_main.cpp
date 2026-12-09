@@ -2490,6 +2490,12 @@ static const OpcionCli OPCIONES[] = {
     {"--sonda", "valor", "texto", "", "", "", true, true, "PD12",
      "una sonda para --vcd: un nodo (PA5, N/u0.PA5, S/J5.3) o lo que deja ver una pieza "
      "(LD1.encendido), como REF[:digital|analogica[:umbral|banda]]: el umbral de una digital, o la banda muerta de una analogica"},
+    {"--buscar", "valor", "texto", "", "", "", true, false, "mis_placas",
+     "una carpeta en la que buscar placas y sistemas, repetible y en orden: el "
+     "fichero= de una placa de un sistema, y la placa de la orden, se buscan junto "
+     "al sistema (o en el directorio actual) y luego en cada una; con dos del mismo "
+     "nombre, el de la primera. Detras, las de MCU_SIM_BUSCAR. La ventana y "
+     "mcu-sim-build la ponen con su lista"},
     {"--sonda-periodo", "valor", "numero", "1000", "ns", "", false, true, "1000",
      "cada cuanto se muestrean las sondas de observable (las de nodo graban cada cambio)"},
     {"--gdb", "bandera", "", "", "", "gdb", false, true, "",
@@ -2783,6 +2789,18 @@ int sc_main(int argc, char** argv) {
                 }
                 g_sonda_periodo_ns = ns;
             }
+        }
+        // `--buscar CARPETA`, repetible: las carpetas de búsqueda de placas y
+        // sistemas, en orden (`CarpetasBusqueda`, parts/netlist_xml.h)
+        else if (a == "--buscar" || a.rfind("--buscar=", 0) == 0) {
+            std::string v;
+            if (a.size() > 8) v = a.substr(9);
+            else if (i + 1 < argc && argv[i + 1][0] != '-') v = argv[++i];
+            if (v.empty()) {
+                std::fprintf(stderr, "--buscar: falta la carpeta, como en --buscar mis_placas\n");
+                return 1;
+            }
+            stm32::CarpetasBusqueda::g().carpetas.push_back(v);
         }
         else if (a == "--verbose") stm32::verbose() = true;
         else if (a == "--argumentos") return vuelca_argumentos();
@@ -3180,6 +3198,13 @@ int sc_main(int argc, char** argv) {
                 "                                que se mueva menos de 10 mV-; o lo que\n"
                 "                                deja ver una pieza, muestreado cada\n"
                 "                                --sonda-periodo ns (1000)\n"
+                "     sim mi_sistema --buscar mis_placas --buscar placas\n"
+                "                                busca la placa o el sistema, y el\n"
+                "                                fichero= de cada <placa> del sistema,\n"
+                "                                junto a el y luego en esas carpetas, en\n"
+                "                                orden: con dos del mismo nombre, el de\n"
+                "                                la primera. Detras, MCU_SIM_BUSCAR\n"
+                "                                (separadas por ':'; ';' en Windows)\n"
                 "     sim placa.xml --verbose    con los avisos por la consola (stderr):\n"
                 "                                lo declarado y no modelado de cada MCU\n"
                 "                                ([ojo]), las erratas, los conflictos\n"
@@ -3260,6 +3285,18 @@ int sc_main(int argc, char** argv) {
         return 1;
     }
     g_placa = libres[0];
+    // Una placa que no está donde se dice se busca en las carpetas de búsqueda
+    // (y sin .xml, con él): `mcu-sim nucleo_f446re_tft --buscar placas`
+    if (!stm32::hay_fichero(g_placa)) {
+        std::vector<std::string> buscadas;
+        const std::string r = stm32::busca_placa(g_placa, std::string(), &buscadas);
+        if (!r.empty()) g_placa = r;
+        else if (!stm32::CarpetasBusqueda::g().todas().empty()) {
+            std::fprintf(stderr, "%s: no esta; se ha buscado en %s\n", g_placa.c_str(),
+                         stm32::donde_se_busco(buscadas).c_str());
+            return 1;
+        }
+    }
     if (g_lista_mcus) return lista_mcus();
     if (g_lista_memorias) return lista_memorias();
     if (libres.size() > 1) g_img = libres[1];

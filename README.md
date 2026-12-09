@@ -208,7 +208,7 @@ Esto es la portada; lo que hay debajo es bastante más largo.
 | `doc/todo.md` | Lo que no está modelado, lo que se sabe que diverge del silicio y lo que falta por verificar. **El documento más útil del proyecto** |
 | `doc/resumen_todo_*.md` | Lo mismo, por familia (STM32, MSP432, ESP32, MSP430) y ordenado por cuánto puede esconder que un programa falle en el chip, con lo que cuesta cada punto |
 | `doc/integracion_continua.md` | Qué comprueba el CI y por qué el criterio es el tiempo simulado |
-| `doc/parts.md` | **Para montar una placa.** El formato del XML —chips, nodos, piezas, sistemas de varias placas, el dibujo y la vista 3D— y el catálogo de las 77 piezas |
+| `doc/parts.md` | **Para montar una placa.** El formato del XML —chips, nodos, piezas, sistemas de varias placas (con las placas por su nombre, buscadas en las carpetas de `--buscar`, §2.5), el dibujo y la vista 3D— y el catálogo de las 77 piezas |
 | `doc/puente_serie.md` | El puerto serie del MCU en tu ordenador: terminales, puertos COM y herramientas de carga |
 | `doc/multi_mcu.md` | Placas con varios chips, y depurar dos a la vez |
 | `doc/fuentes.md` | Qué manual, qué revisión y de dónde se baja. Los PDF de ST y de TI **no** están en el repositorio: son suyos, y **los informes técnicos internos tampoco**, por la razón que explica su §0 |

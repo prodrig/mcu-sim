@@ -4,7 +4,8 @@
 `doc/todo.md`). Ampliado el mismo día con las pilas —un conector que une
 varias placas, como en PC/104—, con lo que `mcu-sim` cuenta a la ventana de
 cada placa (§13 y §14) y con la unión de los pads de alimentación y arranque
-entre chips y entre placas (§15).*
+entre chips y entre placas (§15). Y el 09-12-2026, con las placas y los
+sistemas por su nombre, buscados en unas carpetas (§18).*
 
 ## 1. La pregunta
 
@@ -144,7 +145,10 @@ que editarla. Por eso el fichero base, con los acoples en él.
 
 **`<placa id>`**: letras, cifras, `_` o `-` (ni `/` ni `.`). Con `fichero=`, la
 ruta es **relativa a la carpeta del sistema**; sin él, la placa va escrita
-dentro, con su `nombre`. Un sistema dentro de otro, todavía no.
+dentro, con su `nombre`. Un sistema dentro de otro, todavía no. *(Desde el
+09-12-2026, un `fichero=` que no está junto al sistema se busca además en las
+carpetas de búsqueda —`--buscar CARPETA`, `MCU_SIM_BUSCAR`—, en su orden, y
+puede ir solo el nombre: §18 y `doc/parts.md` §2.5.)*
 
 **Los nombres.** Dentro de una placa se escribe como siempre, y al leerla se
 cualifica:
@@ -417,3 +421,52 @@ un fichero que no casa lo avisa en el panel.
 
 No es el `giro` de una `<placa>` (fase de los dibujos girados), que gira su
 dibujo y no toca los pines.
+
+## 18. Placas y sistemas por su nombre: las carpetas de búsqueda
+
+*09-12-2026.* Para tener un **catálogo propio** de placas y sistemas que use
+los de `mcu-sim` —o los de otro catálogo— **sin rutas en el XML**. Un
+`fichero=` relativo de una `<placa>` de un sistema se busca:
+
+1. **junto al sistema**, como siempre (así lo que ya funcionaba sigue igual);
+2. y si no está, en cada **carpeta de búsqueda, en su orden**: con dos
+   ficheros del mismo nombre, vale el de la primera carpeta que lo tiene.
+
+Sin `.xml` al final se prueba también con él (`fichero="nucleo_f446re"`). Lo
+mismo vale para la placa o el sistema que se le da a `mcu-sim` en la línea de
+órdenes si no está donde se dice. Una ruta absoluta va tal cual.
+
+* **En `mcu-sim`** (`CarpetasBusqueda` y `busca_placa` en
+  `parts/netlist_xml.h`): `--buscar CARPETA`, repetible, y detrás las de la
+  variable de entorno `MCU_SIM_BUSCAR` (separadas por `:`; `;` en Windows).
+  Si no está en ninguna, el error dice dónde se ha buscado. `--buscar` es de
+  las que la ventana pone sola (`con_gui="no"` en `--argumentos`).
+* **En `mcu-sim-gui`**: *Simulación ▸ Carpetas de búsqueda…* edita la lista
+  —añadir, modificar, subir, bajar (o arrastrar) y quitar— y enseña el
+  **catálogo** que resulta, con los tapados por otro del mismo nombre en
+  gris; *Catálogo…*, junto a la placa en el diálogo de lanzamiento, elige una
+  y escribe solo su nombre si así se encuentra. Va en la configuración
+  (`busqueda.carpetas`; sin ella, `placas/` de `mcu-sim` si está junto a su
+  ejecutable) y a `mcu-sim` como `--buscar`, también al preguntarle los MCUs
+  y las memorias de la placa.
+* **En `mcu-sim-build`**: *Archivo ▸ Carpetas de búsqueda…*, el mismo
+  diálogo, y *Abrir del catálogo…*; su lista va en `mcu-sim-build.json`
+  (`carpetas_busqueda`, con la misma omisión). Vale para leer los sistemas
+  (`lee_sistema`), para validarlos (`--buscar` a `mcu-sim`) y para
+  escribirlos: una placa nueva va **solo por su nombre** si por él se llega a
+  ese mismo fichero (`nombre_si_se_encuentra`); si no —otra del mismo nombre
+  la tapa, o su carpeta no está en la lista—, con su ruta relativa, como
+  antes. Lo que no se cambia se escribe como estaba.
+* **Lo que no se busca**: el firmware, los contenidos de las memorias y los
+  dibujos siguen siendo rutas; y la lista de la ventana y la de
+  `mcu-sim-build` son dos (cada una en su configuración): conviene que sean
+  la misma.
+* **Las pruebas**: `make gui-sistema` C27 (un sistema de un catálogo con las
+  placas de `placas/` por su nombre, el sistema también por el suyo,
+  `MCU_SIM_BUSCAR`, el orden con dos del mismo nombre, junto al sistema
+  antes, lo que no está) y `make gui-argumentos`; en `mcu-sim-gui`,
+  `prueba_carpetas` (K1–K8: la búsqueda, el catálogo, el diálogo, las dos
+  configuraciones, leer y escribir sistemas, el diálogo de lanzamiento y,
+  contra `mcu-sim`, que los dos eligen el mismo fichero) y `prueba_build`
+  (un sistema del repositorio guardado en otra carpeta con sus placas por su
+  nombre, validado y reabierto).
