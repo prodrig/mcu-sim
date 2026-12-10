@@ -94,9 +94,14 @@ class Sesion:
             if hasta(t, c):
                 return True
 
-    def pausa(self, seg=60):
-        """Hasta un T_ESTADO en pausa; su t_sim_ns, o None"""
-        ok = self.lee(lambda t, c: t == T_ESTADO and estado(c)[0] == F_PAUSADA, seg)
+    def pausa(self, seg=60, otra_que=None):
+        """Hasta un T_ESTADO en pausa; su t_sim_ns, o None. Con `otra_que`, el
+        t_sim_ns de una pausa anterior: hasta una pausa EN OTRO INSTANTE. En
+        pausa, el modelo sigue mandando su T_ESTADO cada 250 ms, y uno de esos
+        puede llegar entre el T_SIGUE (o el T_AVANZA) y su efecto: sin esto se
+        tomaba por la pausa nueva"""
+        ok = self.lee(lambda t, c: t == T_ESTADO and estado(c)[0] == F_PAUSADA and
+                      (otra_que is None or estado(c)[1] != otra_que), seg)
         return self.est[-1][1] if ok else None
 
     def aviso_con(self, texto, seg=10):
@@ -161,7 +166,7 @@ def main():
           "el pedido antes de arrancar, hasta 1 ms: en pausa en t = %s ns, y lo capturado hasta %s ps"
           % (t, s.hasta_ps()))
     avanza(s.v, 123456789)
-    t = s.pausa()
+    t = s.pausa(otra_que=t)
     s.drena()
     check(t == 1123456 and s.hasta_ps() == 1 * MS + 123456789,
           "otro, durante 123 456 789 ps, con ritmo libre: en pausa en %s ps" % s.hasta_ps())
@@ -189,7 +194,7 @@ def main():
     check(len(info) == 1 and info[0][0] == N_INFO, "un aviso dice que se armo")
     s.v.manda(T_SIGUE)
     avanza(s.v, 400 * US)
-    t2 = s.pausa()
+    t2 = s.pausa(otra_que=t)
     s.drena()
     check(len(s.disp) == 1 and len(subidas(s.onda(QD), d[2])) >= 1 and t2 is not None and t2 > d[2] // 1000,
           "es de un disparo: al seguir, otra subida de qd (%d) no para nada; la pausa es la de T_AVANZA"
@@ -267,8 +272,9 @@ def main():
     captura(s.v, 7, SONDAS[:3])
     check(s.aviso_con("era de la captura anterior; desarmada") is not None,
           "y un T_CAPTURA nuevo lo desarma, con un aviso")
+    t_antes = s.est[-1][1] if s.est else None
     avanza(s.v, 400 * US)
-    s.pausa()
+    s.pausa(otra_que=t_antes)
     s.drena()
     check(not s.disp, "desarmado: qd sube y no para nada")
     check(s.termina() == 0, "y T_PARA lo acaba bien")

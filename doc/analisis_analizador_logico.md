@@ -842,7 +842,11 @@ dos; `doc/protocolo.md` §4.1 y §4.2 de `mcu-sim-gui`):
   cumple; E5, `CR.tension` cruzando 3 V al descargarse en 95 312 ps —1 µs ·
   ln(3,3/3) = 95 310,2 ps, su exponencial, no la muestra de 1 µs—, con la
   pausa en la muestra que lo ve; y E6, lo que no vale y el `T_CAPTURA` que la
-  desarma. En `mcu-sim-gui`, `prueba_analizador` A14 (la conversión, la
+  desarma. (Desde el 10-12-2026, tras seguir o avanzar, la prueba espera
+una pausa en otro instante: en pausa el modelo repite su `T_ESTADO` cada
+250 ms, y uno de esos, llegado antes del efecto de `T_SIGUE` o `T_AVANZA`,
+se tomaba por la pausa nueva y E1 o E2 fallaban a veces, también en la
+integración continua.) En `mcu-sim-gui`, `prueba_analizador` A14 (la conversión, la
   pestaña que la pide, la desarma y dice dónde se paró) y A8 contra `mcu-sim`:
   con «Parar la simulación» en `qa=1 qd=1 dly=7us`, el modelo se para en
   97,026 µs —la condición en 90,026—, la pestaña encuentra ese mismo disparo
