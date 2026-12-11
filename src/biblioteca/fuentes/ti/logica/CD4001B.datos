@@ -1,0 +1,34 @@
+# CD4001B (CMOS de la serie 4000B, de 3 a 18 V): datasheet de TI SCHS015C
+# (Static Electrical Characteristics y Dynamic Electrical Characteristics),
+# adquirida de Harris. Es la ficha de la familia CD4000B (fase L6 de
+# doc/analisis_logica_7400.md, §18): la de las funciones de la serie 4000
+# -4026, 4033, 4510, 4029, 4511, 4543...-, que en la hoja son «B Series».
+# Transcrita a mano del PDF (doc/refs/logica/funciones_L6/cd4001b.pdf, que es
+# una imagen) el 03-12-2026.
+# Columnas: la hoja da los limites a -55, -40, +85 y +125 C, sin una columna
+# de rango. Como en las demas familias (las SN74, de -40 a 85 C), se toma el
+# PEOR de -40 y +85 C: las corrientes de salida, las de +85 C.
+# Salida alta: la hoja da dos filas por VDD a 5 V (IOH -0,42 mA a 4,6 V y
+# -1,3 mA a 2,5 V); se toma, como en las demas, la de mas corriente.
+# tpd: la hoja da uno, tPHL y tPLH, a CL = 50 pF y 25 C, tipico y maximo.
+# VCC nominal: 5 V, la de un banco con un MCU; la hoja va de 3 a 18 V.
+documento SCHS015C
+revision C 2003-08
+familia CD4000B
+tecnologia CMOS
+vcc 3 5 18
+umbral 5 3.5 1.5
+umbral 10 7 3
+umbral 15 11 4
+vi 0 VCC
+ii 18 1u                        # ±1 uA a +85 C (±0,1 a 25 C)
+baja 5 0.42m 0.4                # 0,61 mA a -40 C
+baja 10 1.1m 0.5
+baja 15 2.8m 1.5
+alta 5 -0.42m 4.6
+alta 5 -1.3m 2.5
+alta 10 -1.1m 9.5
+alta 15 -2.8m 13.5
+tpd 5 50p 125n 250n 125n 250n
+tpd 10 50p 60n 120n 60n 120n
+tpd 15 50p 45n 90n 45n 90n

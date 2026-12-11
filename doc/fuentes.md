@@ -232,3 +232,149 @@ quitado.
 
 `doc/refs/src_snapshot.tgz` no es documentación de ST: es una instantánea del
 árbol `src/` que se dejó ahí como copia de seguridad de trabajo.
+
+---
+
+## 5. Los chips lógicos de la serie 7400, en `doc/refs/logica/`
+
+La fase L0 de `doc/analisis_logica_7400.md`: la parte eléctrica de cada
+familia sale del datasheet de TI de **su 00**. De ahí se transcribieron los
+`src/biblioteca/fuentes/ti/logica/*.datos`.
+
+| Familia | Documento | Revisión | Fichero | De dónde se baja |
+| :--- | :--- | :--- | :--- | :--- |
+| LS | SDLS025D, SN74LS00 | D, mayo de 2017 | `sn74ls00.pdf` | [ti.com](https://www.ti.com/lit/ds/symlink/sn74ls00.pdf) |
+| ALS | SDAS187A, SN74ALS00A | A, diciembre de 1994 | `sn74als00a.pdf` | [ti.com](https://www.ti.com/lit/ds/symlink/sn74als00a.pdf) |
+| HC | SCLS181H, SN74HC00 | H, agosto de 2021 | `sn74hc00.pdf` | [ti.com](https://www.ti.com/lit/ds/symlink/sn74hc00.pdf) |
+| HCT | SCLS062F, SN74HCT00 | F, octubre de 2022 | `sn74hct00.pdf` | [ti.com](https://www.ti.com/lit/ds/symlink/sn74hct00.pdf) |
+| AC | SCAS524G, SN74AC00 | G, abril de 2025 | `sn74ac00.pdf` | [ti.com](https://www.ti.com/lit/ds/symlink/sn74ac00.pdf) |
+| ACT | SCAS523F, SN74ACT00 | F, abril de 2025 | `sn74act00.pdf` | [ti.com](https://www.ti.com/lit/ds/symlink/sn74act00.pdf) |
+| AHC | SCLS227M, SN74AHC00 | M, mayo de 2024 | `sn74ahc00.pdf` | [ti.com](https://www.ti.com/lit/ds/symlink/sn74ahc00.pdf) |
+| LVC | SCAS279U, SN74LVC00A | U, julio de 2024 | `sn74lvc00a.pdf` | [ti.com](https://www.ti.com/lit/ds/symlink/sn74lvc00a.pdf) |
+| — | Electronics Notes, *7400 Series Logic Families: Technologies Summary* | la de diciembre de 2026 | `electronics-notes_7400-families.html` | [electronics-notes.com](https://www.electronics-notes.com/articles/electronic_components/logic-ic-families-technologies/7400-series-families-technologies-summary.php) |
+
+**Las copias están en disco desde el 03-12-2026.** La red de donde se hizo
+L0 rechaza `ti.com` y `electronics-notes.com` (como `st.com` en §3); se bajan
+con
+
+    python3 src/biblioteca/herramientas/descarga_logica.py
+
+Los `.datos` se transcribieron primero de una lectura de cada PDF y después
+se **contrastaron fila a fila con las copias**. Cambiaron cinco datos —el
+tpd típico del AC a 3,3 V, el VOL del AHC, los tpd típicos del LVC, la VCC de
+la fila de VOL del HCT y la CL de cuatro tablas de retardo— y las dudas se
+resolvieron así:
+
+| Documento | Duda | Lo que dice el PDF | Se toma |
+| :--- | :--- | :--- | :--- |
+| SDLS025D (LS) | «SN7LS400» en las filas de VIL e IOL | Errata del PDF | La fila es del SN74LS00 |
+| SDAS187A (ALS) | VIK e IO sin columna | −1,2 V y −20 mA son del SN54; −1,5 V y −30 mA, del SN74 | Lo del SN74. Sin tpd típico: el máximo |
+| SCLS181H (HC) | Unidad de II | La tabla 6.5 dice «±0.1 ±100 ±1000 µA» | **nA**: con VI = 0 esa corriente sale de VCC, y la ICC máxima de la misma tabla es 20 µA. El HCT00 da nA |
+| SCLS181H (HC) | CL del retardo | Ni la tabla ni la figura 7-1 la dan; la sección de aplicación garantiza la hoja con 50 pF o menos | 50 pF |
+| SCLS062F (HCT) | — | VOL se da a VCC = 5,5 V, no a 4,5 V | Se transcribe a 5,5 V |
+| SCAS524G (AC) | VIH desordenado | La columna del SN74 da 1,15 y 1,85 V a 4,5 y 5,5 V, por debajo del VIL: errata | 3,15 y 3,85 V, los de la columna del SN54 |
+| SCAS524G (AC) | ¿Tolera 6 V? | «Inputs accept voltages to 6V» es la VCC máxima; VI recomendada, 0..VCC | No tolera |
+| SCAS524G (AC) | tpd típico a 3,3 V | tPLH 7 ns y tPHL 5,5 ns; la lectura había dado el segundo | 7 ns, el mayor. CL = 50 pF (figura 5-1) |
+| SCAS523F (ACT) | «IOH» en las filas de VOL; CL | Errata del PDF; CL = 50 pF en la figura 5-1 | IOL; 50 pF |
+| SCLS227M (AHC) | Unidad de IOH/IOL a 2 V; «IOH» en VOL | −50 y 50 en una tabla en mA: son µA, como las filas de VOH y VOL | µA. VOL, de la columna de −40 a 85 °C (0,44 V; la lectura había dado la de 125 °C) |
+| SCAS279U (LVC) | Columnas de temperatura; tpd típico | Las columnas estaban bien asignadas; la tabla 5.9 **sí** da típicos | Los típicos (3,5 ns a 3,3 V). CL: 30 pF a 1,8 y 2,5 V, 50 pF a 2,7 y 3,3 V |
+| Electronics Notes | Las cifras de la ALS | Las mismas que las de la AS, y no las de su datasheet: la ALS de TI tiene IOL de 8 mA, IOH de −0,4 mA y tpd máximo de 11 ns | Las del datasheet. La página también da a la HCT una IOL de 8 mA (TI: 4 mA) y llama «TTL» a los niveles de la AHC, que son CMOS (los de la AHCT sí son TTL) |
+
+`doc/refs/logica/lecturas.md` guarda lo que se leyó antes de tener las copias.
+
+**Las funciones (L1).** El patillaje de `src/biblioteca/fuentes/ti/logica/
+funciones.xml` sale de la tabla «Pin Configuration and Functions» (encapsulado
+D/N de 14 patillas) de la hoja HC de TI de cada función, leída con la
+herramienta de lectura web el 03-12-2026: SN74HC02, HC03, HC04, HC05, HC08,
+HC10, HC11, HC14, HC20, HC27, HC32, HC86, HC125, HC126 y HC132; el del 00, de
+la del HC00 de arriba. Las del 03 y el 05 dicen además que la salida es de
+drenador abierto; las del 125 y el 126, que OE es activo a nivel bajo y alto,
+y que deshabilitada la salida es Z. La del SN74HC30 no se pudo leer (el sitio
+falló) y la del SN74LS30 que da TI no trae el patillaje: el 30 se dejó fuera.
+`descarga_logica.py` baja también estas hojas, a `doc/refs/logica/funciones_L1/`.
+
+**Las funciones del nivel B (L4).** Leídas con la herramienta de lectura web
+el 03-12-2026. Las hojas de TI de la versión HC dieron los NOMBRES, y su
+patillaje donde el texto salía limpio (138, 244, 245, 541, 42). Donde no
+—la figura del patillaje no se extrae, o se extrae revuelta— se tomó la
+tabla «Pin description» de la hoja de Nexperia de la misma función; los
+nombres de TI se le aplicaron por su función (las entradas de datos I0-I7 de
+Nexperia son D0-D7 de TI, etc.). El mismo día se **contrastó el patillaje
+de las 13 con los PDF de TI** (`descarga_logica.py --solo-L4`, en
+`doc/refs/logica/funciones_L4/`), con la tabla «Pin Functions» o la figura
+del encapsulado DIP: **coincide en todas**.
+
+| Función | Hoja de TI | Nota |
+| :--- | :--- | :--- |
+| 42 | SN74HC42, SCLS091D (2003) | Las salidas 0-9 se llaman Y0-Y9 |
+| 85 | CD74HC85, SCHS136F (2022); no hay SN74HC85 | Las de cascada, (A<B) IN... (A<B) OUT: IAltB... QAltB, sin signos |
+| 138 | SN74HC138, SCLS107G (2021) | |
+| 139 | SN74HC139, SCLS108E (2022) | |
+| 151 | SN74HC151, SCLS110F (2022) | La primera lectura de la de TI daba D4 en la 1: era la extracción; el PDF dice D3 en la 1 y D0 en la 4 |
+| 153 | SN74HC153, SCLS112E (2022) | |
+| 157 | SN74HC157, SCLS113F (2025) | La selección, A/B, aquí S |
+| 158 | SN74HC158, SCLS296D (2003) | Se creyó que TI no lo hacía en HC y se tomó del 74HC158 de Nexperia; el mismo patillaje que el 157 |
+| 244 | SN74HC244, SCLS130I (2026) | |
+| 245 | SN74HC245, SCLS131F (2022) | |
+| 280 | CD74HC280, SCHS175D (2003) | Las entradas pasan a los nombres de la hoja, I0-I8 (eran A-I, las del SN74LS280); las salidas ΣE y ΣO, EVEN y ODD |
+| 283 | CD74HC283, SCHS176E (2022) | Ni la lectura de la de TI ni la de Nexperia lo dieron, y se puso el del 74LS283; el PDF lo confirma. Los nombres, los de la hoja: los bits de 0 a 3 (`S0` en la 4, `S1` en la 1), `CIN` en la 7 y `COUT` en la 9; el LS283 los numera de 1 a 4, con Σ |
+| 541 | SN74HC541, SCLS305E (2022) | |
+
+Las tablas de función de Nexperia (85, 151, 158, 245, 280, 541) son las que
+reproduce el oráculo de `make logica` (grupo 9). El 147 y el 148 (nombres de
+solo cifras en las entradas) y el 181 (la ALU) quedan para después.
+
+**Las del nivel D (L6, análisis §18 y §19).** `descarga_logica.py
+--solo-L6` baja a `doc/refs/logica/funciones_L6/` las hojas de TI; el
+SN74HC160 y el HC162 ya no tienen hoja en TI, y el LS160A y el LS162A no
+tienen página propia: la de los 160 a 163 se baja como `sn74ls161a.pdf`.
+Cuando una tiene alternativa, el guion se queda con la primera que baja. El
+03-12-2026 se escribió **el patillaje y la tabla de cada función desde el
+PDF** —de la imagen de la página donde está escaneado—, sin pasar por las
+lecturas web.
+
+| Función | Hoja de TI | Nota |
+| :--- | :--- | :--- |
+| 47, 48, 49 | SN74LS47, SDLS111 (1988), escaneada | `BI/RBO` es `BIRBO`. El 49, de 14 patillas, con BI directo. VOL de las a-g a 24 mA (47), 6 mA (48) y 8 mA (49): la `r_baja` de cada uno en LS; el pull-up del 48, 2 kΩ nominal (3,19 kΩ de su IOH) |
+| 247, 248 | SN74LS247, SDLS083 (1988), escaneada | El patillaje del 47 y el 48; el 6 y el 9 con cola |
+| 4511 | CD74HC4511, SCHS279E (2022); CD4511B, SCHS072B (2003) | El mismo patillaje. La CD4511B, salidas bipolares: VOH 3,55 V a 20 mA y 5 V (−40 °C), de donde VDD − 1 V con 22,5 Ω |
+| 4543 | CD74HC4543, SCHS217B (2003); CD4543B, SCHS086D (2004) | `PH`, `BI`, `LD`; el LCD estático que lo mira queda pendiente |
+| 90 | SN74LS90, SDLS940A (1988) | `R0(1)`, `R0(2)`, `R9(1)`, `R9(2)` son `R01`, `R02`, `R91`, `R92`; VCC en la 5 y GND en la 10 |
+| 390 | CD74HC390, SCHS185E (2022) | Los nombres de la revisión de 2022: `1CLKA`, `1CLR`... |
+| 160, 162 | SN74LS161A, SDLS060 (1988), la de los 160 a 163 | El patillaje del 161, ya contrastado en HC |
+| 190 | CD74HC190, SCHS275E (2003) | `D/U` es `DU`; `MAX/MIN`, `MAXMIN` |
+| 192 | CD74HC192, SCHS163F (2003) | `CPU`, `CPD`, `PL`, `MR`, `TCU`, `TCD`, `P0`-`P3`, `Q0`-`Q3` |
+| 4518 | CD74HC4518, SCHS216D (2003) | `1CP`, `1E`, `1MR`, `1Q0`-`1Q3` |
+| 4510 | CD4510B, SCHS071B (2003) | `PE`, `CI`, `CO`, `UD`, `RST` |
+| 4029 | CD4029B, SCHS034C (2003) | Las «JAM» son `JAM1`-`JAM4`; `BD` (binario/década) |
+| 4026, 4033 | CD4026B, SCHS031B (2003), la de los dos | `CLOCK INHIBIT` es `CLKINH`; `DISPLAY ENABLE IN/OUT`, `DEI`/`DEO`; `UNGATED C-SEGMENT`, `UCS` |
+| CD4000B | CD4001B, SCHS015C (2003) | La ficha de la familia, `CD4001B.datos`: VDD 3-18 V; VIL/VIH 1,5/3,5 V a 5 V, 3/7 a 10 y 4/11 a 15; IOL 0,42 mA a 0,4 V y IOH −0,42 mA a 4,6 V (5 V); tpd típico 125 ns a 5 V, 60 a 10 y 45 a 15 |
+
+**Las funciones del nivel C (L5).** Se escribieron el 03-12-2026 con la
+«Pin description» de Nexperia de cada una, leída con la herramienta de
+lectura web, y sus tablas de función, que reproduce el oráculo del grupo 10
+de `make logica`. El mismo día se **contrastó el patillaje con los PDF de
+TI** (`descarga_logica.py --solo-L5`, en `doc/refs/logica/funciones_L5/`): la
+tabla «Pin Functions» o la figura del encapsulado DIP de cada uno. Coincide
+en las 15.
+
+| Función | Hoja de TI | Resultado |
+| :--- | :--- | :--- |
+| 74 | SN74HC74, SCLS094F (2021) | Coincide |
+| 112 | SN74HC112, SCLS099I (2024) | Coincide |
+| 164 | SN74HC164, SCLS115G (2015) | Coincide |
+| 165 | SN74HC165, SCLS116H (2015) | Coincide; `SH/LD`, `CLK INH` y QH negada son `SH_LD`, `CLKINH` y `QHN` |
+| 174 | SN74HC174, SCLS119E (2022) | Coincide |
+| 273 | SN74HC273, SCLS136F (2022) | Coincide |
+| 373 | SN74HC373, SCLS140G (2025) | Coincide |
+| 374 | SN74HC374, SCLS141G (2022) | Coincide |
+| 573 | SN74HC573A, SCLS147G (2022); no hay SN74HC573 | Coincide |
+| 574 | SN74HC574, SCLS148H (2022) | Coincide |
+| 595 | SN74HC595, SCLS041J (2021) | Coincide |
+| 161 | SN74HC161, SCLS297D (2003) | Coincide |
+| 163 | SN74HC163, SCLS298D (2003) | Coincide |
+| 393 | SN74HC393, SCLS143E (2024) | Coincide; los relojes son 1CLK y 2CLK (no 1A, como tenía) |
+| 4017 | CD74HC4017, SCHS200D (2003) | Coincide; los nombres pasan a los de la hoja: `CP`, `CE` (activa a nivel bajo; su flanco de bajada con CP a 1 también cuenta, como en su tabla de verdad) y `TC` (eran `CLK`, `CLKINH` y `CO`, de la CD4017B) |
+
+Las hojas de Nexperia ya no las baja el guion: su servidor contesta 403 a
+quien no es un navegador.

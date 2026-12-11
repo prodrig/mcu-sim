@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  CD4026B: Contador de decadas con decodificador de 7 segmentos y habilitacion del display. Dibujo de la FUNCION, no del encapsulado (doc/analisis_logica_7400.md,
+  fase L4: un bloque, al estilo de IEC 60617-12). Lo escribe
+  biblioteca/herramientas/dibuja_logica.py desde funciones.xml: no se edita a mano.
+  U1 es la pieza; U1.<patilla>, el hilo de cada patilla con senal; J1.<n>, la
+  patilla n del DIP: donde engancha una linea del sistema. Patillaje: CD4026B.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 516 561" width="51.6mm" height="56.1mm">
+  <rect x="0" y="0" width="516" height="561" fill="#fbfaf6"/>
+  <text x="30" y="42" font-family="Arial" font-size="22" font-weight="bold" fill="#1d2733">CD4026B</text>
+  <text x="30" y="64" font-family="Arial" font-size="13" fill="#5d6b7a">Contador de decadas con decodificador de 7 segmentos y habilitacion del display</text>
+  <rect id="U1" x="14" y="80" width="488" height="455" rx="8" fill="none" stroke="#5d6b7a" stroke-width="1.2" stroke-dasharray="6,4"/>
+  <rect x="146" y="115" width="240" height="356" fill="#ffffff" stroke="#1d2733" stroke-width="2.5"/>
+  <text x="266" y="137" font-family="Arial" font-size="13" font-weight="bold" fill="#1d2733" text-anchor="middle">CD4026B</text>
+  <rect id="U1.CLK" x="46" y="166.5" width="100" height="3" fill="#8a96a3"/>
+  <path d="M146 163 l9 5 l-9 5" fill="none" stroke="#1d2733" stroke-width="1.5"/>
+  <text x="160" y="172" font-family="Arial" font-size="11" fill="#1d2733">CLK</text>
+  <text x="38" y="172" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">1</text>
+  <rect id="U1.CLKINH" x="46" y="192.5" width="100" height="3" fill="#8a96a3"/>
+  <text x="152" y="198" font-family="Arial" font-size="11" fill="#1d2733">CLKINH</text>
+  <text x="38" y="198" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">2</text>
+  <rect id="U1.DEI" x="46" y="218.5" width="100" height="3" fill="#8a96a3"/>
+  <text x="152" y="224" font-family="Arial" font-size="11" fill="#1d2733">DEI</text>
+  <text x="38" y="224" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">3</text>
+  <rect id="U1.RST" x="46" y="244.5" width="100" height="3" fill="#8a96a3"/>
+  <text x="152" y="250" font-family="Arial" font-size="11" fill="#1d2733">RST</text>
+  <text x="38" y="250" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">15</text>
+  <rect id="U1.a" x="386" y="166.5" width="70" height="3" fill="#8a96a3"/>
+  <text x="380" y="172" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">a</text>
+  <text x="464" y="172" font-family="Arial" font-size="9" fill="#5d6b7a">10</text>
+  <rect id="U1.b" x="386" y="192.5" width="70" height="3" fill="#8a96a3"/>
+  <text x="380" y="198" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">b</text>
+  <text x="464" y="198" font-family="Arial" font-size="9" fill="#5d6b7a">12</text>
+  <rect id="U1.c" x="386" y="218.5" width="70" height="3" fill="#8a96a3"/>
+  <text x="380" y="224" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">c</text>
+  <text x="464" y="224" font-family="Arial" font-size="9" fill="#5d6b7a">13</text>
+  <rect id="U1.d" x="386" y="244.5" width="70" height="3" fill="#8a96a3"/>
+  <text x="380" y="250" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">d</text>
+  <text x="464" y="250" font-family="Arial" font-size="9" fill="#5d6b7a">9</text>
+  <rect id="U1.e" x="386" y="270.5" width="70" height="3" fill="#8a96a3"/>
+  <text x="380" y="276" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">e</text>
+  <text x="464" y="276" font-family="Arial" font-size="9" fill="#5d6b7a">11</text>
+  <rect id="U1.f" x="386" y="296.5" width="70" height="3" fill="#8a96a3"/>
+  <text x="380" y="302" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">f</text>
+  <text x="464" y="302" font-family="Arial" font-size="9" fill="#5d6b7a">6</text>
+  <rect id="U1.g" x="386" y="322.5" width="70" height="3" fill="#8a96a3"/>
+  <text x="380" y="328" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">g</text>
+  <text x="464" y="328" font-family="Arial" font-size="9" fill="#5d6b7a">7</text>
+  <rect id="U1.DEO" x="386" y="348.5" width="70" height="3" fill="#8a96a3"/>
+  <text x="380" y="354" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">DEO</text>
+  <text x="464" y="354" font-family="Arial" font-size="9" fill="#5d6b7a">4</text>
+  <rect id="U1.CO" x="386" y="374.5" width="70" height="3" fill="#8a96a3"/>
+  <text x="380" y="380" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">CO</text>
+  <text x="464" y="380" font-family="Arial" font-size="9" fill="#5d6b7a">5</text>
+  <rect id="U1.UCS" x="386" y="400.5" width="70" height="3" fill="#8a96a3"/>
+  <text x="380" y="406" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">UCS</text>
+  <text x="464" y="406" font-family="Arial" font-size="9" fill="#5d6b7a">14</text>
+  <text x="166" y="429" font-family="Arial" font-size="8" fill="#5d6b7a" text-anchor="middle">J0</text>
+  <rect id="U1.J0" x="154" y="433" width="24" height="24" fill="#eef1f4" stroke="#8a96a3" stroke-width="1"/>
+  <text x="194" y="429" font-family="Arial" font-size="8" fill="#5d6b7a" text-anchor="middle">J1</text>
+  <rect id="U1.J1" x="182" y="433" width="24" height="24" fill="#eef1f4" stroke="#8a96a3" stroke-width="1"/>
+  <text x="222" y="429" font-family="Arial" font-size="8" fill="#5d6b7a" text-anchor="middle">J2</text>
+  <rect id="U1.J2" x="210" y="433" width="24" height="24" fill="#eef1f4" stroke="#8a96a3" stroke-width="1"/>
+  <text x="250" y="429" font-family="Arial" font-size="8" fill="#5d6b7a" text-anchor="middle">J3</text>
+  <rect id="U1.J3" x="238" y="433" width="24" height="24" fill="#eef1f4" stroke="#8a96a3" stroke-width="1"/>
+  <text x="278" y="429" font-family="Arial" font-size="8" fill="#5d6b7a" text-anchor="middle">J4</text>
+  <rect id="U1.J4" x="266" y="433" width="24" height="24" fill="#eef1f4" stroke="#8a96a3" stroke-width="1"/>
+  <text x="341" y="531" font-family="Arial" font-size="10" fill="#5d6b7a">VCC</text>
+  <text x="383" y="531" font-family="Arial" font-size="9" fill="#5d6b7a">16</text>
+  <text x="411" y="531" font-family="Arial" font-size="10" fill="#5d6b7a">GND</text>
+  <text x="453" y="531" font-family="Arial" font-size="9" fill="#5d6b7a">8</text>
+  <g id="J1">
+    <rect id="J1.1" x="42" y="164" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.2" x="42" y="190" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.3" x="42" y="216" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.15" x="42" y="242" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.10" x="452" y="164" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.12" x="452" y="190" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.13" x="452" y="216" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.9" x="452" y="242" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.11" x="452" y="268" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.6" x="452" y="294" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.7" x="452" y="320" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.4" x="452" y="346" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.5" x="452" y="372" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.14" x="452" y="398" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.16" x="371" y="523" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.8" x="441" y="523" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+  </g>
+</svg>

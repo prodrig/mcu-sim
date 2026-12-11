@@ -56,6 +56,7 @@
 #include "lcd_fh1138p.h"
 #include "fotodiodo.h"
 #include "tmp235.h"
+#include "logica.h"
 
 namespace stm32 {
 
@@ -123,6 +124,12 @@ REGISTRA_PARTE(Led,
       .atr("r", "330",
            "Resistencia en serie, en ohmios. Es quien fija la corriente: con "
            "vf=2,0 y r=330 salen unos 3,4 mA.")
+      .atr("persistencia", "0",
+           "La persistencia del ojo, en ms: lo que se VE es la media de lo que "
+           "luce en ese tiempo. Con 20, un segmento de un display multiplexado "
+           "que luce un cuarto del tiempo se ve encendido, con un cuarto de su "
+           "corriente, en vez de parpadear al ritmo al que la ventana lo "
+           "muestrea. Con 0, lo de cada instante. Solo cambia lo que se observa.")
       .nota("EL CASO DEL LED AZUL. Con vf=3,0 sobre 3,3 V no queda margen para "
             "la resistencia y el LED apenas luce; es un problema real de "
             "placa, no del modelo. La solucion de siempre es colgarlo de los "
@@ -167,13 +174,17 @@ REGISTRA_PARTE(Led,
                          "' no se usa; quitalo").c_str());
                     return nullptr;
                 }
-            return new Led(d.id.c_str(), n[d.nodo_de("anodo")], n[d.nodo_de("catodo")],
-                           d.num("vf", 2.0), d.num("r", 330.0));
+            Led* l = new Led(d.id.c_str(), n[d.nodo_de("anodo")], n[d.nodo_de("catodo")],
+                             d.num("vf", 2.0), d.num("r", 330.0));
+            l->set_persistencia(d.num("persistencia", 0.0) * 1e-3);
+            return l;
         }
         const char* term = tiene_c ? "catodo" : "anodo";
-        return new Led(d.id.c_str(), n[d.nodo_de(term)], d.si("a_vss", true),
-                       d.num("vf", 2.0), d.num("r", 330.0), d.num("vdd", 3.3),
-                       term);
+        Led* l = new Led(d.id.c_str(), n[d.nodo_de(term)], d.si("a_vss", true),
+                         d.num("vf", 2.0), d.num("r", 330.0), d.num("vdd", 3.3),
+                         term);
+        l->set_persistencia(d.num("persistencia", 0.0) * 1e-3);
+        return l;
     });
 
 REGISTRA_PARTE(RGBLed,
@@ -488,7 +499,9 @@ REGISTRA_PARTE(Conector,
       .atr("numeracion", "zigzag",
            "zigzag: el 1 y el 2 enfrentados, impares en una fila y pares en "
            "la otra (IDC, Raspberry Pi, morpho). filas: la primera fila "
-           "entera, del 1 a columnas, y luego la siguiente.")
+           "entera, del 1 a columnas, y luego la siguiente. dip: en U, como "
+           "un DIP o su zocalo (dos filas): del 1 al N/2 por abajo, de "
+           "izquierda a derecha, y vuelta por arriba; el N, encima del 1.")
       .atr("nombres", "(ninguno)",
            "LOS NOMBRES DE LOS PINES, uno por pin y en orden, separados por "
            "espacios; '-' para uno que se sigue llamando por su numero. Con "
@@ -502,6 +515,19 @@ REGISTRA_PARTE(Conector,
             "b=\"B/J1\"/>: el pin k de uno queda unido al k del otro, o en "
             "espejo -espejo=\"si\", dos placas cara a cara- al que le cae "
             "enfrente. Un cable que cruza pines es <hilo a=\"..\" b=\"..\"/>.")
+      .nota("GIRADO 180: <acopla a=\"A/J1\" b=\"B/J1\" giro=\"180\"/> si una de "
+            "las dos placas se ve DESDE ABAJO (bottom-view): la union entre pines "
+            "va girada 180 grados (el 1 cae sobre el ultimo en una tira, y sobre el "
+            "N en un 2xN). Sin giro (o giro=\"0\"), las dos se ven desde arriba. "
+            "Todos los acoples entre las mismas dos placas tienen el mismo giro: "
+            "si no, es un error.")
+      .nota("DOS DE DISTINTO TAMANO se enchufan si el pequeno cabe en el "
+            "grande -un IDC20 en un IDC40, un DIP14 en un zocalo de 20-: "
+            "<acopla a=\"Z/ZIF\" b=\"U/J1\" primer_pin=\"1\"/>. primer_pin es el "
+            "pin del grande (numero o nombre) donde cae el 1 del pequeno, y los "
+            "demas caen con el mismo desplazamiento en filas y columnas; una "
+            "tira vale de lado y de pie. Sin primer_pin, el error dice donde "
+            "cabe. Los pines del grande que no tocan nada quedan al aire.")
       .nota("Una PILA -PC/104, cabeceras apilables: el conector atraviesa la "
             "placa y el pin k es el mismo en todas- es un solo acople con todos: "
             "<acopla conectores=\"A/J1 B/J1 C/J1\"/>.")
@@ -1458,7 +1484,7 @@ REGISTRA_PARTE(FinalCarrera,
                "</componente>")
       .pin("com", "obligatorio", "El comun.")
       .pin("no, nc", "uno o los dos", "El normalmente abierto y el normalmente cerrado.")
-      .ref("carro", "El Carro que lo pisa, declarado antes.")
+      .ref("carro", "El Carro que lo pisa, declarado antes.", "Carro")
       .atr("posicion_mm", "1", "Donde se pisa, en la posicion del carro.")
       .atr("lado", "min", "min: pisado por debajo; max: por encima.")
       .atr("histeresis_mm", "0.02", "Lo que hay que volver para soltarlo.")
@@ -1497,7 +1523,7 @@ REGISTRA_PARTE(Sonda,
                "  <pin nombre=\"placa\" nodo=\"PROBE\"/> <pin nombre=\"fresa\" nodo=\"GND\"/>\n"
                "</componente>")
       .pin("placa, fresa", "obligatorios", "Las dos pinzas.")
-      .ref("carro", "El Carro Z, declarado antes.")
+      .ref("carro", "El Carro Z, declarado antes.", "Carro")
       .atr("altura_mm", "20", "La posicion del carro Z con la fresa tocando la placa.")
       .atr("puesta", "si", "si: la placa esta en la mesa al arrancar.")
       .nota("Deja ver `toca`; su mando es `puesta`.")
@@ -1575,7 +1601,7 @@ REGISTRA_PARTE(Cotas,
                "  <ref nombre=\"z\" componente=\"CZ\"/>\n"
                "</componente>")
       .sin_terminales("No va a ningun nodo: lee la posicion de los carros.")
-      .ref("x, y, z", "Los tres Carro, declarados antes. Alguno puede faltar.")
+      .ref("x, y, z", "Los tres Carro, declarados antes. Alguno puede faltar.", "Carro")
       .nota("Deja ver `x`, `y` y `z`, en mm.")
       .cpp("cota(k)."),
     [](const Instancia& d, NodeMap&, Netlist& red) -> ExtPartBase* {
@@ -1614,10 +1640,10 @@ REGISTRA_PARTE(Pieza,
                "  <ref nombre=\"z\" componente=\"CZ\"/>\n"
                "</componente>")
       .sin_terminales("No va a ningun nodo: la mueven los carros.")
-      .ref("x, y, z", "Los tres Carro, declarados antes.")
+      .ref("x, y, z", "Los tres Carro, declarados antes.", "Carro")
       .ref("cabezal", "(opcional) El MotorCC que hace girar la fresa: el corte lo frena. En un "
                       "<sistema>, de otra placa: <ref pieza=\"M/PZA\" nombre=\"cabezal\" "
-                      "componente=\"C/MOTOR\"/>.")
+                      "componente=\"C/MOTOR\"/>.", "MotorCC")
       .atr("material", "mdf", "mdf, madera, metacrilato o aluminio: su color y su k_c1.1.")
       .atr("largo_mm, ancho_mm", "100, 60", "En X y en Y.")
       .atr("espesor_mm", "12", "En Z.")
@@ -1685,7 +1711,9 @@ REGISTRA_PARTE(Condensador,
     Ayuda("EL CONDENSADOR DEL BUS de una maquina: la energia que devuelve un motor al "
           "frenar va a parar aqui si la fuente no la absorbe (absorbe=\"no\"), y su "
           "tension sube. Integra su carga, exacta entre dos cambios del nodo, tras su "
-          "resistencia serie (ESR); por encima de v_max avisa: se hincha o revienta.")
+          "resistencia serie (ESR); por encima de v_max avisa: se hincha o revienta. "
+          "Se entera de lo de fuera aunque mueva su nodo microvoltios: un reloj "
+          "tras 10 kohm, un pull-up al soltar un pulsador.")
       .ejemplo("<componente tipo=\"Condensador\" id=\"CBUS\" c_uf=\"2200\" v_max=\"63\">\n"
                "  <pin nombre=\"mas\" nodo=\"BUS\"/> <pin nombre=\"menos\" nodo=\"GND\"/>\n"
                "</componente>")
@@ -2694,6 +2722,229 @@ REGISTRA_PARTE(Driver,
         return new Driver(n[d.nodo_de("pin")], d.num("vdd", 3.3), d.num("r_out", 25.0));
     });
 
+// La nota de la ficha que dice que hay: sale de la tabla, para no tener dos
+// listas que puedan discrepar
+inline const char* nota_logica() {
+    static const std::string s = "LO QUE HAY. Familias: " + familias_logica_texto() +
+        ". Funciones: " + funciones_logica_texto() + ".";
+    return s.c_str();
+}
+
+REGISTRA_PARTE(Logica,
+    Ayuda("Un chip logico de la serie 7400, TTL o CMOS: sus puertas, su "
+          "logica combinacional -decodificadores, multiplexores, comparadores, "
+          "sumadores, buffers- o secuencial -biestables, registros, contadores-, "
+          "con la parte electrica de su familia -los "
+          "umbrales, la salida, la carga de una entrada TTL, el retardo- "
+          "(doc/analisis_logica_7400.md). Deja ver el nivel de cada patilla: 0, "
+          "1, X, Z o conmutando.")
+      .ejemplo("<componente tipo=\"Logica\" id=\"U1\" ref=\"74HC00\">\n"
+               "  <pin nombre=\"VCC\" nodo=\"5V\"/> <pin nombre=\"GND\" nodo=\"GND\"/>\n"
+               "  <pin nombre=\"1A\" nodo=\"PA0\"/> <pin nombre=\"1B\" nodo=\"PA1\"/>\n"
+               "  <pin nombre=\"3\" nodo=\"n1\"/>   <!-- 1Y -->\n"
+               "</componente>")
+      .pin("1..N o su nombre", "VCC y GND, obligatorios",
+           "Las patillas del DIP, por su numero o por su nombre en la hoja de TI: "
+           "`1A`, `1Y`, `1OE`, `VCC`, `GND`. Una sin <pin> esta al aire: una "
+           "entrada CMOS al aire es X, y una TTL, 1.")
+      .atr("ref", "(o familia y funcion)",
+           "El chip: 74HC00, SN74LS04, 74hct125... La familia y la funcion, "
+           "juntas. La serie 4000B, como en sus hojas: CD4511B, 4511B o "
+           "74CD4000B4511.")
+      .atr("familia", "(la de ref)", "La familia por separado: LS, HC, LVC, CD4000B...")
+      .atr("funcion", "(la de ref)", "La funcion por separado: 00, 04, 125...")
+      .atr("umbral", "garantizado",
+           "garantizado: los VIL y VIH de la hoja, y entre los dos X. tipico: "
+           "un solo punto, VCC/2 en CMOS y 1,4 V en TTL y en las familias T, "
+           "sin X: el comportamiento de un chip medio y no del peor.")
+      .atr("tpd", "(los de la familia)",
+           "El retardo de cada puerta, en ns, el mismo para subir y para bajar. "
+           "Sin el, los de la hoja: tPLH al subir y tPHL al bajar, interpolados "
+           "en VCC. Es INERCIAL: un pulso mas corto no pasa. Con 0, logica "
+           "ideal; un lazo (dos NAND cruzadas) necesita mas de 0. Los <retardo> "
+           "lo pisan pin a pin.")
+      .hijo("retardo", "opcional, varios",
+            "<retardo pin=\"1OE 2OE\" tpzh=\"18\" tpzl=\"18\" tphz=\"12\" tplz=\"12\"/>: "
+            "los retardos, en ns, de los cambios de salida que PROVOCA ese pin de "
+            "entrada (o de habilitacion), por su numero o su nombre, varios "
+            "separados por espacios, o `*` para todos. Por el nivel de la salida "
+            "antes y despues: tplh (0 a 1), tphl (1 a 0), tpzh (Z a 1), tpzl (Z a "
+            "0), tphz (1 a Z), tplz (0 a Z) y tpx (a o desde X; sin el, el mayor "
+            "de los que de). tpd los da todos iguales, y los demas del mismo "
+            "<retardo> lo pisan. a=\"1Y\" lo limita a esa salida. "
+            "escala_vcc=\"si\" los toma como medidos a la VCC nominal de la "
+            "familia y los escala con ella, en la proporcion en que cambian los "
+            "de la familia. Lo que un <retardo> no da sale del siguiente: pin y "
+            "salida, pin, `*` y salida, `*`, y despues tpd= de la pieza o la "
+            "familia. Si cambian a la vez varias entradas, manda el mayor; un "
+            "cambio que no provoca una entrada (la VCC) usa los de la pieza.")
+      .nota("Deja ver un observable por patilla con senal, con el nombre de la "
+            "hoja y la unidad `nivel`: 0, 1, X = 2, Z = 3, y 4 si ha cambiado "
+            "mas de una vez en el ultimo 1/60 s simulado. Ademas `VCC`, en "
+            "voltios, y las alarmas `fuera_de_rango` (VCC fuera de la hoja) y "
+            "`sobretension` (una entrada por encima de lo que la familia admite).")
+      .nota("Una salida abierta (03, 05) solo tira a masa: necesita su pull-up, "
+            "y si varias comparten nodo, <nodo bus=\"si\">.")
+      .nota("Las combinacionales (nivel B: 42, 85, 138...) se evaluan en tres valores, "
+            "0, 1 y X: una X solo llega a una salida si importa. Las patillas A y B de "
+            "un 245 son de ida y vuelta: conducen o se leen segun DIR.")
+      .nota("Las secuenciales (nivel C: 74, 164, 595, 161, 393...) tienen ESTADO: X al "
+            "encender, hasta que un borrado, una carga o un flanco lo fija. Las etapas de "
+            "un contador asincrono (393) cambian una tras otra, con el retardo de la "
+            "familia: entre medias se ven los estados falsos. El registro de "
+            "desplazamiento del 595 deja ver sus bits, SR0 a SR7.")
+      .nota("Las de 7 segmentos y los contadores BCD (nivel D, fase L6: 47, 247, 48, "
+            "248, 49, 4511, 4543, 4026, 4033, 90, 390, 160, 162, 190, 192, 4518, 4510, "
+            "4029): la salida de cada patilla puede no ser la de la familia. ABIERTA "
+            "(las a-g del 47 y el 247, que absorben la corriente del segmento: "
+            "necesitan la resistencia del display), con su PULL-UP INTERNO (las del 48 "
+            "y el 248, el BI/RBO, que es de ida y vuelta: se lee o tira a masa) o con "
+            "la fuerza de la hoja (las del 4511 de la serie 4000B, bipolares: VDD - 1 V "
+            "con 22,5 ohm). Los 47 a 49 y el 90 solo se fabrican en LS; los 4026, "
+            "4033, 4510 y 4029, en la serie 4000B (CD4026B...).")
+      .nota("Lo que no hace: el consumo, la histeresis propia de las Schmitt (usa "
+            "VIL y VIH de la familia), el retardo propio de cada funcion (usa el "
+            "del 00) y la lista de que funcion existe en que familia: deja pedir un "
+            "74LVC132 aunque no se fabrique.")
+      .nota(nota_logica())
+      .cpp("nivel(\"1Y\"), vcc(), encendido(), vih(), vil(), tplh(), tphl(), tpd() "
+           "(el mayor), retardo(\"1OE\", NZ, N1) (el de un cambio que provoca un pin, "
+           "con los <retardo>), sobretension() y sobretensiones(). OpcionesLogica::retardos "
+           "son los <retardo>."),
+    [](const Instancia& d, NodeMap& n, Netlist&) -> ExtPartBase* {
+        auto mal = [&](const std::string& t) -> ExtPartBase* {
+            SC_REPORT_ERROR("netlist", ("Logica '" + d.id + "': " + t).c_str());
+            return nullptr;
+        };
+        const FamiliaLogica* fam = nullptr;
+        const FuncionLogica* fun = nullptr;
+        const std::string ref = d.txt("ref");
+        if (!ref.empty() && !parte_ref_logica(ref, fam, fun)) {
+            if (fam && !fun) return mal("la funcion de " + ref + " no esta. Las que hay: " +
+                                        funciones_logica_texto());
+            if (!fam && fun) return mal("la familia de " + ref + " no esta. Las que hay: " +
+                                        familias_logica_texto());
+            return mal(ref + " no es un chip de la serie 7400 que se conozca. Familias: " +
+                       familias_logica_texto() + ". Funciones: " + funciones_logica_texto());
+        }
+        if (!d.txt("familia").empty()) fam = busca_familia_logica(d.txt("familia"));
+        if (!d.txt("funcion").empty()) fun = busca_funcion_logica(d.txt("funcion"));
+        if (!fam) return mal("falta la familia (ref= o familia=): " + familias_logica_texto());
+        if (!fun) return mal("falta la funcion (ref= o funcion=): " + funciones_logica_texto());
+        OpcionesLogica op;
+        const std::string um = d.txt("umbral", "garantizado");
+        if (um != "garantizado" && um != "tipico") return mal("umbral es garantizado o tipico");
+        op.tipico = um == "tipico";
+        if (!d.txt("tpd").empty()) {
+            const double t = d.num("tpd", -1.0);
+            if (t < 0.0 || t > 1e6) return mal("tpd va de 0 a 1000000 ns");
+            op.tpd = t * 1e-9;
+        }
+        // Una patilla por su numero o por su nombre (0: no existe)
+        auto patilla = [&](const std::string& t) -> unsigned {
+            if (!t.empty() && t.find_first_not_of("0123456789") == std::string::npos)
+                return t.size() < 4 ? unsigned(std::stoul(t)) : 0u;
+            for (unsigned k = 1; k <= fun->patillas; ++k)
+                if (t == fun->nombre[k] && *fun->nombre[k]) return k;
+            return 0;
+        };
+        // Los <retardo>
+        {
+            std::vector<bool> entrada, salida;
+            pines_logica(*fun, entrada, salida);
+            auto gobierna = [&](unsigned e, unsigned s) { return gobierna_logica(*fun, e, s); };
+            auto lista = [](const std::string& t) {
+                std::vector<std::string> v;
+                std::istringstream is(t);
+                for (std::string w; is >> w;) v.push_back(w);
+                return v;
+            };
+            std::set<std::pair<unsigned, unsigned>> vistos;
+            for (const HijoXml& h : d.hijos) {
+                if (h.nombre != "retardo") continue;
+                RetardosPin r;
+                std::string pins, as;
+                bool hay_pin = false, tpd_pin = false;
+                double tpd = -1.0;
+                for (const auto& a : h.attrs) {
+                    if (a.first == "pin") { pins = a.second; hay_pin = true; continue; }
+                    if (a.first == "a") { as = a.second; continue; }
+                    if (a.first == "escala_vcc") {
+                        if (a.second != "si" && a.second != "no")
+                            return mal("<retardo>: escala_vcc es si o no");
+                        r.escala_vcc = a.second == "si";
+                        continue;
+                    }
+                    int k = -1;
+                    for (unsigned j = 0; j < NKind; ++j) if (a.first == kNombreKind[j]) k = int(j);
+                    if (k < 0 && a.first != "tpd")
+                        return mal("<retardo>: no tiene el atributo '" + a.first + "'. Los suyos: "
+                                   "pin, a, tpd, tplh, tphl, tpzh, tpzl, tphz, tplz, tpx y escala_vcc");
+                    char* fin = nullptr;
+                    const double t = std::strtod(a.second.c_str(), &fin);
+                    if (a.second.empty() || *fin || !(t >= 0.0) || t > 1e6)
+                        return mal("<retardo> " + a.first + "=\"" + a.second +
+                                   "\": va de 0 a 1000000 ns");
+                    if (k < 0) { tpd = t * 1e-9; tpd_pin = true; }
+                    else r.t[k] = t * 1e-9;
+                }
+                if (!hay_pin || lista(pins).empty())
+                    return mal("<retardo> necesita pin=: uno o varios, o *");
+                if (tpd_pin)
+                    for (double& x : r.t) if (x < 0.0) x = tpd;
+                if (!r.alguno())
+                    return mal("<retardo pin=\"" + pins + "\"> no da ningun retardo");
+                std::vector<unsigned> ps, ss;
+                for (const std::string& w : lista(pins)) {
+                    if (w == "*") { ps.push_back(0); continue; }
+                    const unsigned p = patilla(w);
+                    if (p < 1 || p > fun->patillas || !entrada[p])
+                        return mal("<retardo pin=\"" + w + "\">: no es una entrada del 74xx" +
+                                   std::string(fun->ref));
+                    ps.push_back(p);
+                }
+                for (const std::string& w : lista(as)) {
+                    const unsigned s = patilla(w);
+                    if (s < 1 || s > fun->patillas || !salida[s])
+                        return mal("<retardo a=\"" + w + "\">: no es una salida del 74xx" +
+                                   std::string(fun->ref));
+                    ss.push_back(s);
+                }
+                if (ss.empty()) ss.push_back(0);
+                for (unsigned p : ps)
+                    for (unsigned s : ss) {
+                        if (p && s && !gobierna(p, s))
+                            return mal("<retardo>: " + std::string(fun->nombre[p]) +
+                                       " no gobierna " + fun->nombre[s]);
+                        if (!vistos.insert({p, s}).second)
+                            return mal("<retardo>: " + std::string(p ? fun->nombre[p] : "*") +
+                                       (s ? std::string(" a ") + fun->nombre[s] : std::string()) +
+                                       " sale dos veces");
+                        RetardoPinLogica x;
+                        x.pin = p; x.a = s; x.r = r;
+                        op.retardos.push_back(x);
+                    }
+            }
+        }
+        // Cada <pin>, por numero o por nombre, a su patilla
+        std::vector<analog_net_if*> nets(fun->patillas + 1, nullptr);
+        for (const Conexion& c : d.pines) {
+            const unsigned p = patilla(c.pin);
+            if (p < 1 || p > fun->patillas)
+                return mal("un 74xx" + std::string(fun->ref) + " no tiene la patilla '" + c.pin + "'");
+            if (!*fun->nombre[p])
+                return mal("la patilla " + std::to_string(p) + " de un 74xx" + fun->ref +
+                           " no esta conectada por dentro (NC)");
+            if (nets[p]) return mal("la patilla " + std::to_string(p) + " (" + fun->nombre[p] +
+                                    ") sale dos veces");
+            nets[p] = &n[c.nodo];
+        }
+        if (!nets[fun->vcc] || !nets[fun->gnd])
+            return mal("le faltan VCC y GND (patillas " + std::to_string(fun->vcc) + " y " +
+                       std::to_string(fun->gnd) + ")");
+        return new Logica(d.id.c_str(), *fam, *fun, nets, op);
+    });
+
 REGISTRA_PARTE(SignalLink,
     Ayuda("Una pista de placa entre dos pines: lo que hay entre el TX de un "
           "puerto serie y el RX del otro. Lee la tension del origen, la "
@@ -3529,7 +3780,7 @@ REGISTRA_PARTE(CanTransceiver,
       .ref("hilo",
            "El id del CanWire. TIENE QUE ESTAR DECLARADO ANTES: los "
            "componentes se construyen en el orden del fichero, y una "
-           "referencia hacia delante se rechaza al validar.")
+           "referencia hacia delante se rechaza al validar.", "CanWire")
       .atr("vdd", "3.3", "Tension de la logica del transceptor.")
       .nota("TIENE DOS INTERRUPTORES DISTINTOS, y conviene no confundirlos: "
             "conectada=\"no\" es no soldarlo a la placa; set_standby(false) "
@@ -3560,7 +3811,7 @@ REGISTRA_PARTE(CanNode,
                "  <ref nombre=\"hilo\" componente=\"bus1\"/>\n"
                "</componente>")
       .pin("bus", "obligatorio", "El nodo del hilo.")
-      .ref("hilo", "El id del CanWire, declarado antes.")
+      .ref("hilo", "El id del CanWire, declarado antes.", "CanWire")
       .atr("bitrate", "500000",
            "Velocidad en bits por segundo. TIENE QUE COINCIDIR CON LA DEL "
            "bxCAN o no habra mas que errores de bit.")
@@ -3682,7 +3933,7 @@ REGISTRA_PARTE(Postura,
       .pin("cs", "obligatorio", "La seleccion, activa baja.")                                 \
       .pin("int1", "opcional", "INT1.")                                                       \
       .pin("drdy", "opcional", "DRDY/INT2.")                                                  \
-      .ref("postura", "La Postura de la placa, declarada antes. Sin ella, quieta.")           \
+      .ref("postura", "La Postura de la placa, declarada antes. Sin ella, quieta.", "Postura") \
       .atr("ejes", "x,y,z", "Sus ejes como ejes de la placa, con signo: \"y,-x,z\".")
 
 REGISTRA_PARTE(L3gd20,
@@ -3728,7 +3979,7 @@ REGISTRA_PARTE(I3g4250d,
       .pin("int1", "opcional", "INT1 del acelerometro.")                                      \
       .pin("int2", "opcional", "INT2 del acelerometro.")                                      \
       .pin("drdy", "opcional", "El dato listo del magnetometro.")                             \
-      .ref("postura", "La Postura de la placa, declarada antes. Sin ella, plana.")            \
+      .ref("postura", "La Postura de la placa, declarada antes. Sin ella, plana.", "Postura") \
       .atr("ejes_a", "x,y,z", "Los ejes del acelerometro como ejes de la placa.")             \
       .atr("ejes_m", "x,y,z", "Los del magnetometro.")
 

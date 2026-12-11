@@ -1,0 +1,20 @@
+# SN74ACT00 (CMOS avanzado con entradas TTL): datasheet de TI SCAS523F (4.1,
+# 4.2, 4.4, 4.5 y la figura 5-1). Columnas del SN74 (-40 a 85 C). Transcrita a
+# mano y CONTRASTADA con el PDF (doc/refs/logica/sn74act00.pdf) el 03-12-2026.
+# En 4.4, las filas de VOL salen como «IOH = 24 mA»: errata del PDF, son IOL.
+# «Inputs accept voltages to 5.5V» es la VCC maxima: no tolera.
+# tpd: tPLH y tPHL por separado (4.5). CL = 50 pF, RL = 500.
+documento SCAS523F
+revision F 2025-04
+familia ACT
+tecnologia CMOS
+vcc 4.5 5 5.5
+umbral * 2 0.8
+vi 0 VCC
+ii 5.5 1u
+dicc 1.5m                       # una entrada a 3,4 V
+baja 4.5 24m 0.44
+baja 5.5 24m 0.44
+alta 4.5 -24m 3.76
+alta 5.5 -24m 4.76
+tpd 5 50p 5.5n 9.5n 4n 8n

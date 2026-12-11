@@ -32,7 +32,7 @@
   </terminales>
   <atributo nombre="ejes" omision="x,y,z">Sus ejes como ejes de la placa, con signo: &quot;y,-x,z&quot;.</atributo>
   <atributo nombre="quien" omision="0xD4">WHO_AM_I: 0xD4, o 0xD5 para el L3GD20_TR que acepta el BSP.</atributo>
-  <referencia nombre="postura">La Postura de la placa, declarada antes. Sin ella, quieta.</referencia>
+  <referencia nombre="postura" tipo="Postura">La Postura de la placa, declarada antes. Sin ella, quieta.</referencia>
   <ejemplo>&lt;componente tipo=&quot;L3gd20&quot; id=&quot;U5&quot; ejes=&quot;x,y,z&quot;&gt;
   &lt;pin nombre=&quot;spc&quot; nodo=&quot;PA5&quot;/&gt;
   &lt;pin nombre=&quot;sdi&quot; nodo=&quot;PA7&quot;/&gt;

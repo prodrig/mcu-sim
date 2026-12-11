@@ -189,6 +189,22 @@ public:
                     suscripcion_ = m.cuerpo;
                     hay_suscripcion_ = true;
                     break;
+                case T_CAPTURA:
+                    // Como la suscripción: la última, y se aplica antes de
+                    // sc_start(), para que grabe desde t = 0
+                    captura_ = m.cuerpo;
+                    hay_captura_ = true;
+                    break;
+                case T_AVANZA:
+                    // El último, y se aplica antes de sc_start() (fase E)
+                    avanza_ = m.cuerpo;
+                    hay_avanza_ = true;
+                    break;
+                case T_PARA_SI:
+                    // La última, y se arma con la captura, antes de sc_start()
+                    para_si_ = m.cuerpo;
+                    hay_para_si_ = true;
+                    break;
                 case T_ORDENES:
                     // Todos, en orden: no se reemplazan como la suscripción.
                     // Se validan al encolarlos, que es donde se puede avisar.
@@ -222,6 +238,12 @@ public:
     unsigned           ignorados() const { return ignorados_; }
     bool               hay_suscripcion() const { return hay_suscripcion_; }
     const std::string& suscripcion() const { return suscripcion_; }
+    bool               hay_captura() const { return hay_captura_; }   // T_CAPTURA
+    const std::string& captura() const { return captura_; }
+    bool               hay_avanza() const { return hay_avanza_; }     // T_AVANZA
+    const std::string& avanza() const { return avanza_; }
+    bool               hay_para_si() const { return hay_para_si_; }   // T_PARA_SI
+    const std::string& para_si() const { return para_si_; }
     const std::vector<std::string>& ordenes_previas() const { return ordenes_previas_; }
     const mcusim::proto::Emisor& emisor() const { return em_; }
     const mcusim::proto::Lector& lector() const { return lec_; }
@@ -333,6 +355,10 @@ private:
     std::vector<std::string> ilustraciones_;
     std::string            suscripcion_;
     bool                   hay_suscripcion_ = false;
+    std::string            captura_;
+    bool                   hay_captura_ = false;
+    std::string            avanza_, para_si_;           // fase E
+    bool                   hay_avanza_ = false, hay_para_si_ = false;
     std::vector<std::string> ordenes_previas_;
 };
 

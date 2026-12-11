@@ -1,0 +1,23 @@
+# SN74LS00 (TTL Schottky de bajo consumo): las caracteristicas electricas del
+# datasheet de TI SDLS025D (tablas 6.1, 6.3, 6.6 y 6.9). Columnas del SN74
+# (0 a 70 C). Transcrita a mano y CONTRASTADA con el PDF (doc/refs/logica/
+# sn74ls00.pdf) el 03-12-2026. Unidades SI con sufijo (p n u m k).
+# En 6.3, las filas de VIL e IOL del SN74LS00 salen como «SN7LS400»: errata
+# del PDF, no de la lectura.
+documento SDLS025D
+revision D 2017-05
+familia LS
+tecnologia TTL
+vcc 4.75 5 5.25
+umbral * 2 0.8
+vi - 7                          # 6.1: maximo absoluto; no hay VI recomendada
+iil 0.4 -0.4m                   # VI = 0,4 V, VCC max
+iih 2.7 20u
+ii 7 0.1m
+baja 4.75 4m 0.4
+baja 4.75 8m 0.5
+alta 4.75 -0.4m 2.5             # minimo
+alta_tipica 5 -0.4m 3.4
+corto 5.25 -20m -100m           # IOS min y max, VO = 0
+icc 1.6m 4.4m                   # ICCH e ICCL max, el chip entero
+tpd 5 15p 9n 15n 10n 15n           # 6.9; RL = 2 k

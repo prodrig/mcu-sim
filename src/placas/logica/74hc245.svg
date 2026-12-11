@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  74HC245: Transceptor de 8 bits de tres estados. Dibujo de la FUNCION, no del encapsulado (doc/analisis_logica_7400.md,
+  fase L4: un bloque, al estilo de IEC 60617-12). Lo escribe
+  biblioteca/herramientas/dibuja_logica.py desde funciones.xml: no se edita a mano.
+  U1 es la pieza; U1.<patilla>, el hilo de cada patilla con senal; J1.<n>, la
+  patilla n del DIP: donde engancha una linea del sistema. Patillaje: SN74HC245.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 516 515" width="51.6mm" height="51.5mm">
+  <rect x="0" y="0" width="516" height="515" fill="#fbfaf6"/>
+  <text x="30" y="42" font-family="Arial" font-size="22" font-weight="bold" fill="#1d2733">74HC245</text>
+  <text x="30" y="64" font-family="Arial" font-size="13" fill="#5d6b7a">Transceptor de 8 bits de tres estados</text>
+  <rect id="U1" x="14" y="80" width="488" height="409" rx="8" fill="none" stroke="#5d6b7a" stroke-width="1.2" stroke-dasharray="6,4"/>
+  <rect x="146" y="115" width="240" height="310" fill="#ffffff" stroke="#1d2733" stroke-width="2.5"/>
+  <text x="266" y="137" font-family="Arial" font-size="13" font-weight="bold" fill="#1d2733" text-anchor="middle">74HC245</text>
+  <rect id="U1.DIR" x="46" y="166.5" width="100" height="3" fill="#8a96a3"/>
+  <text x="152" y="172" font-family="Arial" font-size="11" fill="#1d2733">DIR</text>
+  <text x="38" y="172" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">1</text>
+  <rect id="U1.OE" x="46" y="192.5" width="89" height="3" fill="#8a96a3"/>
+  <circle cx="140.5" cy="194" r="5.5" fill="#ffffff" stroke="#1d2733" stroke-width="2.2"/>
+  <text x="152" y="198" font-family="Arial" font-size="11" fill="#1d2733">OE</text>
+  <text x="38" y="198" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">19</text>
+  <rect id="U1.A1" x="46" y="218.5" width="100" height="3" fill="#8a96a3"/>
+  <path d="M152 215 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="168" y="224" font-family="Arial" font-size="11" fill="#1d2733">A1</text>
+  <text x="38" y="224" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">2</text>
+  <rect id="U1.A2" x="46" y="244.5" width="100" height="3" fill="#8a96a3"/>
+  <path d="M152 241 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="168" y="250" font-family="Arial" font-size="11" fill="#1d2733">A2</text>
+  <text x="38" y="250" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">3</text>
+  <rect id="U1.A3" x="46" y="270.5" width="100" height="3" fill="#8a96a3"/>
+  <path d="M152 267 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="168" y="276" font-family="Arial" font-size="11" fill="#1d2733">A3</text>
+  <text x="38" y="276" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">4</text>
+  <rect id="U1.A4" x="46" y="296.5" width="100" height="3" fill="#8a96a3"/>
+  <path d="M152 293 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="168" y="302" font-family="Arial" font-size="11" fill="#1d2733">A4</text>
+  <text x="38" y="302" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">5</text>
+  <rect id="U1.A5" x="46" y="322.5" width="100" height="3" fill="#8a96a3"/>
+  <path d="M152 319 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="168" y="328" font-family="Arial" font-size="11" fill="#1d2733">A5</text>
+  <text x="38" y="328" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">6</text>
+  <rect id="U1.A6" x="46" y="348.5" width="100" height="3" fill="#8a96a3"/>
+  <path d="M152 345 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="168" y="354" font-family="Arial" font-size="11" fill="#1d2733">A6</text>
+  <text x="38" y="354" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">7</text>
+  <rect id="U1.A7" x="46" y="374.5" width="100" height="3" fill="#8a96a3"/>
+  <path d="M152 371 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="168" y="380" font-family="Arial" font-size="11" fill="#1d2733">A7</text>
+  <text x="38" y="380" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">8</text>
+  <rect id="U1.A8" x="46" y="400.5" width="100" height="3" fill="#8a96a3"/>
+  <path d="M152 397 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="168" y="406" font-family="Arial" font-size="11" fill="#1d2733">A8</text>
+  <text x="38" y="406" font-family="Arial" font-size="9" fill="#5d6b7a" text-anchor="end">9</text>
+  <rect id="U1.B1" x="386" y="166.5" width="70" height="3" fill="#8a96a3"/>
+  <text x="380" y="172" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">B1</text>
+  <path d="M348 163 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="464" y="172" font-family="Arial" font-size="9" fill="#5d6b7a">18</text>
+  <rect id="U1.B2" x="386" y="192.5" width="70" height="3" fill="#8a96a3"/>
+  <text x="380" y="198" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">B2</text>
+  <path d="M348 189 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="464" y="198" font-family="Arial" font-size="9" fill="#5d6b7a">17</text>
+  <rect id="U1.B3" x="386" y="218.5" width="70" height="3" fill="#8a96a3"/>
+  <text x="380" y="224" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">B3</text>
+  <path d="M348 215 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="464" y="224" font-family="Arial" font-size="9" fill="#5d6b7a">16</text>
+  <rect id="U1.B4" x="386" y="244.5" width="70" height="3" fill="#8a96a3"/>
+  <text x="380" y="250" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">B4</text>
+  <path d="M348 241 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="464" y="250" font-family="Arial" font-size="9" fill="#5d6b7a">15</text>
+  <rect id="U1.B5" x="386" y="270.5" width="70" height="3" fill="#8a96a3"/>
+  <text x="380" y="276" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">B5</text>
+  <path d="M348 267 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="464" y="276" font-family="Arial" font-size="9" fill="#5d6b7a">14</text>
+  <rect id="U1.B6" x="386" y="296.5" width="70" height="3" fill="#8a96a3"/>
+  <text x="380" y="302" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">B6</text>
+  <path d="M348 293 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="464" y="302" font-family="Arial" font-size="9" fill="#5d6b7a">13</text>
+  <rect id="U1.B7" x="386" y="322.5" width="70" height="3" fill="#8a96a3"/>
+  <text x="380" y="328" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">B7</text>
+  <path d="M348 319 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="464" y="328" font-family="Arial" font-size="9" fill="#5d6b7a">12</text>
+  <rect id="U1.B8" x="386" y="348.5" width="70" height="3" fill="#8a96a3"/>
+  <text x="380" y="354" font-family="Arial" font-size="11" fill="#1d2733" text-anchor="end">B8</text>
+  <path d="M348 345 h10 l-5 8 Z" fill="none" stroke="#1d2733" stroke-width="1.2"/>
+  <text x="464" y="354" font-family="Arial" font-size="9" fill="#5d6b7a">11</text>
+  <text x="341" y="485" font-family="Arial" font-size="10" fill="#5d6b7a">VCC</text>
+  <text x="383" y="485" font-family="Arial" font-size="9" fill="#5d6b7a">20</text>
+  <text x="411" y="485" font-family="Arial" font-size="10" fill="#5d6b7a">GND</text>
+  <text x="453" y="485" font-family="Arial" font-size="9" fill="#5d6b7a">10</text>
+  <g id="J1">
+    <rect id="J1.1" x="42" y="164" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.19" x="42" y="190" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.2" x="42" y="216" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.3" x="42" y="242" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.4" x="42" y="268" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.5" x="42" y="294" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.6" x="42" y="320" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.7" x="42" y="346" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.8" x="42" y="372" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.9" x="42" y="398" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.18" x="452" y="164" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.17" x="452" y="190" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.16" x="452" y="216" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.15" x="452" y="242" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.14" x="452" y="268" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.13" x="452" y="294" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.12" x="452" y="320" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.11" x="452" y="346" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.20" x="371" y="477" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+    <rect id="J1.10" x="441" y="477" width="8" height="8" fill="#d4ac0d" stroke="#9a7d0a" stroke-width="1"/>
+  </g>
+</svg>

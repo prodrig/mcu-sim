@@ -18,6 +18,7 @@
 #include <systemc>
 #include <vector>
 #include <limits>
+#include <algorithm>
 #include <cmath>
 
 namespace stm32 {
@@ -73,6 +74,17 @@ struct SalidaCorriente {
     int polo = 0;            // +1: por aquí sale la consigna; -1: por aquí vuelve
 };
 
+// UNA SONDA EN EL NODO (fase A del analizador lógico,
+// doc/analisis_analizador_logico.md): quien quiere saber de CADA cambio, con
+// su instante exacto, y no solo del valor cuando lo mira. El nodo la llama
+// desde `update()`, cuando su tensión cambia más de 0,1 mV o pasa a flotar o
+// deja de flotar: lo mismo que despierta a quien espera su evento. Solo lee.
+class sonda_nodo_if {
+public:
+    virtual ~sonda_nodo_if() {}
+    virtual void cambia(float v, bool flotante) = 0;
+};
+
 class analog_net_if : virtual public sc_core::sc_interface {
 public:
     virtual int   register_driver(const char* name)            = 0;
@@ -89,6 +101,18 @@ public:
     // abierto que propaga el cero de un pin a los demás sin realimentarse.
     virtual float voltage_excluding(int id, bool& floating_out) const = 0;
     virtual const sc_core::sc_event& value_changed_event() const = 0;
+    // CAMBIAN LOS DRIVERS: cada vez que cambia el Thévenin de alguno de los
+    // drivers del nodo, SIN el umbral de 0,1 mV de value_changed_event(). Lo
+    // necesita quien sujeta el nodo con poca resistencia y tiene que enterarse
+    // de lo de fuera aunque apenas mueva la tensión: un condensador de 0,1 ohm
+    // tras una resistencia de 10 kohm ve moverse su nodo unos microvoltios
+    // (doc/todo.md, P-25). Por omisión, el de la tensión.
+    virtual const sc_core::sc_event& drivers_changed_event() const { return value_changed_event(); }
+    // La corriente de un driver con el nodo resuelto AHORA, sin el umbral de
+    // 0,1 mV de voltage(): la de quien sujeta el nodo con poca resistencia
+    // (una fuente de 0,1 ohm) es basura por debajo de 1 mA con current().
+    // Por omisión, current().
+    virtual double corriente_exacta(int id) const { return double(current(id)); }
     // UN RELOJ SIN ONDA (fase S1 del F303). Una fuente de reloj puede DECIR
     // su frecuencia en el nodo en vez de dar sus flancos: es el `ExtClock` con
     // onda="no", que hace el mismo trabajo para un oscilador en modo bypass
@@ -103,6 +127,10 @@ public:
         return ninguna;
     }
     virtual void declara_salida_corriente(const SalidaCorriente&) {}
+    // Las sondas del nodo: el fichero de ondas (--vcd) y la captura de la
+    // ventana (T_CAPTURA) pueden mirar el mismo a la vez. Cada una, una vez
+    virtual void pon_sonda(sonda_nodo_if*) {}
+    virtual void quita_sonda(sonda_nodo_if*) {}
 };
 
 class AnalogNet : public sc_core::sc_prim_channel, public analog_net_if {
@@ -153,7 +181,7 @@ public:
     // Con una fuente de 0,1 ohm ese umbral es 1 mA: un consumo de microamperios
     // no mueve `voltage()` y `current()` daría cero. Es para MEDIR (el LDO de
     // una sonda XDS110, EnergyTrace); no cambia el nodo ni avisa a nadie.
-    double corriente_exacta(int id) const {
+    double corriente_exacta(int id) const override {
         double num = 0.0, den = 0.0;           // en double desde el principio:
         for (const AnalogDrive& d : drv_) {    // el cociente en float ya tiene un
             num += double(d.v_drv) / double(d.r_out);   // error de 1 uA con 0,1 ohm
@@ -167,6 +195,7 @@ public:
     // sirve al encapsulado para acumular el consumo por VDD/VSS [IR, §2.4].
     float abs_current(int id) const { return std::fabs(current(id)); }
     const sc_core::sc_event& value_changed_event() const override { return ev_; }
+    const sc_core::sc_event& drivers_changed_event() const override { return ev_drv_; }
 
 protected:
     void update() override {
@@ -174,6 +203,12 @@ protected:
         double num = 0.0, den = 0.0;
         for (const AnalogDrive& d : drv_) { num += d.v_drv / d.r_out; den += 1.0 / d.r_out; }
         g_tot_ = den;
+        // Los drivers han cambiado (el Thévenin del conjunto), aunque la
+        // tensión no se mueva lo bastante para avisar: P-25 de doc/todo.md
+        if (num != num_prev_ || den != den_prev_) {
+            num_prev_ = num; den_prev_ = den;
+            ev_drv_.notify(sc_core::SC_ZERO_TIME);
+        }
         // Un nodo sin ningún driver que lo sujete queda flotante: su tensión no
         // está definida; se conserva la última resuelta para no inventar un 0 V.
         const float v = (den >= G_FLOAT) ? static_cast<float>(num / den) : v_pin_;
@@ -181,7 +216,15 @@ protected:
         if (std::fabs(v - v_pin_) > 1e-4f || fl != float_prev_) {
             v_pin_ = v; float_prev_ = fl;
             ev_.notify(sc_core::SC_ZERO_TIME);
+            for (sonda_nodo_if* s : sondas_) s->cambia(v, fl);
         }
+    }
+public:
+    void pon_sonda(sonda_nodo_if* s) override {
+        if (s && std::find(sondas_.begin(), sondas_.end(), s) == sondas_.end()) sondas_.push_back(s);
+    }
+    void quita_sonda(sonda_nodo_if* s) override {
+        sondas_.erase(std::remove(sondas_.begin(), sondas_.end(), s), sondas_.end());
     }
 
 private:
@@ -192,6 +235,9 @@ private:
     double            g_tot_ = 0.0;
     bool              float_prev_ = true;
     sc_core::sc_event ev_;
+    sc_core::sc_event ev_drv_;            // drivers_changed_event(), sin umbral
+    double            num_prev_ = 0.0, den_prev_ = 0.0;
+    std::vector<sonda_nodo_if*> sondas_;  // sin sondas: una comprobación y nada más
 };
 
 } // namespace stm32

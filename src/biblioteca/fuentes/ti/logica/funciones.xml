@@ -1,0 +1,1364 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  funciones.xml: las FUNCIONES de la serie 7400 para la pieza `Logica`: las
+  del nivel A, puertas (fase L1 de doc/analisis_logica_7400.md), las del
+  nivel B, combinacionales (fase L4), las del nivel C, secuenciales (L5), y
+  las del nivel D, 7 segmentos y contadores BCD (L6).
+
+  Se edita a mano. La transcripcion es la del patillaje de la hoja de TI de la
+  version HC de cada funcion («Pin Configuration and Functions», encapsulado
+  D/N), que es el mismo en todas las familias de la serie; donde el texto de
+  la hoja de TI no lo da limpio, contrastado con la «Pin description» de la
+  de Nexperia (doc/fuentes.md §5). Lo
+  lee biblioteca/herramientas/genera_logica.py, que escribe
+  parts/logica_tabla.h; con la opcion de comprobar, dice si esta al dia.
+
+  <funcion ref titulo patillas vcc gnd hoja [salida="oc"] [schmitt="si"] [nc]>
+  (hoja: la hoja de TI de la que sale el patillaje)
+    <puerta tipo entradas salida [oe] [oe_activo="bajo|alto"]/>
+
+  tipo: and, nand, or, nor, xor, buf, not. entradas y salida: NOMBRE:PATILLA,
+  con el nombre de la hoja. oe: la habilitacion de una salida de tres estados.
+  salida="oc": colector o drenador abierto (solo tira a masa). schmitt="si":
+  las entradas son Schmitt. nc: las patillas sin conectar.
+
+  EL NIVEL B (fase L4): lo combinacional MSI -decodificadores, multiplexores,
+  comparadores, sumadores, buffers y transceptores-, con nivel="B". En vez de
+  puertas, una ECUACION por salida sobre las entradas:
+
+  <funcion ... nivel="B">
+    <entrada nombre patilla [activa="baja"]/>
+    <interna nombre valor/>            una senal de dentro, sin patilla
+    <salida nombre patilla valor [habilita] [activa="baja"] [bidir="si"] [lado="izq"]/>
+
+  valor y habilita son expresiones de las entradas y las internas declaradas
+  antes: ! (no), * (y), ^ (o exclusivo), + (o), de mas a menos fuerte, con
+  parentesis, y las constantes 0 y 1. Con habilita, la salida es de tres
+  estados: a 0, suelta. bidir="si" es una patilla que tambien se lee -A1 de
+  un 245-: puede salir en las ecuaciones de las otras. activa="baja" y lado
+  solo son para el dibujo: la burbuja, y una salida a la izquierda. Se evalua en tres valores -0, 1 y X-: una X
+  en una entrada da X donde importa (un 0 en un * manda sobre una X; un 1 en
+  un +, tambien).
+
+  EL NIVEL C (fase L5): lo secuencial -biestables, cerrojos, registros y
+  contadores-, con nivel="C". Lo mismo que el B, y ademas ESTADO:
+
+    <biestable nombre reloj flanco="sube|baja" valor [borra] [pone] [observable="si"]/>
+    <cerrojo nombre habilita valor [borra] [pone] [observable="si"]/>
+
+  Un biestable toma `valor` en el flanco de `reloj` (una expresion); un
+  cerrojo es transparente mientras `habilita` vale 1. `borra` y `pone` son
+  asincronos, activos a 1, y pone manda. Todos los biestables de una
+  funcion muestrean a la vez, con lo de antes del flanco: un registro de
+  desplazamiento es SR1 = SR0. Un biestable se puede nombrar en cualquier
+  expresion, tambien antes de declararse (es estado). Uno cuyo reloj es otro
+  biestable -los de un contador asincrono- cambia con el retardo de la
+  familia despues de ese. observable="si": se ve, como una casilla del
+  dibujo. En una entrada, reloj="si" es solo para el dibujo (el triangulo).
+  Al encender, el estado es X hasta que algo lo fija.
+
+  EL NIVEL D (fase L6): los decodificadores de 7 segmentos y los contadores
+  BCD. Son ecuaciones del nivel B o C (nivel="B" o "C"), y lo nuevo es lo
+  ELECTRICO de algunas salidas, que es de la funcion:
+
+    <salida ... [abierta="si"] [pullup="OHMIOS"]/>
+    <electrica familias="LS ..." salidas="a b ..." [r_baja] [r_alta] [caida]/>
+
+  abierta: colector abierto (solo tira a masa), por salida -las a-g de un
+  47-. pullup: una resistencia a VCC por dentro, en ohmios -el BI/RBO de un
+  47, las salidas de un 48-; con habilita, la salida suelta se queda en el
+  pull-up. <electrica>: lo de la hoja de ESTA funcion en esas familias, que
+  pisa lo del 00 de la familia: la R a nivel bajo (el 47 en LS absorbe 24 mA
+  con 0,5 V: 20,8 ohm), la R a nivel alto y la caida del nivel alto (la
+  CD4511B da la corriente con bipolares: VDD - 1 V). familia_placa= en la
+  funcion: la familia de su placa (por omision, HC). La serie 4000B es la
+  familia CD4000B (CD4001B.datos), y sus chips se nombran como en sus
+  hojas: CD4511B.
+
+  Los nombres son los de la hoja de TI, salvo los que no valen como nombre
+  de patilla o como id del dibujo: los de solo cifras (las salidas 0-9 del
+  42), los que llevan signos (A<B del 85, Sigma del 280) o una
+  barra (A/B del 157). Cada funcion dice cuales y por que.
+-->
+<funciones>
+  <funcion ref="00" titulo="4 x NAND de 2 entradas" patillas="14" vcc="14" gnd="7" hoja="SN74HC00">
+    <puerta tipo="nand" entradas="1A:1 1B:2" salida="1Y:3"/>
+    <puerta tipo="nand" entradas="2A:4 2B:5" salida="2Y:6"/>
+    <puerta tipo="nand" entradas="3A:9 3B:10" salida="3Y:8"/>
+    <puerta tipo="nand" entradas="4A:12 4B:13" salida="4Y:11"/>
+  </funcion>
+  <funcion ref="02" titulo="4 x NOR de 2 entradas" patillas="14" vcc="14" gnd="7" hoja="SN74HC02">
+    <puerta tipo="nor" entradas="1A:2 1B:3" salida="1Y:1"/>
+    <puerta tipo="nor" entradas="2A:5 2B:6" salida="2Y:4"/>
+    <puerta tipo="nor" entradas="3A:8 3B:9" salida="3Y:10"/>
+    <puerta tipo="nor" entradas="4A:11 4B:12" salida="4Y:13"/>
+  </funcion>
+  <funcion ref="03" titulo="4 x NAND de 2 entradas, salida abierta" patillas="14" vcc="14" gnd="7" hoja="SN74HC03" salida="oc">
+    <puerta tipo="nand" entradas="1A:1 1B:2" salida="1Y:3"/>
+    <puerta tipo="nand" entradas="2A:4 2B:5" salida="2Y:6"/>
+    <puerta tipo="nand" entradas="3A:9 3B:10" salida="3Y:8"/>
+    <puerta tipo="nand" entradas="4A:12 4B:13" salida="4Y:11"/>
+  </funcion>
+  <funcion ref="04" titulo="6 x inversor" patillas="14" vcc="14" gnd="7" hoja="SN74HC04">
+    <puerta tipo="not" entradas="1A:1" salida="1Y:2"/>
+    <puerta tipo="not" entradas="2A:3" salida="2Y:4"/>
+    <puerta tipo="not" entradas="3A:5" salida="3Y:6"/>
+    <puerta tipo="not" entradas="4A:9" salida="4Y:8"/>
+    <puerta tipo="not" entradas="5A:11" salida="5Y:10"/>
+    <puerta tipo="not" entradas="6A:13" salida="6Y:12"/>
+  </funcion>
+  <funcion ref="05" titulo="6 x inversor, salida abierta" patillas="14" vcc="14" gnd="7" hoja="SN74HC05" salida="oc">
+    <puerta tipo="not" entradas="1A:1" salida="1Y:2"/>
+    <puerta tipo="not" entradas="2A:3" salida="2Y:4"/>
+    <puerta tipo="not" entradas="3A:5" salida="3Y:6"/>
+    <puerta tipo="not" entradas="4A:9" salida="4Y:8"/>
+    <puerta tipo="not" entradas="5A:11" salida="5Y:10"/>
+    <puerta tipo="not" entradas="6A:13" salida="6Y:12"/>
+  </funcion>
+  <funcion ref="08" titulo="4 x AND de 2 entradas" patillas="14" vcc="14" gnd="7" hoja="SN74HC08">
+    <puerta tipo="and" entradas="1A:1 1B:2" salida="1Y:3"/>
+    <puerta tipo="and" entradas="2A:4 2B:5" salida="2Y:6"/>
+    <puerta tipo="and" entradas="3A:9 3B:10" salida="3Y:8"/>
+    <puerta tipo="and" entradas="4A:12 4B:13" salida="4Y:11"/>
+  </funcion>
+  <funcion ref="10" titulo="3 x NAND de 3 entradas" patillas="14" vcc="14" gnd="7" hoja="SN74HC10">
+    <puerta tipo="nand" entradas="1A:1 1B:2 1C:13" salida="1Y:12"/>
+    <puerta tipo="nand" entradas="2A:3 2B:4 2C:5" salida="2Y:6"/>
+    <puerta tipo="nand" entradas="3A:9 3B:10 3C:11" salida="3Y:8"/>
+  </funcion>
+  <funcion ref="11" titulo="3 x AND de 3 entradas" patillas="14" vcc="14" gnd="7" hoja="SN74HC11">
+    <puerta tipo="and" entradas="1A:1 1B:2 1C:13" salida="1Y:12"/>
+    <puerta tipo="and" entradas="2A:3 2B:4 2C:5" salida="2Y:6"/>
+    <puerta tipo="and" entradas="3A:9 3B:10 3C:11" salida="3Y:8"/>
+  </funcion>
+  <funcion ref="14" titulo="6 x inversor Schmitt" patillas="14" vcc="14" gnd="7" hoja="SN74HC14" schmitt="si">
+    <puerta tipo="not" entradas="1A:1" salida="1Y:2"/>
+    <puerta tipo="not" entradas="2A:3" salida="2Y:4"/>
+    <puerta tipo="not" entradas="3A:5" salida="3Y:6"/>
+    <puerta tipo="not" entradas="4A:9" salida="4Y:8"/>
+    <puerta tipo="not" entradas="5A:11" salida="5Y:10"/>
+    <puerta tipo="not" entradas="6A:13" salida="6Y:12"/>
+  </funcion>
+  <funcion ref="20" titulo="2 x NAND de 4 entradas" patillas="14" vcc="14" gnd="7" hoja="SN74HC20" nc="3 11">
+    <puerta tipo="nand" entradas="1A:1 1B:2 1C:4 1D:5" salida="1Y:6"/>
+    <puerta tipo="nand" entradas="2A:9 2B:10 2C:12 2D:13" salida="2Y:8"/>
+  </funcion>
+  <funcion ref="27" titulo="3 x NOR de 3 entradas" patillas="14" vcc="14" gnd="7" hoja="SN74HC27">
+    <puerta tipo="nor" entradas="1A:1 1B:2 1C:13" salida="1Y:12"/>
+    <puerta tipo="nor" entradas="2A:3 2B:4 2C:5" salida="2Y:6"/>
+    <puerta tipo="nor" entradas="3A:9 3B:10 3C:11" salida="3Y:8"/>
+  </funcion>
+  <funcion ref="32" titulo="4 x OR de 2 entradas" patillas="14" vcc="14" gnd="7" hoja="SN74HC32">
+    <puerta tipo="or" entradas="1A:1 1B:2" salida="1Y:3"/>
+    <puerta tipo="or" entradas="2A:4 2B:5" salida="2Y:6"/>
+    <puerta tipo="or" entradas="3A:9 3B:10" salida="3Y:8"/>
+    <puerta tipo="or" entradas="4A:12 4B:13" salida="4Y:11"/>
+  </funcion>
+  <funcion ref="86" titulo="4 x XOR de 2 entradas" patillas="14" vcc="14" gnd="7" hoja="SN74HC86">
+    <puerta tipo="xor" entradas="1A:1 1B:2" salida="1Y:3"/>
+    <puerta tipo="xor" entradas="2A:4 2B:5" salida="2Y:6"/>
+    <puerta tipo="xor" entradas="3A:9 3B:10" salida="3Y:8"/>
+    <puerta tipo="xor" entradas="4A:12 4B:13" salida="4Y:11"/>
+  </funcion>
+  <funcion ref="125" titulo="4 x buffer de tres estados, OE activo a nivel bajo" patillas="14" vcc="14" gnd="7" hoja="SN74HC125">
+    <puerta tipo="buf" entradas="1A:2" salida="1Y:3" oe="1OE:1" oe_activo="bajo"/>
+    <puerta tipo="buf" entradas="2A:5" salida="2Y:6" oe="2OE:4" oe_activo="bajo"/>
+    <puerta tipo="buf" entradas="3A:9" salida="3Y:8" oe="3OE:10" oe_activo="bajo"/>
+    <puerta tipo="buf" entradas="4A:12" salida="4Y:11" oe="4OE:13" oe_activo="bajo"/>
+  </funcion>
+  <funcion ref="126" titulo="4 x buffer de tres estados, OE activo a nivel alto" patillas="14" vcc="14" gnd="7" hoja="SN74HC126">
+    <puerta tipo="buf" entradas="1A:2" salida="1Y:3" oe="1OE:1" oe_activo="alto"/>
+    <puerta tipo="buf" entradas="2A:5" salida="2Y:6" oe="2OE:4" oe_activo="alto"/>
+    <puerta tipo="buf" entradas="3A:9" salida="3Y:8" oe="3OE:10" oe_activo="alto"/>
+    <puerta tipo="buf" entradas="4A:12" salida="4Y:11" oe="4OE:13" oe_activo="alto"/>
+  </funcion>
+  <funcion ref="132" titulo="4 x NAND Schmitt de 2 entradas" patillas="14" vcc="14" gnd="7" hoja="SN74HC132" schmitt="si">
+    <puerta tipo="nand" entradas="1A:1 1B:2" salida="1Y:3"/>
+    <puerta tipo="nand" entradas="2A:4 2B:5" salida="2Y:6"/>
+    <puerta tipo="nand" entradas="3A:9 3B:10" salida="3Y:8"/>
+    <puerta tipo="nand" entradas="4A:12 4B:13" salida="4Y:11"/>
+  </funcion>
+  <funcion ref="42" titulo="Decodificador BCD a decimal" patillas="16" vcc="16" gnd="8" hoja="SN74HC42" nivel="B">
+    <!-- Las salidas, 0 a 9 en la hoja de TI: aqui Y0 a Y9, porque un nombre de solo cifras es un numero de patilla -->
+    <entrada nombre="A" patilla="15"/>
+    <entrada nombre="B" patilla="14"/>
+    <entrada nombre="C" patilla="13"/>
+    <entrada nombre="D" patilla="12"/>
+    <salida nombre="Y0" patilla="1" activa="baja" valor="!(!D * !C * !B * !A)"/>
+    <salida nombre="Y1" patilla="2" activa="baja" valor="!(!D * !C * !B * A)"/>
+    <salida nombre="Y2" patilla="3" activa="baja" valor="!(!D * !C * B * !A)"/>
+    <salida nombre="Y3" patilla="4" activa="baja" valor="!(!D * !C * B * A)"/>
+    <salida nombre="Y4" patilla="5" activa="baja" valor="!(!D * C * !B * !A)"/>
+    <salida nombre="Y5" patilla="6" activa="baja" valor="!(!D * C * !B * A)"/>
+    <salida nombre="Y6" patilla="7" activa="baja" valor="!(!D * C * B * !A)"/>
+    <salida nombre="Y7" patilla="9" activa="baja" valor="!(!D * C * B * A)"/>
+    <salida nombre="Y8" patilla="10" activa="baja" valor="!(D * !C * !B * !A)"/>
+    <salida nombre="Y9" patilla="11" activa="baja" valor="!(D * !C * !B * A)"/>
+  </funcion>
+  <funcion ref="85" titulo="Comparador de magnitud de 4 bits" patillas="16" vcc="16" gnd="8" hoja="CD74HC85" nivel="B">
+    <!-- Las entradas y salidas de cascada, (A&lt;B) IN... (A&lt;B) OUT en la hoja: aqui IAltB, IAeqB, IAgtB, QAgtB, QAeqB y QAltB (sin los signos, que no valen en un id) -->
+    <entrada nombre="A0" patilla="10"/>
+    <entrada nombre="A1" patilla="12"/>
+    <entrada nombre="A2" patilla="13"/>
+    <entrada nombre="A3" patilla="15"/>
+    <entrada nombre="B0" patilla="9"/>
+    <entrada nombre="B1" patilla="11"/>
+    <entrada nombre="B2" patilla="14"/>
+    <entrada nombre="B3" patilla="1"/>
+    <entrada nombre="IAltB" patilla="2"/>
+    <entrada nombre="IAeqB" patilla="3"/>
+    <entrada nombre="IAgtB" patilla="4"/>
+    <interna nombre="E0" valor="!(A0 ^ B0)"/>
+    <interna nombre="E1" valor="!(A1 ^ B1)"/>
+    <interna nombre="E2" valor="!(A2 ^ B2)"/>
+    <interna nombre="E3" valor="!(A3 ^ B3)"/>
+    <interna nombre="MAY" valor="A3 * !B3 + E3 * A2 * !B2 + E3 * E2 * A1 * !B1 + E3 * E2 * E1 * A0 * !B0"/>
+    <interna nombre="MEN" valor="!A3 * B3 + E3 * !A2 * B2 + E3 * E2 * !A1 * B1 + E3 * E2 * E1 * !A0 * B0"/>
+    <interna nombre="IG" valor="E3 * E2 * E1 * E0"/>
+    <salida nombre="QAgtB" patilla="5" valor="MAY + IG * !IAeqB * !IAltB"/>
+    <salida nombre="QAeqB" patilla="6" valor="IG * IAeqB"/>
+    <salida nombre="QAltB" patilla="7" valor="MEN + IG * !IAeqB * !IAgtB"/>
+  </funcion>
+  <funcion ref="138" titulo="Decodificador de 3 a 8 lineas" patillas="16" vcc="16" gnd="8" hoja="SN74HC138" nivel="B">
+    <entrada nombre="A" patilla="1"/>
+    <entrada nombre="B" patilla="2"/>
+    <entrada nombre="C" patilla="3"/>
+    <entrada nombre="G2A" patilla="4" activa="baja"/>
+    <entrada nombre="G2B" patilla="5" activa="baja"/>
+    <entrada nombre="G1" patilla="6"/>
+    <interna nombre="EN" valor="G1 * !G2A * !G2B"/>
+    <salida nombre="Y0" patilla="15" activa="baja" valor="!(EN * !C * !B * !A)"/>
+    <salida nombre="Y1" patilla="14" activa="baja" valor="!(EN * !C * !B * A)"/>
+    <salida nombre="Y2" patilla="13" activa="baja" valor="!(EN * !C * B * !A)"/>
+    <salida nombre="Y3" patilla="12" activa="baja" valor="!(EN * !C * B * A)"/>
+    <salida nombre="Y4" patilla="11" activa="baja" valor="!(EN * C * !B * !A)"/>
+    <salida nombre="Y5" patilla="10" activa="baja" valor="!(EN * C * !B * A)"/>
+    <salida nombre="Y6" patilla="9" activa="baja" valor="!(EN * C * B * !A)"/>
+    <salida nombre="Y7" patilla="7" activa="baja" valor="!(EN * C * B * A)"/>
+  </funcion>
+  <funcion ref="139" titulo="2 x decodificador de 2 a 4 lineas" patillas="16" vcc="16" gnd="8" hoja="SN74HC139" nivel="B">
+    <entrada nombre="1G" patilla="1" activa="baja"/>
+    <entrada nombre="1A" patilla="2"/>
+    <entrada nombre="1B" patilla="3"/>
+    <entrada nombre="2B" patilla="13"/>
+    <entrada nombre="2A" patilla="14"/>
+    <entrada nombre="2G" patilla="15" activa="baja"/>
+    <salida nombre="1Y0" patilla="4" activa="baja" valor="!(!1G * !1B * !1A)"/>
+    <salida nombre="1Y1" patilla="5" activa="baja" valor="!(!1G * !1B * 1A)"/>
+    <salida nombre="1Y2" patilla="6" activa="baja" valor="!(!1G * 1B * !1A)"/>
+    <salida nombre="1Y3" patilla="7" activa="baja" valor="!(!1G * 1B * 1A)"/>
+    <salida nombre="2Y0" patilla="12" activa="baja" valor="!(!2G * !2B * !2A)"/>
+    <salida nombre="2Y1" patilla="11" activa="baja" valor="!(!2G * !2B * 2A)"/>
+    <salida nombre="2Y2" patilla="10" activa="baja" valor="!(!2G * 2B * !2A)"/>
+    <salida nombre="2Y3" patilla="9" activa="baja" valor="!(!2G * 2B * 2A)"/>
+  </funcion>
+  <funcion ref="151" titulo="Multiplexor de 8 a 1 con salidas complementarias" patillas="16" vcc="16" gnd="8" hoja="SN74HC151" nivel="B">
+    <entrada nombre="D0" patilla="4"/>
+    <entrada nombre="D1" patilla="3"/>
+    <entrada nombre="D2" patilla="2"/>
+    <entrada nombre="D3" patilla="1"/>
+    <entrada nombre="D4" patilla="15"/>
+    <entrada nombre="D5" patilla="14"/>
+    <entrada nombre="D6" patilla="13"/>
+    <entrada nombre="D7" patilla="12"/>
+    <entrada nombre="C" patilla="9"/>
+    <entrada nombre="B" patilla="10"/>
+    <entrada nombre="A" patilla="11"/>
+    <entrada nombre="G" patilla="7" activa="baja"/>
+    <interna nombre="M" valor="!C * !B * !A * D0 + !C * !B * A * D1 + !C * B * !A * D2 + !C * B * A * D3 + C * !B * !A * D4 + C * !B * A * D5 + C * B * !A * D6 + C * B * A * D7"/>
+    <salida nombre="Y" patilla="5" valor="!G * M"/>
+    <salida nombre="W" patilla="6" activa="baja" valor="!(!G * M)"/>
+  </funcion>
+  <funcion ref="153" titulo="2 x multiplexor de 4 a 1" patillas="16" vcc="16" gnd="8" hoja="SN74HC153" nivel="B">
+    <entrada nombre="1G" patilla="1" activa="baja"/>
+    <entrada nombre="B" patilla="2"/>
+    <entrada nombre="1C3" patilla="3"/>
+    <entrada nombre="1C2" patilla="4"/>
+    <entrada nombre="1C1" patilla="5"/>
+    <entrada nombre="1C0" patilla="6"/>
+    <entrada nombre="2C0" patilla="10"/>
+    <entrada nombre="2C1" patilla="11"/>
+    <entrada nombre="2C2" patilla="12"/>
+    <entrada nombre="2C3" patilla="13"/>
+    <entrada nombre="A" patilla="14"/>
+    <entrada nombre="2G" patilla="15" activa="baja"/>
+    <salida nombre="1Y" patilla="7" valor="!1G * (!B * !A * 1C0 + !B * A * 1C1 + B * !A * 1C2 + B * A * 1C3)"/>
+    <salida nombre="2Y" patilla="9" valor="!2G * (!B * !A * 2C0 + !B * A * 2C1 + B * !A * 2C2 + B * A * 2C3)"/>
+  </funcion>
+  <funcion ref="157" titulo="4 x multiplexor de 2 a 1" patillas="16" vcc="16" gnd="8" hoja="SN74HC157" nivel="B">
+    <!-- La seleccion, A/B en la hoja de TI: aqui S, la de Nexperia, porque la barra separa la placa del nombre en un sistema -->
+    <entrada nombre="S" patilla="1"/>
+    <entrada nombre="1A" patilla="2"/>
+    <entrada nombre="1B" patilla="3"/>
+    <entrada nombre="2A" patilla="5"/>
+    <entrada nombre="2B" patilla="6"/>
+    <entrada nombre="3B" patilla="10"/>
+    <entrada nombre="3A" patilla="11"/>
+    <entrada nombre="4B" patilla="13"/>
+    <entrada nombre="4A" patilla="14"/>
+    <entrada nombre="G" patilla="15" activa="baja"/>
+    <salida nombre="1Y" patilla="4" valor="!G * (!S * 1A + S * 1B)"/>
+    <salida nombre="2Y" patilla="7" valor="!G * (!S * 2A + S * 2B)"/>
+    <salida nombre="3Y" patilla="9" valor="!G * (!S * 3A + S * 3B)"/>
+    <salida nombre="4Y" patilla="12" valor="!G * (!S * 4A + S * 4B)"/>
+  </funcion>
+  <funcion ref="158" titulo="4 x multiplexor de 2 a 1, salidas invertidas" patillas="16" vcc="16" gnd="8" hoja="SN74HC158" nivel="B">
+    <!-- La seleccion, A/B en la hoja: aqui S. El mismo patillaje que el 157 -->
+    <entrada nombre="S" patilla="1"/>
+    <entrada nombre="1A" patilla="2"/>
+    <entrada nombre="1B" patilla="3"/>
+    <entrada nombre="2A" patilla="5"/>
+    <entrada nombre="2B" patilla="6"/>
+    <entrada nombre="3B" patilla="10"/>
+    <entrada nombre="3A" patilla="11"/>
+    <entrada nombre="4B" patilla="13"/>
+    <entrada nombre="4A" patilla="14"/>
+    <entrada nombre="G" patilla="15" activa="baja"/>
+    <salida nombre="1Y" patilla="4" activa="baja" valor="!(!G * (!S * 1A + S * 1B))"/>
+    <salida nombre="2Y" patilla="7" activa="baja" valor="!(!G * (!S * 2A + S * 2B))"/>
+    <salida nombre="3Y" patilla="9" activa="baja" valor="!(!G * (!S * 3A + S * 3B))"/>
+    <salida nombre="4Y" patilla="12" activa="baja" valor="!(!G * (!S * 4A + S * 4B))"/>
+  </funcion>
+  <funcion ref="244" titulo="2 x 4 buffers de tres estados, OE activo a nivel bajo" patillas="20" vcc="20" gnd="10" hoja="SN74HC244" nivel="B">
+    <entrada nombre="1OE" patilla="1" activa="baja"/>
+    <entrada nombre="1A1" patilla="2"/>
+    <entrada nombre="1A2" patilla="4"/>
+    <entrada nombre="1A3" patilla="6"/>
+    <entrada nombre="1A4" patilla="8"/>
+    <entrada nombre="2A1" patilla="11"/>
+    <entrada nombre="2A2" patilla="13"/>
+    <entrada nombre="2A3" patilla="15"/>
+    <entrada nombre="2A4" patilla="17"/>
+    <entrada nombre="2OE" patilla="19" activa="baja"/>
+    <salida nombre="1Y1" patilla="18" habilita="!1OE" valor="1A1"/>
+    <salida nombre="1Y2" patilla="16" habilita="!1OE" valor="1A2"/>
+    <salida nombre="1Y3" patilla="14" habilita="!1OE" valor="1A3"/>
+    <salida nombre="1Y4" patilla="12" habilita="!1OE" valor="1A4"/>
+    <salida nombre="2Y1" patilla="9" habilita="!2OE" valor="2A1"/>
+    <salida nombre="2Y2" patilla="7" habilita="!2OE" valor="2A2"/>
+    <salida nombre="2Y3" patilla="5" habilita="!2OE" valor="2A3"/>
+    <salida nombre="2Y4" patilla="3" habilita="!2OE" valor="2A4"/>
+  </funcion>
+  <funcion ref="245" titulo="Transceptor de 8 bits de tres estados" patillas="20" vcc="20" gnd="10" hoja="SN74HC245" nivel="B">
+    <!-- A1-A8 y B1-B8 son entradas Y salidas: DIR a 0 lleva B a A; a 1, A a B; OE a 1, las dos sueltas -->
+    <entrada nombre="DIR" patilla="1"/>
+    <entrada nombre="OE" patilla="19" activa="baja"/>
+    <salida nombre="A1" patilla="2" lado="izq" habilita="!OE * !DIR" bidir="si" valor="B1"/>
+    <salida nombre="A2" patilla="3" lado="izq" habilita="!OE * !DIR" bidir="si" valor="B2"/>
+    <salida nombre="A3" patilla="4" lado="izq" habilita="!OE * !DIR" bidir="si" valor="B3"/>
+    <salida nombre="A4" patilla="5" lado="izq" habilita="!OE * !DIR" bidir="si" valor="B4"/>
+    <salida nombre="A5" patilla="6" lado="izq" habilita="!OE * !DIR" bidir="si" valor="B5"/>
+    <salida nombre="A6" patilla="7" lado="izq" habilita="!OE * !DIR" bidir="si" valor="B6"/>
+    <salida nombre="A7" patilla="8" lado="izq" habilita="!OE * !DIR" bidir="si" valor="B7"/>
+    <salida nombre="A8" patilla="9" lado="izq" habilita="!OE * !DIR" bidir="si" valor="B8"/>
+    <salida nombre="B1" patilla="18" habilita="!OE * DIR" bidir="si" valor="A1"/>
+    <salida nombre="B2" patilla="17" habilita="!OE * DIR" bidir="si" valor="A2"/>
+    <salida nombre="B3" patilla="16" habilita="!OE * DIR" bidir="si" valor="A3"/>
+    <salida nombre="B4" patilla="15" habilita="!OE * DIR" bidir="si" valor="A4"/>
+    <salida nombre="B5" patilla="14" habilita="!OE * DIR" bidir="si" valor="A5"/>
+    <salida nombre="B6" patilla="13" habilita="!OE * DIR" bidir="si" valor="A6"/>
+    <salida nombre="B7" patilla="12" habilita="!OE * DIR" bidir="si" valor="A7"/>
+    <salida nombre="B8" patilla="11" habilita="!OE * DIR" bidir="si" valor="A8"/>
+  </funcion>
+  <funcion ref="280" titulo="Generador y comprobador de paridad de 9 bits" patillas="14" vcc="14" gnd="7" hoja="CD74HC280" nivel="B" nc="3">
+    <!-- Las salidas, Sigma E y Sigma O en la hoja: aqui EVEN y ODD; las entradas, I0-I8, como en la hoja (A-I en la del SN74LS280) -->
+    <entrada nombre="I0" patilla="8"/>
+    <entrada nombre="I1" patilla="9"/>
+    <entrada nombre="I2" patilla="10"/>
+    <entrada nombre="I3" patilla="11"/>
+    <entrada nombre="I4" patilla="12"/>
+    <entrada nombre="I5" patilla="13"/>
+    <entrada nombre="I6" patilla="1"/>
+    <entrada nombre="I7" patilla="2"/>
+    <entrada nombre="I8" patilla="4"/>
+    <interna nombre="P" valor="I0 ^ I1 ^ I2 ^ I3 ^ I4 ^ I5 ^ I6 ^ I7 ^ I8"/>
+    <salida nombre="EVEN" patilla="5" valor="!P"/>
+    <salida nombre="ODD" patilla="6" valor="P"/>
+  </funcion>
+  <funcion ref="283" titulo="Sumador binario de 4 bits con acarreo rapido" patillas="16" vcc="16" gnd="8" hoja="CD74HC283" nivel="B">
+    <!-- Los nombres, los de la hoja (SCHS176E, figura de la seccion 4), contrastada el 03-12-2026: los bits de 0 a 3 (el SN74LS283 los numera de 1 a 4, con las sumas Sigma), y CIN y COUT -->
+    <entrada nombre="A0" patilla="5"/>
+    <entrada nombre="B0" patilla="6"/>
+    <entrada nombre="A1" patilla="3"/>
+    <entrada nombre="B1" patilla="2"/>
+    <entrada nombre="A2" patilla="14"/>
+    <entrada nombre="B2" patilla="15"/>
+    <entrada nombre="A3" patilla="12"/>
+    <entrada nombre="B3" patilla="11"/>
+    <entrada nombre="CIN" patilla="7"/>
+    <interna nombre="C1" valor="A0 * B0 + CIN * (A0 ^ B0)"/>
+    <interna nombre="C2" valor="A1 * B1 + C1 * (A1 ^ B1)"/>
+    <interna nombre="C3" valor="A2 * B2 + C2 * (A2 ^ B2)"/>
+    <salida nombre="S0" patilla="4" valor="A0 ^ B0 ^ CIN"/>
+    <salida nombre="S1" patilla="1" valor="A1 ^ B1 ^ C1"/>
+    <salida nombre="S2" patilla="13" valor="A2 ^ B2 ^ C2"/>
+    <salida nombre="S3" patilla="10" valor="A3 ^ B3 ^ C3"/>
+    <salida nombre="COUT" patilla="9" valor="A3 * B3 + C3 * (A3 ^ B3)"/>
+  </funcion>
+  <funcion ref="541" titulo="8 buffers de tres estados, dos OE activos a nivel bajo" patillas="20" vcc="20" gnd="10" hoja="SN74HC541" nivel="B">
+    <entrada nombre="OE1" patilla="1" activa="baja"/>
+    <entrada nombre="A1" patilla="2"/>
+    <entrada nombre="A2" patilla="3"/>
+    <entrada nombre="A3" patilla="4"/>
+    <entrada nombre="A4" patilla="5"/>
+    <entrada nombre="A5" patilla="6"/>
+    <entrada nombre="A6" patilla="7"/>
+    <entrada nombre="A7" patilla="8"/>
+    <entrada nombre="A8" patilla="9"/>
+    <entrada nombre="OE2" patilla="19" activa="baja"/>
+    <salida nombre="Y1" patilla="18" habilita="!OE1 * !OE2" valor="A1"/>
+    <salida nombre="Y2" patilla="17" habilita="!OE1 * !OE2" valor="A2"/>
+    <salida nombre="Y3" patilla="16" habilita="!OE1 * !OE2" valor="A3"/>
+    <salida nombre="Y4" patilla="15" habilita="!OE1 * !OE2" valor="A4"/>
+    <salida nombre="Y5" patilla="14" habilita="!OE1 * !OE2" valor="A5"/>
+    <salida nombre="Y6" patilla="13" habilita="!OE1 * !OE2" valor="A6"/>
+    <salida nombre="Y7" patilla="12" habilita="!OE1 * !OE2" valor="A7"/>
+    <salida nombre="Y8" patilla="11" habilita="!OE1 * !OE2" valor="A8"/>
+  </funcion>
+  <funcion ref="74" titulo="2 x biestable D con puesta a 1 y a 0" patillas="14" vcc="14" gnd="7" hoja="SN74HC74" nivel="C">
+    <!-- Q negada, con raya encima en la hoja: aqui QN. Con PRE y CLR a 0 a la vez, Q y QN a 1, como dice la hoja -->
+    <entrada nombre="1CLR" patilla="1" activa="baja"/>
+    <entrada nombre="1D" patilla="2"/>
+    <entrada nombre="1CLK" patilla="3" reloj="si"/>
+    <entrada nombre="1PRE" patilla="4" activa="baja"/>
+    <entrada nombre="2CLR" patilla="13" activa="baja"/>
+    <entrada nombre="2D" patilla="12"/>
+    <entrada nombre="2CLK" patilla="11" reloj="si"/>
+    <entrada nombre="2PRE" patilla="10" activa="baja"/>
+    <biestable nombre="F1" reloj="1CLK" flanco="sube" valor="1D" borra="!1CLR" pone="!1PRE"/>
+    <biestable nombre="F2" reloj="2CLK" flanco="sube" valor="2D" borra="!2CLR" pone="!2PRE"/>
+    <salida nombre="1Q" patilla="5" valor="F1"/>
+    <salida nombre="1QN" patilla="6" activa="baja" valor="!F1 + !1PRE * !1CLR"/>
+    <salida nombre="2Q" patilla="9" valor="F2"/>
+    <salida nombre="2QN" patilla="8" activa="baja" valor="!F2 + !2PRE * !2CLR"/>
+  </funcion>
+  <funcion ref="112" titulo="2 x biestable JK por flanco de bajada, con puesta a 1 y a 0" patillas="16" vcc="16" gnd="8" hoja="SN74HC112" nivel="C">
+    <!-- Q negada: QN. Con PRE y CLR a 0 a la vez, Q a 1 y QN a 0, como dice la tabla de Nexperia. La ecuacion lleva el termino de consenso J * !K: sin el, J a 1 y K a 0 con Q en X daria X, y un JK real da 1 -->
+    <entrada nombre="1CLK" patilla="1" activa="baja" reloj="si"/>
+    <entrada nombre="1K" patilla="2"/>
+    <entrada nombre="1J" patilla="3"/>
+    <entrada nombre="1PRE" patilla="4" activa="baja"/>
+    <entrada nombre="1CLR" patilla="15" activa="baja"/>
+    <entrada nombre="2CLK" patilla="13" activa="baja" reloj="si"/>
+    <entrada nombre="2K" patilla="12"/>
+    <entrada nombre="2J" patilla="11"/>
+    <entrada nombre="2PRE" patilla="10" activa="baja"/>
+    <entrada nombre="2CLR" patilla="14" activa="baja"/>
+    <biestable nombre="F1" reloj="1CLK" flanco="baja" valor="1J * !1K + 1J * !F1 + !1K * F1" borra="!1CLR" pone="!1PRE"/>
+    <biestable nombre="F2" reloj="2CLK" flanco="baja" valor="2J * !2K + 2J * !F2 + !2K * F2" borra="!2CLR" pone="!2PRE"/>
+    <salida nombre="1Q" patilla="5" valor="F1"/>
+    <salida nombre="1QN" patilla="6" activa="baja" valor="!F1"/>
+    <salida nombre="2Q" patilla="9" valor="F2"/>
+    <salida nombre="2QN" patilla="7" activa="baja" valor="!F2"/>
+  </funcion>
+  <funcion ref="164" titulo="Registro de desplazamiento de 8 bits, entrada serie y salida paralelo" patillas="14" vcc="14" gnd="7" hoja="SN74HC164" nivel="C">
+    <entrada nombre="A" patilla="1"/>
+    <entrada nombre="B" patilla="2"/>
+    <entrada nombre="CLK" patilla="8" reloj="si"/>
+    <entrada nombre="CLR" patilla="9" activa="baja"/>
+    <biestable nombre="F0" reloj="CLK" flanco="sube" valor="A * B" borra="!CLR"/>
+    <biestable nombre="F1" reloj="CLK" flanco="sube" valor="F0" borra="!CLR"/>
+    <biestable nombre="F2" reloj="CLK" flanco="sube" valor="F1" borra="!CLR"/>
+    <biestable nombre="F3" reloj="CLK" flanco="sube" valor="F2" borra="!CLR"/>
+    <biestable nombre="F4" reloj="CLK" flanco="sube" valor="F3" borra="!CLR"/>
+    <biestable nombre="F5" reloj="CLK" flanco="sube" valor="F4" borra="!CLR"/>
+    <biestable nombre="F6" reloj="CLK" flanco="sube" valor="F5" borra="!CLR"/>
+    <biestable nombre="F7" reloj="CLK" flanco="sube" valor="F6" borra="!CLR"/>
+    <salida nombre="QA" patilla="3" valor="F0"/>
+    <salida nombre="QB" patilla="4" valor="F1"/>
+    <salida nombre="QC" patilla="5" valor="F2"/>
+    <salida nombre="QD" patilla="6" valor="F3"/>
+    <salida nombre="QE" patilla="10" valor="F4"/>
+    <salida nombre="QF" patilla="11" valor="F5"/>
+    <salida nombre="QG" patilla="12" valor="F6"/>
+    <salida nombre="QH" patilla="13" valor="F7"/>
+  </funcion>
+  <funcion ref="165" titulo="Registro de desplazamiento de 8 bits, entrada paralelo y salida serie" patillas="16" vcc="16" gnd="8" hoja="SN74HC165" nivel="C">
+    <!-- SH/LD y CLK INH en la hoja: aqui SH_LD y CLKINH; QH negada, QHN. La carga en paralelo es asincrona (Nexperia: PL). CLK y CLKINH son el mismo reloj: avanza con el flanco de subida de cualquiera de los dos con el otro a 0 -->
+    <entrada nombre="SH_LD" patilla="1" activa="baja"/>
+    <entrada nombre="CLK" patilla="2" reloj="si"/>
+    <entrada nombre="CLKINH" patilla="15"/>
+    <entrada nombre="A" patilla="11"/>
+    <entrada nombre="B" patilla="12"/>
+    <entrada nombre="C" patilla="13"/>
+    <entrada nombre="D" patilla="14"/>
+    <entrada nombre="E" patilla="3"/>
+    <entrada nombre="F" patilla="4"/>
+    <entrada nombre="G" patilla="5"/>
+    <entrada nombre="H" patilla="6"/>
+    <entrada nombre="SER" patilla="10"/>
+    <biestable nombre="SR0" reloj="CLK + CLKINH" flanco="sube" valor="SER" borra="!SH_LD * !A" pone="!SH_LD * A" observable="si"/>
+    <biestable nombre="SR1" reloj="CLK + CLKINH" flanco="sube" valor="SR0" borra="!SH_LD * !B" pone="!SH_LD * B" observable="si"/>
+    <biestable nombre="SR2" reloj="CLK + CLKINH" flanco="sube" valor="SR1" borra="!SH_LD * !C" pone="!SH_LD * C" observable="si"/>
+    <biestable nombre="SR3" reloj="CLK + CLKINH" flanco="sube" valor="SR2" borra="!SH_LD * !D" pone="!SH_LD * D" observable="si"/>
+    <biestable nombre="SR4" reloj="CLK + CLKINH" flanco="sube" valor="SR3" borra="!SH_LD * !E" pone="!SH_LD * E" observable="si"/>
+    <biestable nombre="SR5" reloj="CLK + CLKINH" flanco="sube" valor="SR4" borra="!SH_LD * !F" pone="!SH_LD * F" observable="si"/>
+    <biestable nombre="SR6" reloj="CLK + CLKINH" flanco="sube" valor="SR5" borra="!SH_LD * !G" pone="!SH_LD * G" observable="si"/>
+    <biestable nombre="SR7" reloj="CLK + CLKINH" flanco="sube" valor="SR6" borra="!SH_LD * !H" pone="!SH_LD * H" observable="si"/>
+    <salida nombre="QH" patilla="9" valor="SR7"/>
+    <salida nombre="QHN" patilla="7" activa="baja" valor="!SR7"/>
+  </funcion>
+  <funcion ref="174" titulo="6 x biestable D con borrado comun" patillas="16" vcc="16" gnd="8" hoja="SN74HC174" nivel="C">
+    <entrada nombre="CLR" patilla="1" activa="baja"/>
+    <entrada nombre="CLK" patilla="9" reloj="si"/>
+    <entrada nombre="1D" patilla="3"/>
+    <entrada nombre="2D" patilla="4"/>
+    <entrada nombre="3D" patilla="6"/>
+    <entrada nombre="4D" patilla="11"/>
+    <entrada nombre="5D" patilla="13"/>
+    <entrada nombre="6D" patilla="14"/>
+    <biestable nombre="F1" reloj="CLK" flanco="sube" valor="1D" borra="!CLR"/>
+    <biestable nombre="F2" reloj="CLK" flanco="sube" valor="2D" borra="!CLR"/>
+    <biestable nombre="F3" reloj="CLK" flanco="sube" valor="3D" borra="!CLR"/>
+    <biestable nombre="F4" reloj="CLK" flanco="sube" valor="4D" borra="!CLR"/>
+    <biestable nombre="F5" reloj="CLK" flanco="sube" valor="5D" borra="!CLR"/>
+    <biestable nombre="F6" reloj="CLK" flanco="sube" valor="6D" borra="!CLR"/>
+    <salida nombre="1Q" patilla="2" valor="F1"/>
+    <salida nombre="2Q" patilla="5" valor="F2"/>
+    <salida nombre="3Q" patilla="7" valor="F3"/>
+    <salida nombre="4Q" patilla="10" valor="F4"/>
+    <salida nombre="5Q" patilla="12" valor="F5"/>
+    <salida nombre="6Q" patilla="15" valor="F6"/>
+  </funcion>
+  <funcion ref="273" titulo="8 x biestable D con borrado comun" patillas="20" vcc="20" gnd="10" hoja="SN74HC273" nivel="C">
+    <entrada nombre="CLR" patilla="1" activa="baja"/>
+    <entrada nombre="CLK" patilla="11" reloj="si"/>
+    <entrada nombre="1D" patilla="3"/>
+    <entrada nombre="2D" patilla="4"/>
+    <entrada nombre="3D" patilla="7"/>
+    <entrada nombre="4D" patilla="8"/>
+    <entrada nombre="5D" patilla="13"/>
+    <entrada nombre="6D" patilla="14"/>
+    <entrada nombre="7D" patilla="17"/>
+    <entrada nombre="8D" patilla="18"/>
+    <biestable nombre="F1" reloj="CLK" flanco="sube" valor="1D" borra="!CLR"/>
+    <biestable nombre="F2" reloj="CLK" flanco="sube" valor="2D" borra="!CLR"/>
+    <biestable nombre="F3" reloj="CLK" flanco="sube" valor="3D" borra="!CLR"/>
+    <biestable nombre="F4" reloj="CLK" flanco="sube" valor="4D" borra="!CLR"/>
+    <biestable nombre="F5" reloj="CLK" flanco="sube" valor="5D" borra="!CLR"/>
+    <biestable nombre="F6" reloj="CLK" flanco="sube" valor="6D" borra="!CLR"/>
+    <biestable nombre="F7" reloj="CLK" flanco="sube" valor="7D" borra="!CLR"/>
+    <biestable nombre="F8" reloj="CLK" flanco="sube" valor="8D" borra="!CLR"/>
+    <salida nombre="1Q" patilla="2" valor="F1"/>
+    <salida nombre="2Q" patilla="5" valor="F2"/>
+    <salida nombre="3Q" patilla="6" valor="F3"/>
+    <salida nombre="4Q" patilla="9" valor="F4"/>
+    <salida nombre="5Q" patilla="12" valor="F5"/>
+    <salida nombre="6Q" patilla="15" valor="F6"/>
+    <salida nombre="7Q" patilla="16" valor="F7"/>
+    <salida nombre="8Q" patilla="19" valor="F8"/>
+  </funcion>
+  <funcion ref="373" titulo="8 x cerrojo D transparente, salidas de tres estados" patillas="20" vcc="20" gnd="10" hoja="SN74HC373" nivel="C">
+    <entrada nombre="OE" patilla="1" activa="baja"/>
+    <entrada nombre="LE" patilla="11"/>
+    <entrada nombre="1D" patilla="3"/>
+    <entrada nombre="2D" patilla="4"/>
+    <entrada nombre="3D" patilla="7"/>
+    <entrada nombre="4D" patilla="8"/>
+    <entrada nombre="5D" patilla="13"/>
+    <entrada nombre="6D" patilla="14"/>
+    <entrada nombre="7D" patilla="17"/>
+    <entrada nombre="8D" patilla="18"/>
+    <cerrojo nombre="L1" habilita="LE" valor="1D"/>
+    <cerrojo nombre="L2" habilita="LE" valor="2D"/>
+    <cerrojo nombre="L3" habilita="LE" valor="3D"/>
+    <cerrojo nombre="L4" habilita="LE" valor="4D"/>
+    <cerrojo nombre="L5" habilita="LE" valor="5D"/>
+    <cerrojo nombre="L6" habilita="LE" valor="6D"/>
+    <cerrojo nombre="L7" habilita="LE" valor="7D"/>
+    <cerrojo nombre="L8" habilita="LE" valor="8D"/>
+    <salida nombre="1Q" patilla="2" habilita="!OE" valor="L1"/>
+    <salida nombre="2Q" patilla="5" habilita="!OE" valor="L2"/>
+    <salida nombre="3Q" patilla="6" habilita="!OE" valor="L3"/>
+    <salida nombre="4Q" patilla="9" habilita="!OE" valor="L4"/>
+    <salida nombre="5Q" patilla="12" habilita="!OE" valor="L5"/>
+    <salida nombre="6Q" patilla="15" habilita="!OE" valor="L6"/>
+    <salida nombre="7Q" patilla="16" habilita="!OE" valor="L7"/>
+    <salida nombre="8Q" patilla="19" habilita="!OE" valor="L8"/>
+  </funcion>
+  <funcion ref="374" titulo="8 x biestable D, salidas de tres estados" patillas="20" vcc="20" gnd="10" hoja="SN74HC374" nivel="C">
+    <entrada nombre="OE" patilla="1" activa="baja"/>
+    <entrada nombre="CLK" patilla="11" reloj="si"/>
+    <entrada nombre="1D" patilla="3"/>
+    <entrada nombre="2D" patilla="4"/>
+    <entrada nombre="3D" patilla="7"/>
+    <entrada nombre="4D" patilla="8"/>
+    <entrada nombre="5D" patilla="13"/>
+    <entrada nombre="6D" patilla="14"/>
+    <entrada nombre="7D" patilla="17"/>
+    <entrada nombre="8D" patilla="18"/>
+    <biestable nombre="F1" reloj="CLK" flanco="sube" valor="1D"/>
+    <biestable nombre="F2" reloj="CLK" flanco="sube" valor="2D"/>
+    <biestable nombre="F3" reloj="CLK" flanco="sube" valor="3D"/>
+    <biestable nombre="F4" reloj="CLK" flanco="sube" valor="4D"/>
+    <biestable nombre="F5" reloj="CLK" flanco="sube" valor="5D"/>
+    <biestable nombre="F6" reloj="CLK" flanco="sube" valor="6D"/>
+    <biestable nombre="F7" reloj="CLK" flanco="sube" valor="7D"/>
+    <biestable nombre="F8" reloj="CLK" flanco="sube" valor="8D"/>
+    <salida nombre="1Q" patilla="2" habilita="!OE" valor="F1"/>
+    <salida nombre="2Q" patilla="5" habilita="!OE" valor="F2"/>
+    <salida nombre="3Q" patilla="6" habilita="!OE" valor="F3"/>
+    <salida nombre="4Q" patilla="9" habilita="!OE" valor="F4"/>
+    <salida nombre="5Q" patilla="12" habilita="!OE" valor="F5"/>
+    <salida nombre="6Q" patilla="15" habilita="!OE" valor="F6"/>
+    <salida nombre="7Q" patilla="16" habilita="!OE" valor="F7"/>
+    <salida nombre="8Q" patilla="19" habilita="!OE" valor="F8"/>
+  </funcion>
+  <funcion ref="573" titulo="8 x cerrojo D transparente, salidas de tres estados (patillaje de bus)" patillas="20" vcc="20" gnd="10" hoja="SN74HC573A" nivel="C">
+    <entrada nombre="OE" patilla="1" activa="baja"/>
+    <entrada nombre="LE" patilla="11"/>
+    <entrada nombre="1D" patilla="2"/>
+    <entrada nombre="2D" patilla="3"/>
+    <entrada nombre="3D" patilla="4"/>
+    <entrada nombre="4D" patilla="5"/>
+    <entrada nombre="5D" patilla="6"/>
+    <entrada nombre="6D" patilla="7"/>
+    <entrada nombre="7D" patilla="8"/>
+    <entrada nombre="8D" patilla="9"/>
+    <cerrojo nombre="L1" habilita="LE" valor="1D"/>
+    <cerrojo nombre="L2" habilita="LE" valor="2D"/>
+    <cerrojo nombre="L3" habilita="LE" valor="3D"/>
+    <cerrojo nombre="L4" habilita="LE" valor="4D"/>
+    <cerrojo nombre="L5" habilita="LE" valor="5D"/>
+    <cerrojo nombre="L6" habilita="LE" valor="6D"/>
+    <cerrojo nombre="L7" habilita="LE" valor="7D"/>
+    <cerrojo nombre="L8" habilita="LE" valor="8D"/>
+    <salida nombre="1Q" patilla="19" habilita="!OE" valor="L1"/>
+    <salida nombre="2Q" patilla="18" habilita="!OE" valor="L2"/>
+    <salida nombre="3Q" patilla="17" habilita="!OE" valor="L3"/>
+    <salida nombre="4Q" patilla="16" habilita="!OE" valor="L4"/>
+    <salida nombre="5Q" patilla="15" habilita="!OE" valor="L5"/>
+    <salida nombre="6Q" patilla="14" habilita="!OE" valor="L6"/>
+    <salida nombre="7Q" patilla="13" habilita="!OE" valor="L7"/>
+    <salida nombre="8Q" patilla="12" habilita="!OE" valor="L8"/>
+  </funcion>
+  <funcion ref="574" titulo="8 x biestable D, salidas de tres estados (patillaje de bus)" patillas="20" vcc="20" gnd="10" hoja="SN74HC574" nivel="C">
+    <entrada nombre="OE" patilla="1" activa="baja"/>
+    <entrada nombre="CLK" patilla="11" reloj="si"/>
+    <entrada nombre="1D" patilla="2"/>
+    <entrada nombre="2D" patilla="3"/>
+    <entrada nombre="3D" patilla="4"/>
+    <entrada nombre="4D" patilla="5"/>
+    <entrada nombre="5D" patilla="6"/>
+    <entrada nombre="6D" patilla="7"/>
+    <entrada nombre="7D" patilla="8"/>
+    <entrada nombre="8D" patilla="9"/>
+    <biestable nombre="F1" reloj="CLK" flanco="sube" valor="1D"/>
+    <biestable nombre="F2" reloj="CLK" flanco="sube" valor="2D"/>
+    <biestable nombre="F3" reloj="CLK" flanco="sube" valor="3D"/>
+    <biestable nombre="F4" reloj="CLK" flanco="sube" valor="4D"/>
+    <biestable nombre="F5" reloj="CLK" flanco="sube" valor="5D"/>
+    <biestable nombre="F6" reloj="CLK" flanco="sube" valor="6D"/>
+    <biestable nombre="F7" reloj="CLK" flanco="sube" valor="7D"/>
+    <biestable nombre="F8" reloj="CLK" flanco="sube" valor="8D"/>
+    <salida nombre="1Q" patilla="19" habilita="!OE" valor="F1"/>
+    <salida nombre="2Q" patilla="18" habilita="!OE" valor="F2"/>
+    <salida nombre="3Q" patilla="17" habilita="!OE" valor="F3"/>
+    <salida nombre="4Q" patilla="16" habilita="!OE" valor="F4"/>
+    <salida nombre="5Q" patilla="15" habilita="!OE" valor="F5"/>
+    <salida nombre="6Q" patilla="14" habilita="!OE" valor="F6"/>
+    <salida nombre="7Q" patilla="13" habilita="!OE" valor="F7"/>
+    <salida nombre="8Q" patilla="12" habilita="!OE" valor="F8"/>
+  </funcion>
+  <funcion ref="595" titulo="Registro de desplazamiento de 8 bits con registro de salida de tres estados" patillas="16" vcc="16" gnd="8" hoja="SN74HC595" nivel="C">
+    <!-- SR0-SR7, el registro de desplazamiento, se ven en el dibujo: son las casillas de la muestra de 6.2. QH' (QHp en el dibujo) sale de SR7, sin OE -->
+    <entrada nombre="SER" patilla="14"/>
+    <entrada nombre="SRCLK" patilla="11" reloj="si"/>
+    <entrada nombre="SRCLR" patilla="10" activa="baja"/>
+    <entrada nombre="RCLK" patilla="12" reloj="si"/>
+    <entrada nombre="OE" patilla="13" activa="baja"/>
+    <biestable nombre="SR0" reloj="SRCLK" flanco="sube" valor="SER" borra="!SRCLR" observable="si"/>
+    <biestable nombre="SR1" reloj="SRCLK" flanco="sube" valor="SR0" borra="!SRCLR" observable="si"/>
+    <biestable nombre="SR2" reloj="SRCLK" flanco="sube" valor="SR1" borra="!SRCLR" observable="si"/>
+    <biestable nombre="SR3" reloj="SRCLK" flanco="sube" valor="SR2" borra="!SRCLR" observable="si"/>
+    <biestable nombre="SR4" reloj="SRCLK" flanco="sube" valor="SR3" borra="!SRCLR" observable="si"/>
+    <biestable nombre="SR5" reloj="SRCLK" flanco="sube" valor="SR4" borra="!SRCLR" observable="si"/>
+    <biestable nombre="SR6" reloj="SRCLK" flanco="sube" valor="SR5" borra="!SRCLR" observable="si"/>
+    <biestable nombre="SR7" reloj="SRCLK" flanco="sube" valor="SR6" borra="!SRCLR" observable="si"/>
+    <biestable nombre="ST0" reloj="RCLK" flanco="sube" valor="SR0"/>
+    <biestable nombre="ST1" reloj="RCLK" flanco="sube" valor="SR1"/>
+    <biestable nombre="ST2" reloj="RCLK" flanco="sube" valor="SR2"/>
+    <biestable nombre="ST3" reloj="RCLK" flanco="sube" valor="SR3"/>
+    <biestable nombre="ST4" reloj="RCLK" flanco="sube" valor="SR4"/>
+    <biestable nombre="ST5" reloj="RCLK" flanco="sube" valor="SR5"/>
+    <biestable nombre="ST6" reloj="RCLK" flanco="sube" valor="SR6"/>
+    <biestable nombre="ST7" reloj="RCLK" flanco="sube" valor="SR7"/>
+    <salida nombre="QA" patilla="15" habilita="!OE" valor="ST0"/>
+    <salida nombre="QB" patilla="1" habilita="!OE" valor="ST1"/>
+    <salida nombre="QC" patilla="2" habilita="!OE" valor="ST2"/>
+    <salida nombre="QD" patilla="3" habilita="!OE" valor="ST3"/>
+    <salida nombre="QE" patilla="4" habilita="!OE" valor="ST4"/>
+    <salida nombre="QF" patilla="5" habilita="!OE" valor="ST5"/>
+    <salida nombre="QG" patilla="6" habilita="!OE" valor="ST6"/>
+    <salida nombre="QH" patilla="7" habilita="!OE" valor="ST7"/>
+    <salida nombre="QH'" patilla="9" valor="SR7"/>
+  </funcion>
+  <funcion ref="161" titulo="Contador binario sincrono de 4 bits, borrado asincrono" patillas="16" vcc="16" gnd="8" hoja="SN74HC161" nivel="C">
+    <!-- Las internas T0-T3: el acarreo de la cuenta. Los biestables F0-F3, que leen el estado de los de antes y el suyo, son las cuatro salidas -->
+    <entrada nombre="CLR" patilla="1" activa="baja"/>
+    <entrada nombre="CLK" patilla="2" reloj="si"/>
+    <entrada nombre="A" patilla="3"/>
+    <entrada nombre="B" patilla="4"/>
+    <entrada nombre="C" patilla="5"/>
+    <entrada nombre="D" patilla="6"/>
+    <entrada nombre="ENP" patilla="7"/>
+    <entrada nombre="LOAD" patilla="9" activa="baja"/>
+    <entrada nombre="ENT" patilla="10"/>
+    <interna nombre="T0" valor="ENP * ENT"/>
+    <interna nombre="T1" valor="T0 * F0"/>
+    <interna nombre="T2" valor="T1 * F1"/>
+    <interna nombre="T3" valor="T2 * F2"/>
+    <biestable nombre="F0" reloj="CLK" flanco="sube" valor="!LOAD * A + LOAD * (F0 ^ T0)" borra="!CLR"/>
+    <biestable nombre="F1" reloj="CLK" flanco="sube" valor="!LOAD * B + LOAD * (F1 ^ T1)" borra="!CLR"/>
+    <biestable nombre="F2" reloj="CLK" flanco="sube" valor="!LOAD * C + LOAD * (F2 ^ T2)" borra="!CLR"/>
+    <biestable nombre="F3" reloj="CLK" flanco="sube" valor="!LOAD * D + LOAD * (F3 ^ T3)" borra="!CLR"/>
+    <salida nombre="QA" patilla="14" valor="F0"/>
+    <salida nombre="QB" patilla="13" valor="F1"/>
+    <salida nombre="QC" patilla="12" valor="F2"/>
+    <salida nombre="QD" patilla="11" valor="F3"/>
+    <salida nombre="RCO" patilla="15" valor="ENT * F0 * F1 * F2 * F3"/>
+  </funcion>
+  <funcion ref="163" titulo="Contador binario sincrono de 4 bits, borrado sincrono" patillas="16" vcc="16" gnd="8" hoja="SN74HC163" nivel="C">
+    <!-- Las internas T0-T3: el acarreo de la cuenta. Los biestables F0-F3, que leen el estado de los de antes y el suyo, son las cuatro salidas -->
+    <entrada nombre="CLR" patilla="1" activa="baja"/>
+    <entrada nombre="CLK" patilla="2" reloj="si"/>
+    <entrada nombre="A" patilla="3"/>
+    <entrada nombre="B" patilla="4"/>
+    <entrada nombre="C" patilla="5"/>
+    <entrada nombre="D" patilla="6"/>
+    <entrada nombre="ENP" patilla="7"/>
+    <entrada nombre="LOAD" patilla="9" activa="baja"/>
+    <entrada nombre="ENT" patilla="10"/>
+    <interna nombre="T0" valor="ENP * ENT"/>
+    <interna nombre="T1" valor="T0 * F0"/>
+    <interna nombre="T2" valor="T1 * F1"/>
+    <interna nombre="T3" valor="T2 * F2"/>
+    <biestable nombre="F0" reloj="CLK" flanco="sube" valor="CLR * (!LOAD * A + LOAD * (F0 ^ T0))"/>
+    <biestable nombre="F1" reloj="CLK" flanco="sube" valor="CLR * (!LOAD * B + LOAD * (F1 ^ T1))"/>
+    <biestable nombre="F2" reloj="CLK" flanco="sube" valor="CLR * (!LOAD * C + LOAD * (F2 ^ T2))"/>
+    <biestable nombre="F3" reloj="CLK" flanco="sube" valor="CLR * (!LOAD * D + LOAD * (F3 ^ T3))"/>
+    <salida nombre="QA" patilla="14" valor="F0"/>
+    <salida nombre="QB" patilla="13" valor="F1"/>
+    <salida nombre="QC" patilla="12" valor="F2"/>
+    <salida nombre="QD" patilla="11" valor="F3"/>
+    <salida nombre="RCO" patilla="15" valor="ENT * F0 * F1 * F2 * F3"/>
+  </funcion>
+  <funcion ref="393" titulo="2 x contador binario asincrono de 4 bits" patillas="14" vcc="14" gnd="7" hoja="SN74HC393" nivel="C">
+    <!-- Asincrono, en cascada: cada biestable lo cambia el flanco de bajada del anterior, con su retardo, y entre medias se ven los estados falsos. El reloj, 1CLK y 2CLK, por flanco de bajada; CLR, activo a nivel alto -->
+    <entrada nombre="1CLK" patilla="1" activa="baja" reloj="si"/>
+    <entrada nombre="1CLR" patilla="2"/>
+    <entrada nombre="2CLK" patilla="13" activa="baja" reloj="si"/>
+    <entrada nombre="2CLR" patilla="12"/>
+    <biestable nombre="1F0" reloj="1CLK" flanco="baja" valor="!1F0" borra="1CLR"/>
+    <biestable nombre="1F1" reloj="1F0" flanco="baja" valor="!1F1" borra="1CLR"/>
+    <biestable nombre="1F2" reloj="1F1" flanco="baja" valor="!1F2" borra="1CLR"/>
+    <biestable nombre="1F3" reloj="1F2" flanco="baja" valor="!1F3" borra="1CLR"/>
+    <biestable nombre="2F0" reloj="2CLK" flanco="baja" valor="!2F0" borra="2CLR"/>
+    <biestable nombre="2F1" reloj="2F0" flanco="baja" valor="!2F1" borra="2CLR"/>
+    <biestable nombre="2F2" reloj="2F1" flanco="baja" valor="!2F2" borra="2CLR"/>
+    <biestable nombre="2F3" reloj="2F2" flanco="baja" valor="!2F3" borra="2CLR"/>
+    <salida nombre="1QA" patilla="3" valor="1F0"/>
+    <salida nombre="1QB" patilla="4" valor="1F1"/>
+    <salida nombre="1QC" patilla="5" valor="1F2"/>
+    <salida nombre="1QD" patilla="6" valor="1F3"/>
+    <salida nombre="2QA" patilla="11" valor="2F0"/>
+    <salida nombre="2QB" patilla="10" valor="2F1"/>
+    <salida nombre="2QC" patilla="9" valor="2F2"/>
+    <salida nombre="2QD" patilla="8" valor="2F3"/>
+  </funcion>
+  <funcion ref="4017" titulo="Contador Johnson de decadas con 10 salidas decodificadas" patillas="16" vcc="16" gnd="8" hoja="CD74HC4017" nivel="C">
+    <!-- Las salidas, 0-9 en la hoja: Q0-Q9; CP, CE (activa a nivel bajo: a 1 no cuenta; su flanco de bajada con CP a 1 cuenta) y TC, como en la hoja. Un contador Johnson de cinco biestables, J0-J4, con su decodificacion; sin la logica que corrige un estado invalido -->
+    <entrada nombre="CP" patilla="14" reloj="si"/>
+    <entrada nombre="CE" patilla="13" activa="baja"/>
+    <entrada nombre="MR" patilla="15"/>
+    <biestable nombre="J0" reloj="CP * !CE" flanco="sube" valor="!J4" borra="MR"/>
+    <biestable nombre="J1" reloj="CP * !CE" flanco="sube" valor="J0" borra="MR"/>
+    <biestable nombre="J2" reloj="CP * !CE" flanco="sube" valor="J1" borra="MR"/>
+    <biestable nombre="J3" reloj="CP * !CE" flanco="sube" valor="J2" borra="MR"/>
+    <biestable nombre="J4" reloj="CP * !CE" flanco="sube" valor="J3" borra="MR"/>
+    <salida nombre="Q0" patilla="3" valor="!J0 * !J4"/>
+    <salida nombre="Q1" patilla="2" valor="J0 * !J1"/>
+    <salida nombre="Q2" patilla="4" valor="J1 * !J2"/>
+    <salida nombre="Q3" patilla="7" valor="J2 * !J3"/>
+    <salida nombre="Q4" patilla="10" valor="J3 * !J4"/>
+    <salida nombre="Q5" patilla="1" valor="J0 * J4"/>
+    <salida nombre="Q6" patilla="5" valor="!J0 * J1"/>
+    <salida nombre="Q7" patilla="6" valor="!J1 * J2"/>
+    <salida nombre="Q8" patilla="9" valor="!J2 * J3"/>
+    <salida nombre="Q9" patilla="11" valor="!J3 * J4"/>
+    <salida nombre="TC" patilla="12" valor="!J4"/>
+  </funcion>
+  <!-- EL NIVEL D (fase L6, analisis §18): los decodificadores de 7 segmentos y los contadores BCD -->
+  <funcion ref="47" titulo="Decodificador BCD a 7 segmentos, salidas abiertas activas a nivel bajo" patillas="16" vcc="16" gnd="8" hoja="SN74LS47" nivel="B" familia_placa="LS">
+    <!-- Las salidas a-g, abiertas y activas a nivel bajo: un display de anodo comun, con su resistencia por segmento, a VCC. BI/RBO de la hoja es BIRBO: un AND cableado, con pull-up por dentro (3,8 kohm: IIL 1,2 mA a 0,4 V); a 0 desde fuera apaga todo (BI), y el chip lo pone a 0 cuando RBI = 0, LT = 1 y la cuenta es 0 (RBO): asi se apagan los ceros a la izquierda. LT a 0 enciende todo. Las M0-M15: la cuenta de D C B A. En LS, cada salida absorbe 24 mA con 0,5 V (r_baja 20,8 ohm) y aguanta 15 V apagada; BIRBO, 3,2 mA con 0,5 V. El 6 y el 9 sin cola -->
+    <entrada nombre="A" patilla="7"/>
+    <entrada nombre="B" patilla="1"/>
+    <entrada nombre="C" patilla="2"/>
+    <entrada nombre="D" patilla="6"/>
+    <entrada nombre="LT" patilla="3" activa="baja"/>
+    <entrada nombre="RBI" patilla="5" activa="baja"/>
+    <interna nombre="M0" valor="!D * !C * !B * !A"/>
+    <interna nombre="M1" valor="!D * !C * !B * A"/>
+    <interna nombre="M2" valor="!D * !C * B * !A"/>
+    <interna nombre="M3" valor="!D * !C * B * A"/>
+    <interna nombre="M4" valor="!D * C * !B * !A"/>
+    <interna nombre="M5" valor="!D * C * !B * A"/>
+    <interna nombre="M6" valor="!D * C * B * !A"/>
+    <interna nombre="M7" valor="!D * C * B * A"/>
+    <interna nombre="M8" valor="D * !C * !B * !A"/>
+    <interna nombre="M9" valor="D * !C * !B * A"/>
+    <interna nombre="M10" valor="D * !C * B * !A"/>
+    <interna nombre="M11" valor="D * !C * B * A"/>
+    <interna nombre="M12" valor="D * C * !B * !A"/>
+    <interna nombre="M13" valor="D * C * !B * A"/>
+    <interna nombre="M14" valor="D * C * B * !A"/>
+    <interna nombre="M15" valor="D * C * B * A"/>
+    <salida nombre="BIRBO" patilla="4" valor="0" habilita="LT * !RBI * M0" bidir="si" pullup="3800" activa="baja" lado="izq"/>
+    <salida nombre="a" patilla="13" valor="!(BIRBO * (!LT + M0 + M2 + M3 + M5 + M7 + M8 + M9 + M13))" abierta="si" activa="baja"/>
+    <salida nombre="b" patilla="12" valor="!(BIRBO * (!LT + M0 + M1 + M2 + M3 + M4 + M7 + M8 + M9 + M12))" abierta="si" activa="baja"/>
+    <salida nombre="c" patilla="11" valor="!(BIRBO * (!LT + M0 + M1 + M3 + M4 + M5 + M6 + M7 + M8 + M9 + M11))" abierta="si" activa="baja"/>
+    <salida nombre="d" patilla="10" valor="!(BIRBO * (!LT + M0 + M2 + M3 + M5 + M6 + M8 + M10 + M11 + M13 + M14))" abierta="si" activa="baja"/>
+    <salida nombre="e" patilla="9" valor="!(BIRBO * (!LT + M0 + M2 + M6 + M8 + M10 + M14))" abierta="si" activa="baja"/>
+    <salida nombre="f" patilla="15" valor="!(BIRBO * (!LT + M0 + M4 + M5 + M6 + M8 + M9 + M12 + M13 + M14))" abierta="si" activa="baja"/>
+    <salida nombre="g" patilla="14" valor="!(BIRBO * (!LT + M2 + M3 + M4 + M5 + M6 + M8 + M9 + M10 + M11 + M12 + M13 + M14))" abierta="si" activa="baja"/>
+    <electrica familias="LS" salidas="a b c d e f g" r_baja="20.8"/>
+    <electrica familias="LS" salidas="BIRBO" r_baja="156"/>
+  </funcion>
+  <funcion ref="247" titulo="Decodificador BCD a 7 segmentos, salidas abiertas activas a nivel bajo, 6 y 9 con cola" patillas="16" vcc="16" gnd="8" hoja="SN74LS247" nivel="B" familia_placa="LS">
+    <!-- Las salidas a-g, abiertas y activas a nivel bajo: un display de anodo comun, con su resistencia por segmento, a VCC. BI/RBO de la hoja es BIRBO: un AND cableado, con pull-up por dentro (3,8 kohm: IIL 1,2 mA a 0,4 V); a 0 desde fuera apaga todo (BI), y el chip lo pone a 0 cuando RBI = 0, LT = 1 y la cuenta es 0 (RBO): asi se apagan los ceros a la izquierda. LT a 0 enciende todo. Las M0-M15: la cuenta de D C B A. En LS, cada salida absorbe 24 mA con 0,5 V (r_baja 20,8 ohm) y aguanta 15 V apagada; BIRBO, 3,2 mA con 0,5 V. El 6 y el 9 con cola (la a en el 6, la d en el 9): lo unico que lo separa del 47 -->
+    <entrada nombre="A" patilla="7"/>
+    <entrada nombre="B" patilla="1"/>
+    <entrada nombre="C" patilla="2"/>
+    <entrada nombre="D" patilla="6"/>
+    <entrada nombre="LT" patilla="3" activa="baja"/>
+    <entrada nombre="RBI" patilla="5" activa="baja"/>
+    <interna nombre="M0" valor="!D * !C * !B * !A"/>
+    <interna nombre="M1" valor="!D * !C * !B * A"/>
+    <interna nombre="M2" valor="!D * !C * B * !A"/>
+    <interna nombre="M3" valor="!D * !C * B * A"/>
+    <interna nombre="M4" valor="!D * C * !B * !A"/>
+    <interna nombre="M5" valor="!D * C * !B * A"/>
+    <interna nombre="M6" valor="!D * C * B * !A"/>
+    <interna nombre="M7" valor="!D * C * B * A"/>
+    <interna nombre="M8" valor="D * !C * !B * !A"/>
+    <interna nombre="M9" valor="D * !C * !B * A"/>
+    <interna nombre="M10" valor="D * !C * B * !A"/>
+    <interna nombre="M11" valor="D * !C * B * A"/>
+    <interna nombre="M12" valor="D * C * !B * !A"/>
+    <interna nombre="M13" valor="D * C * !B * A"/>
+    <interna nombre="M14" valor="D * C * B * !A"/>
+    <interna nombre="M15" valor="D * C * B * A"/>
+    <salida nombre="BIRBO" patilla="4" valor="0" habilita="LT * !RBI * M0" bidir="si" pullup="3800" activa="baja" lado="izq"/>
+    <salida nombre="a" patilla="13" valor="!(BIRBO * (!LT + M0 + M2 + M3 + M5 + M6 + M7 + M8 + M9 + M13))" abierta="si" activa="baja"/>
+    <salida nombre="b" patilla="12" valor="!(BIRBO * (!LT + M0 + M1 + M2 + M3 + M4 + M7 + M8 + M9 + M12))" abierta="si" activa="baja"/>
+    <salida nombre="c" patilla="11" valor="!(BIRBO * (!LT + M0 + M1 + M3 + M4 + M5 + M6 + M7 + M8 + M9 + M11))" abierta="si" activa="baja"/>
+    <salida nombre="d" patilla="10" valor="!(BIRBO * (!LT + M0 + M2 + M3 + M5 + M6 + M8 + M9 + M10 + M11 + M13 + M14))" abierta="si" activa="baja"/>
+    <salida nombre="e" patilla="9" valor="!(BIRBO * (!LT + M0 + M2 + M6 + M8 + M10 + M14))" abierta="si" activa="baja"/>
+    <salida nombre="f" patilla="15" valor="!(BIRBO * (!LT + M0 + M4 + M5 + M6 + M8 + M9 + M12 + M13 + M14))" abierta="si" activa="baja"/>
+    <salida nombre="g" patilla="14" valor="!(BIRBO * (!LT + M2 + M3 + M4 + M5 + M6 + M8 + M9 + M10 + M11 + M12 + M13 + M14))" abierta="si" activa="baja"/>
+    <electrica familias="LS" salidas="a b c d e f g" r_baja="20.8"/>
+    <electrica familias="LS" salidas="BIRBO" r_baja="156"/>
+  </funcion>
+  <funcion ref="48" titulo="Decodificador BCD a 7 segmentos, salidas activas a nivel alto con pull-up" patillas="16" vcc="16" gnd="8" hoja="SN74LS47" nivel="B" familia_placa="LS">
+    <!-- Las salidas a-g, activas a nivel alto, con pull-up por dentro: un display de catodo comun. El pull-up, 3,19 kohm (IO min -1,3 mA a 0,85 V; la hoja lo llama de 2 kohm, el tipico); a nivel bajo, en LS, 6 mA con 0,5 V. BIRBO, LT y RBI, como en el 47. El 6 y el 9 sin cola. La hoja es la del 47 (SDLS111) -->
+    <entrada nombre="A" patilla="7"/>
+    <entrada nombre="B" patilla="1"/>
+    <entrada nombre="C" patilla="2"/>
+    <entrada nombre="D" patilla="6"/>
+    <entrada nombre="LT" patilla="3" activa="baja"/>
+    <entrada nombre="RBI" patilla="5" activa="baja"/>
+    <interna nombre="M0" valor="!D * !C * !B * !A"/>
+    <interna nombre="M1" valor="!D * !C * !B * A"/>
+    <interna nombre="M2" valor="!D * !C * B * !A"/>
+    <interna nombre="M3" valor="!D * !C * B * A"/>
+    <interna nombre="M4" valor="!D * C * !B * !A"/>
+    <interna nombre="M5" valor="!D * C * !B * A"/>
+    <interna nombre="M6" valor="!D * C * B * !A"/>
+    <interna nombre="M7" valor="!D * C * B * A"/>
+    <interna nombre="M8" valor="D * !C * !B * !A"/>
+    <interna nombre="M9" valor="D * !C * !B * A"/>
+    <interna nombre="M10" valor="D * !C * B * !A"/>
+    <interna nombre="M11" valor="D * !C * B * A"/>
+    <interna nombre="M12" valor="D * C * !B * !A"/>
+    <interna nombre="M13" valor="D * C * !B * A"/>
+    <interna nombre="M14" valor="D * C * B * !A"/>
+    <interna nombre="M15" valor="D * C * B * A"/>
+    <salida nombre="BIRBO" patilla="4" valor="0" habilita="LT * !RBI * M0" bidir="si" pullup="3800" activa="baja" lado="izq"/>
+    <salida nombre="a" patilla="13" valor="BIRBO * (!LT + M0 + M2 + M3 + M5 + M7 + M8 + M9 + M13)" abierta="si" pullup="3190"/>
+    <salida nombre="b" patilla="12" valor="BIRBO * (!LT + M0 + M1 + M2 + M3 + M4 + M7 + M8 + M9 + M12)" abierta="si" pullup="3190"/>
+    <salida nombre="c" patilla="11" valor="BIRBO * (!LT + M0 + M1 + M3 + M4 + M5 + M6 + M7 + M8 + M9 + M11)" abierta="si" pullup="3190"/>
+    <salida nombre="d" patilla="10" valor="BIRBO * (!LT + M0 + M2 + M3 + M5 + M6 + M8 + M10 + M11 + M13 + M14)" abierta="si" pullup="3190"/>
+    <salida nombre="e" patilla="9" valor="BIRBO * (!LT + M0 + M2 + M6 + M8 + M10 + M14)" abierta="si" pullup="3190"/>
+    <salida nombre="f" patilla="15" valor="BIRBO * (!LT + M0 + M4 + M5 + M6 + M8 + M9 + M12 + M13 + M14)" abierta="si" pullup="3190"/>
+    <salida nombre="g" patilla="14" valor="BIRBO * (!LT + M2 + M3 + M4 + M5 + M6 + M8 + M9 + M10 + M11 + M12 + M13 + M14)" abierta="si" pullup="3190"/>
+    <electrica familias="LS" salidas="a b c d e f g" r_baja="83.3"/>
+    <electrica familias="LS" salidas="BIRBO" r_baja="156"/>
+  </funcion>
+  <funcion ref="248" titulo="Decodificador BCD a 7 segmentos, salidas activas a nivel alto con pull-up, 6 y 9 con cola" patillas="16" vcc="16" gnd="8" hoja="SN74LS247" nivel="B" familia_placa="LS">
+    <!-- Las salidas a-g, activas a nivel alto, con pull-up por dentro: un display de catodo comun. El pull-up, 3,19 kohm (IO min -1,3 mA a 0,85 V; la hoja lo llama de 2 kohm, el tipico); a nivel bajo, en LS, 6 mA con 0,5 V. BIRBO, LT y RBI, como en el 47. El 6 y el 9 con cola. La hoja es la del 247 (SDLS083) -->
+    <entrada nombre="A" patilla="7"/>
+    <entrada nombre="B" patilla="1"/>
+    <entrada nombre="C" patilla="2"/>
+    <entrada nombre="D" patilla="6"/>
+    <entrada nombre="LT" patilla="3" activa="baja"/>
+    <entrada nombre="RBI" patilla="5" activa="baja"/>
+    <interna nombre="M0" valor="!D * !C * !B * !A"/>
+    <interna nombre="M1" valor="!D * !C * !B * A"/>
+    <interna nombre="M2" valor="!D * !C * B * !A"/>
+    <interna nombre="M3" valor="!D * !C * B * A"/>
+    <interna nombre="M4" valor="!D * C * !B * !A"/>
+    <interna nombre="M5" valor="!D * C * !B * A"/>
+    <interna nombre="M6" valor="!D * C * B * !A"/>
+    <interna nombre="M7" valor="!D * C * B * A"/>
+    <interna nombre="M8" valor="D * !C * !B * !A"/>
+    <interna nombre="M9" valor="D * !C * !B * A"/>
+    <interna nombre="M10" valor="D * !C * B * !A"/>
+    <interna nombre="M11" valor="D * !C * B * A"/>
+    <interna nombre="M12" valor="D * C * !B * !A"/>
+    <interna nombre="M13" valor="D * C * !B * A"/>
+    <interna nombre="M14" valor="D * C * B * !A"/>
+    <interna nombre="M15" valor="D * C * B * A"/>
+    <salida nombre="BIRBO" patilla="4" valor="0" habilita="LT * !RBI * M0" bidir="si" pullup="3800" activa="baja" lado="izq"/>
+    <salida nombre="a" patilla="13" valor="BIRBO * (!LT + M0 + M2 + M3 + M5 + M6 + M7 + M8 + M9 + M13)" abierta="si" pullup="3190"/>
+    <salida nombre="b" patilla="12" valor="BIRBO * (!LT + M0 + M1 + M2 + M3 + M4 + M7 + M8 + M9 + M12)" abierta="si" pullup="3190"/>
+    <salida nombre="c" patilla="11" valor="BIRBO * (!LT + M0 + M1 + M3 + M4 + M5 + M6 + M7 + M8 + M9 + M11)" abierta="si" pullup="3190"/>
+    <salida nombre="d" patilla="10" valor="BIRBO * (!LT + M0 + M2 + M3 + M5 + M6 + M8 + M9 + M10 + M11 + M13 + M14)" abierta="si" pullup="3190"/>
+    <salida nombre="e" patilla="9" valor="BIRBO * (!LT + M0 + M2 + M6 + M8 + M10 + M14)" abierta="si" pullup="3190"/>
+    <salida nombre="f" patilla="15" valor="BIRBO * (!LT + M0 + M4 + M5 + M6 + M8 + M9 + M12 + M13 + M14)" abierta="si" pullup="3190"/>
+    <salida nombre="g" patilla="14" valor="BIRBO * (!LT + M2 + M3 + M4 + M5 + M6 + M8 + M9 + M10 + M11 + M12 + M13 + M14)" abierta="si" pullup="3190"/>
+    <electrica familias="LS" salidas="a b c d e f g" r_baja="83.3"/>
+    <electrica familias="LS" salidas="BIRBO" r_baja="156"/>
+  </funcion>
+  <funcion ref="49" titulo="Decodificador BCD a 7 segmentos, salidas abiertas activas a nivel alto" patillas="14" vcc="14" gnd="7" hoja="SN74LS47" nivel="B" familia_placa="LS">
+    <!-- Sin LT ni RBI: BI a 0 apaga todo. Las salidas, abiertas y activas a nivel alto (necesitan su pull-up); en LS, 8 mA con 0,5 V. El 6 y el 9 sin cola. La hoja es la del 47 (SDLS111) -->
+    <entrada nombre="A" patilla="5"/>
+    <entrada nombre="B" patilla="1"/>
+    <entrada nombre="C" patilla="2"/>
+    <entrada nombre="D" patilla="4"/>
+    <entrada nombre="BI" patilla="3" activa="baja"/>
+    <interna nombre="M0" valor="!D * !C * !B * !A"/>
+    <interna nombre="M1" valor="!D * !C * !B * A"/>
+    <interna nombre="M2" valor="!D * !C * B * !A"/>
+    <interna nombre="M3" valor="!D * !C * B * A"/>
+    <interna nombre="M4" valor="!D * C * !B * !A"/>
+    <interna nombre="M5" valor="!D * C * !B * A"/>
+    <interna nombre="M6" valor="!D * C * B * !A"/>
+    <interna nombre="M7" valor="!D * C * B * A"/>
+    <interna nombre="M8" valor="D * !C * !B * !A"/>
+    <interna nombre="M9" valor="D * !C * !B * A"/>
+    <interna nombre="M10" valor="D * !C * B * !A"/>
+    <interna nombre="M11" valor="D * !C * B * A"/>
+    <interna nombre="M12" valor="D * C * !B * !A"/>
+    <interna nombre="M13" valor="D * C * !B * A"/>
+    <interna nombre="M14" valor="D * C * B * !A"/>
+    <interna nombre="M15" valor="D * C * B * A"/>
+    <salida nombre="a" patilla="11" valor="BI * (M0 + M2 + M3 + M5 + M7 + M8 + M9 + M13)" abierta="si"/>
+    <salida nombre="b" patilla="10" valor="BI * (M0 + M1 + M2 + M3 + M4 + M7 + M8 + M9 + M12)" abierta="si"/>
+    <salida nombre="c" patilla="9" valor="BI * (M0 + M1 + M3 + M4 + M5 + M6 + M7 + M8 + M9 + M11)" abierta="si"/>
+    <salida nombre="d" patilla="8" valor="BI * (M0 + M2 + M3 + M5 + M6 + M8 + M10 + M11 + M13 + M14)" abierta="si"/>
+    <salida nombre="e" patilla="6" valor="BI * (M0 + M2 + M6 + M8 + M10 + M14)" abierta="si"/>
+    <salida nombre="f" patilla="13" valor="BI * (M0 + M4 + M5 + M6 + M8 + M9 + M12 + M13 + M14)" abierta="si"/>
+    <salida nombre="g" patilla="12" valor="BI * (M2 + M3 + M4 + M5 + M6 + M8 + M9 + M10 + M11 + M12 + M13 + M14)" abierta="si"/>
+    <electrica familias="LS" salidas="a b c d e f g" r_baja="62.5"/>
+  </funcion>
+  <funcion ref="4511" titulo="Cerrojo y decodificador BCD a 7 segmentos, salidas activas a nivel alto" patillas="16" vcc="16" gnd="8" hoja="CD74HC4511" nivel="C">
+    <!-- Los cerrojos L0-L3 (las casillas): transparentes con LE a 0, guardan con LE a 1. LT a 0 enciende todo; BL a 0 apaga; del 10 al 15, apagado. El 6 y el 9 sin cola, como en la hoja. Las salidas DAN la corriente del segmento (catodo comun): en HC, las de la familia; en la CD4511B, transistores bipolares, VDD - 1 V con 22,5 ohm (VOH 3,55 V a 20 mA, -40 C, 5 V). La hoja de la CD4511B (SCHS072B) tiene el mismo patillaje -->
+    <entrada nombre="D0" patilla="7"/>
+    <entrada nombre="D1" patilla="1"/>
+    <entrada nombre="D2" patilla="2"/>
+    <entrada nombre="D3" patilla="6"/>
+    <entrada nombre="LT" patilla="3" activa="baja"/>
+    <entrada nombre="BL" patilla="4" activa="baja"/>
+    <entrada nombre="LE" patilla="5" activa="baja"/>
+    <cerrojo nombre="L0" habilita="!LE" valor="D0" observable="si"/>
+    <cerrojo nombre="L1" habilita="!LE" valor="D1" observable="si"/>
+    <cerrojo nombre="L2" habilita="!LE" valor="D2" observable="si"/>
+    <cerrojo nombre="L3" habilita="!LE" valor="D3" observable="si"/>
+    <interna nombre="M0" valor="!L3 * !L2 * !L1 * !L0"/>
+    <interna nombre="M1" valor="!L3 * !L2 * !L1 * L0"/>
+    <interna nombre="M2" valor="!L3 * !L2 * L1 * !L0"/>
+    <interna nombre="M3" valor="!L3 * !L2 * L1 * L0"/>
+    <interna nombre="M4" valor="!L3 * L2 * !L1 * !L0"/>
+    <interna nombre="M5" valor="!L3 * L2 * !L1 * L0"/>
+    <interna nombre="M6" valor="!L3 * L2 * L1 * !L0"/>
+    <interna nombre="M7" valor="!L3 * L2 * L1 * L0"/>
+    <interna nombre="M8" valor="L3 * !L2 * !L1 * !L0"/>
+    <interna nombre="M9" valor="L3 * !L2 * !L1 * L0"/>
+    <interna nombre="M10" valor="L3 * !L2 * L1 * !L0"/>
+    <interna nombre="M11" valor="L3 * !L2 * L1 * L0"/>
+    <interna nombre="M12" valor="L3 * L2 * !L1 * !L0"/>
+    <interna nombre="M13" valor="L3 * L2 * !L1 * L0"/>
+    <interna nombre="M14" valor="L3 * L2 * L1 * !L0"/>
+    <interna nombre="M15" valor="L3 * L2 * L1 * L0"/>
+    <salida nombre="a" patilla="13" valor="!LT + BL * (M0 + M2 + M3 + M5 + M7 + M8 + M9)"/>
+    <salida nombre="b" patilla="12" valor="!LT + BL * (M0 + M1 + M2 + M3 + M4 + M7 + M8 + M9)"/>
+    <salida nombre="c" patilla="11" valor="!LT + BL * (M0 + M1 + M3 + M4 + M5 + M6 + M7 + M8 + M9)"/>
+    <salida nombre="d" patilla="10" valor="!LT + BL * (M0 + M2 + M3 + M5 + M6 + M8)"/>
+    <salida nombre="e" patilla="9" valor="!LT + BL * (M0 + M2 + M6 + M8)"/>
+    <salida nombre="f" patilla="15" valor="!LT + BL * (M0 + M4 + M5 + M6 + M8 + M9)"/>
+    <salida nombre="g" patilla="14" valor="!LT + BL * (M2 + M3 + M4 + M5 + M6 + M8 + M9)"/>
+    <electrica familias="CD4000B" salidas="a b c d e f g" caida="1.0" r_alta="22.5"/>
+  </funcion>
+  <funcion ref="4543" titulo="Cerrojo y decodificador BCD a 7 segmentos para LCD" patillas="16" vcc="16" gnd="8" hoja="CD74HC4543" nivel="C">
+    <!-- LD (latch disable) a 1: los cerrojos L0-L3 transparentes; a 0, guardan. BI a 1 apaga. PH (fase) invierte todas las salidas: con la onda cuadrada del comun del LCD en PH, cada segmento encendido va en contrafase con el comun, y el LCD ve alterna; con PH a 0, catodo comun, y a 1, anodo comun. Del 10 al 15, apagado; el 6 y el 9 con cola. La CD4543B (SCHS086D) tiene el mismo patillaje -->
+    <entrada nombre="D0" patilla="5"/>
+    <entrada nombre="D1" patilla="3"/>
+    <entrada nombre="D2" patilla="2"/>
+    <entrada nombre="D3" patilla="4"/>
+    <entrada nombre="LD" patilla="1"/>
+    <entrada nombre="BI" patilla="7"/>
+    <entrada nombre="PH" patilla="6"/>
+    <cerrojo nombre="L0" habilita="LD" valor="D0" observable="si"/>
+    <cerrojo nombre="L1" habilita="LD" valor="D1" observable="si"/>
+    <cerrojo nombre="L2" habilita="LD" valor="D2" observable="si"/>
+    <cerrojo nombre="L3" habilita="LD" valor="D3" observable="si"/>
+    <interna nombre="M0" valor="!L3 * !L2 * !L1 * !L0"/>
+    <interna nombre="M1" valor="!L3 * !L2 * !L1 * L0"/>
+    <interna nombre="M2" valor="!L3 * !L2 * L1 * !L0"/>
+    <interna nombre="M3" valor="!L3 * !L2 * L1 * L0"/>
+    <interna nombre="M4" valor="!L3 * L2 * !L1 * !L0"/>
+    <interna nombre="M5" valor="!L3 * L2 * !L1 * L0"/>
+    <interna nombre="M6" valor="!L3 * L2 * L1 * !L0"/>
+    <interna nombre="M7" valor="!L3 * L2 * L1 * L0"/>
+    <interna nombre="M8" valor="L3 * !L2 * !L1 * !L0"/>
+    <interna nombre="M9" valor="L3 * !L2 * !L1 * L0"/>
+    <interna nombre="M10" valor="L3 * !L2 * L1 * !L0"/>
+    <interna nombre="M11" valor="L3 * !L2 * L1 * L0"/>
+    <interna nombre="M12" valor="L3 * L2 * !L1 * !L0"/>
+    <interna nombre="M13" valor="L3 * L2 * !L1 * L0"/>
+    <interna nombre="M14" valor="L3 * L2 * L1 * !L0"/>
+    <interna nombre="M15" valor="L3 * L2 * L1 * L0"/>
+    <salida nombre="a" patilla="9" valor="!BI * (M0 + M2 + M3 + M5 + M6 + M7 + M8 + M9) ^ PH"/>
+    <salida nombre="b" patilla="10" valor="!BI * (M0 + M1 + M2 + M3 + M4 + M7 + M8 + M9) ^ PH"/>
+    <salida nombre="c" patilla="11" valor="!BI * (M0 + M1 + M3 + M4 + M5 + M6 + M7 + M8 + M9) ^ PH"/>
+    <salida nombre="d" patilla="12" valor="!BI * (M0 + M2 + M3 + M5 + M6 + M8 + M9) ^ PH"/>
+    <salida nombre="e" patilla="13" valor="!BI * (M0 + M2 + M6 + M8) ^ PH"/>
+    <salida nombre="f" patilla="15" valor="!BI * (M0 + M4 + M5 + M6 + M8 + M9) ^ PH"/>
+    <salida nombre="g" patilla="14" valor="!BI * (M2 + M3 + M4 + M5 + M6 + M8 + M9) ^ PH"/>
+  </funcion>
+  <funcion ref="4026" titulo="Contador de decadas con decodificador de 7 segmentos y habilitacion del display" patillas="16" vcc="16" gnd="8" hoja="CD4026B" nivel="C" familia_placa="CD4000B">
+    <!-- Un Johnson de cinco biestables, J0-J4 (las casillas), como el del 4017, y su decodificacion a 7 segmentos (el 6 y el 9 con cola). CLOCK, CLOCK INHIBIT, DISPLAY ENABLE IN y OUT, CARRY OUT, UNGATED C SEGMENT y RESET de la hoja: CLK, CLKINH, DEI, DEO, CO, UCS y RST. Cuenta en la subida de CLK con CLKINH a 0 (y en la bajada de CLKINH con CLK a 1); RST a 1 lo pone a 0. DEI a 0 apaga los segmentos; UCS es la c sin DEI (para dividir por 60 o por 12); CO, a 1 del 0 al 4. Sin la logica que corrige un estado invalido -->
+    <entrada nombre="CLK" patilla="1" reloj="si"/>
+    <entrada nombre="CLKINH" patilla="2"/>
+    <entrada nombre="DEI" patilla="3"/>
+    <entrada nombre="RST" patilla="15"/>
+    <biestable nombre="J0" reloj="CLK * !CLKINH" flanco="sube" valor="!J4" borra="RST" observable="si"/>
+    <biestable nombre="J1" reloj="CLK * !CLKINH" flanco="sube" valor="J0" borra="RST" observable="si"/>
+    <biestable nombre="J2" reloj="CLK * !CLKINH" flanco="sube" valor="J1" borra="RST" observable="si"/>
+    <biestable nombre="J3" reloj="CLK * !CLKINH" flanco="sube" valor="J2" borra="RST" observable="si"/>
+    <biestable nombre="J4" reloj="CLK * !CLKINH" flanco="sube" valor="J3" borra="RST" observable="si"/>
+    <interna nombre="N0" valor="!J0 * !J4"/>
+    <interna nombre="N1" valor="J0 * !J1"/>
+    <interna nombre="N2" valor="J1 * !J2"/>
+    <interna nombre="N3" valor="J2 * !J3"/>
+    <interna nombre="N4" valor="J3 * !J4"/>
+    <interna nombre="N5" valor="J0 * J4"/>
+    <interna nombre="N6" valor="!J0 * J1"/>
+    <interna nombre="N7" valor="!J1 * J2"/>
+    <interna nombre="N8" valor="!J2 * J3"/>
+    <interna nombre="N9" valor="!J3 * J4"/>
+    <salida nombre="a" patilla="10" valor="DEI * (N0 + N2 + N3 + N5 + N6 + N7 + N8 + N9)"/>
+    <salida nombre="b" patilla="12" valor="DEI * (N0 + N1 + N2 + N3 + N4 + N7 + N8 + N9)"/>
+    <salida nombre="c" patilla="13" valor="DEI * (N0 + N1 + N3 + N4 + N5 + N6 + N7 + N8 + N9)"/>
+    <salida nombre="d" patilla="9" valor="DEI * (N0 + N2 + N3 + N5 + N6 + N8 + N9)"/>
+    <salida nombre="e" patilla="11" valor="DEI * (N0 + N2 + N6 + N8)"/>
+    <salida nombre="f" patilla="6" valor="DEI * (N0 + N4 + N5 + N6 + N8 + N9)"/>
+    <salida nombre="g" patilla="7" valor="DEI * (N2 + N3 + N4 + N5 + N6 + N8 + N9)"/>
+    <salida nombre="DEO" patilla="4" valor="DEI"/>
+    <salida nombre="CO" patilla="5" valor="!J4"/>
+    <salida nombre="UCS" patilla="14" valor="N0 + N1 + N3 + N4 + N5 + N6 + N7 + N8 + N9"/>
+  </funcion>
+  <funcion ref="4033" titulo="Contador de decadas con decodificador de 7 segmentos y apagado de ceros" patillas="16" vcc="16" gnd="8" hoja="CD4026B" nivel="C" familia_placa="CD4000B">
+    <!-- El Johnson del 4026, con RIPPLE BLANKING IN y OUT y LAMP TEST: RBI, RBO y LT. Con RBI a 0 y la cuenta en 0 se apaga, y RBO baja: el RBI del digito siguiente, para apagar los ceros a la izquierda. LT a 1 enciende todo. La hoja es la del 4026 (SCHS031B) -->
+    <entrada nombre="CLK" patilla="1" reloj="si"/>
+    <entrada nombre="CLKINH" patilla="2"/>
+    <entrada nombre="RBI" patilla="3"/>
+    <entrada nombre="LT" patilla="14"/>
+    <entrada nombre="RST" patilla="15"/>
+    <biestable nombre="J0" reloj="CLK * !CLKINH" flanco="sube" valor="!J4" borra="RST" observable="si"/>
+    <biestable nombre="J1" reloj="CLK * !CLKINH" flanco="sube" valor="J0" borra="RST" observable="si"/>
+    <biestable nombre="J2" reloj="CLK * !CLKINH" flanco="sube" valor="J1" borra="RST" observable="si"/>
+    <biestable nombre="J3" reloj="CLK * !CLKINH" flanco="sube" valor="J2" borra="RST" observable="si"/>
+    <biestable nombre="J4" reloj="CLK * !CLKINH" flanco="sube" valor="J3" borra="RST" observable="si"/>
+    <interna nombre="N0" valor="!J0 * !J4"/>
+    <interna nombre="N1" valor="J0 * !J1"/>
+    <interna nombre="N2" valor="J1 * !J2"/>
+    <interna nombre="N3" valor="J2 * !J3"/>
+    <interna nombre="N4" valor="J3 * !J4"/>
+    <interna nombre="N5" valor="J0 * J4"/>
+    <interna nombre="N6" valor="!J0 * J1"/>
+    <interna nombre="N7" valor="!J1 * J2"/>
+    <interna nombre="N8" valor="!J2 * J3"/>
+    <interna nombre="N9" valor="!J3 * J4"/>
+    <salida nombre="a" patilla="10" valor="LT + !(!RBI * N0) * (N0 + N2 + N3 + N5 + N6 + N7 + N8 + N9)"/>
+    <salida nombre="b" patilla="12" valor="LT + !(!RBI * N0) * (N0 + N1 + N2 + N3 + N4 + N7 + N8 + N9)"/>
+    <salida nombre="c" patilla="13" valor="LT + !(!RBI * N0) * (N0 + N1 + N3 + N4 + N5 + N6 + N7 + N8 + N9)"/>
+    <salida nombre="d" patilla="9" valor="LT + !(!RBI * N0) * (N0 + N2 + N3 + N5 + N6 + N8 + N9)"/>
+    <salida nombre="e" patilla="11" valor="LT + !(!RBI * N0) * (N0 + N2 + N6 + N8)"/>
+    <salida nombre="f" patilla="6" valor="LT + !(!RBI * N0) * (N0 + N4 + N5 + N6 + N8 + N9)"/>
+    <salida nombre="g" patilla="7" valor="LT + !(!RBI * N0) * (N2 + N3 + N4 + N5 + N6 + N8 + N9)"/>
+    <salida nombre="RBO" patilla="4" valor="RBI + !N0"/>
+    <salida nombre="CO" patilla="5" valor="!J4"/>
+  </funcion>
+  <funcion ref="160" titulo="Contador de decadas sincrono, borrado asincrono" patillas="16" vcc="16" gnd="8" hoja="SN74LS161A" nivel="C" familia_placa="HC">
+    <!-- El 161 con la cuenta hasta 9: las ecuaciones del LS160A de la hoja (SDLS060, la de los 160 a 163 en LS, que TI baja como la del SN74LS161A; el SN74HC160 ya no tiene hoja en TI, y el patillaje es el del 161). RCO a 1 en el 9 con ENT. De un estado invalido vuelve como en la hoja: 10 a 11, 11 a 6, 12 a 13, 13 a 4, 14 a 15 y 15 a 2. CLR a 0 borra al momento -->
+    <entrada nombre="CLR" patilla="1" activa="baja"/>
+    <entrada nombre="CLK" patilla="2" reloj="si"/>
+    <entrada nombre="A" patilla="3"/>
+    <entrada nombre="B" patilla="4"/>
+    <entrada nombre="C" patilla="5"/>
+    <entrada nombre="D" patilla="6"/>
+    <entrada nombre="ENP" patilla="7"/>
+    <entrada nombre="LOAD" patilla="9" activa="baja"/>
+    <entrada nombre="ENT" patilla="10"/>
+    <interna nombre="T0" valor="ENP * ENT"/>
+    <biestable nombre="F0" reloj="CLK" flanco="sube" valor="!LOAD * A + LOAD * (F0 ^ T0)" borra="!CLR"/>
+    <biestable nombre="F1" reloj="CLK" flanco="sube" valor="!LOAD * B + LOAD * (F1 ^ (T0 * F0 * !F3))" borra="!CLR"/>
+    <biestable nombre="F2" reloj="CLK" flanco="sube" valor="!LOAD * C + LOAD * (F2 ^ (T0 * F0 * F1))" borra="!CLR"/>
+    <biestable nombre="F3" reloj="CLK" flanco="sube" valor="!LOAD * D + LOAD * (F3 ^ (T0 * F0 * (F1 * F2 + F3)))" borra="!CLR"/>
+    <salida nombre="QA" patilla="14" valor="F0"/>
+    <salida nombre="QB" patilla="13" valor="F1"/>
+    <salida nombre="QC" patilla="12" valor="F2"/>
+    <salida nombre="QD" patilla="11" valor="F3"/>
+    <salida nombre="RCO" patilla="15" valor="ENT * F0 * F3"/>
+  </funcion>
+  <funcion ref="162" titulo="Contador de decadas sincrono, borrado sincrono" patillas="16" vcc="16" gnd="8" hoja="SN74LS161A" nivel="C" familia_placa="HC">
+    <!-- El 163 con la cuenta hasta 9: las ecuaciones del LS162A de la hoja (SDLS060, la de los 160 a 163 en LS, que TI baja como la del SN74LS161A; el SN74HC162 ya no tiene hoja en TI, y el patillaje es el del 163). RCO a 1 en el 9 con ENT. De un estado invalido vuelve como en la hoja: 10 a 11, 11 a 6, 12 a 13, 13 a 4, 14 a 15 y 15 a 2. CLR a 0 borra en el flanco -->
+    <entrada nombre="CLR" patilla="1" activa="baja"/>
+    <entrada nombre="CLK" patilla="2" reloj="si"/>
+    <entrada nombre="A" patilla="3"/>
+    <entrada nombre="B" patilla="4"/>
+    <entrada nombre="C" patilla="5"/>
+    <entrada nombre="D" patilla="6"/>
+    <entrada nombre="ENP" patilla="7"/>
+    <entrada nombre="LOAD" patilla="9" activa="baja"/>
+    <entrada nombre="ENT" patilla="10"/>
+    <interna nombre="T0" valor="ENP * ENT"/>
+    <biestable nombre="F0" reloj="CLK" flanco="sube" valor="CLR * (!LOAD * A + LOAD * (F0 ^ T0))"/>
+    <biestable nombre="F1" reloj="CLK" flanco="sube" valor="CLR * (!LOAD * B + LOAD * (F1 ^ (T0 * F0 * !F3)))"/>
+    <biestable nombre="F2" reloj="CLK" flanco="sube" valor="CLR * (!LOAD * C + LOAD * (F2 ^ (T0 * F0 * F1)))"/>
+    <biestable nombre="F3" reloj="CLK" flanco="sube" valor="CLR * (!LOAD * D + LOAD * (F3 ^ (T0 * F0 * (F1 * F2 + F3))))"/>
+    <salida nombre="QA" patilla="14" valor="F0"/>
+    <salida nombre="QB" patilla="13" valor="F1"/>
+    <salida nombre="QC" patilla="12" valor="F2"/>
+    <salida nombre="QD" patilla="11" valor="F3"/>
+    <salida nombre="RCO" patilla="15" valor="ENT * F0 * F3"/>
+  </funcion>
+  <funcion ref="4518" titulo="2 x contador de decadas sincrono" patillas="16" vcc="16" gnd="8" hoja="CD74HC4518" nivel="C">
+    <!-- Cuenta en la subida de CP con E a 1, o en la bajada de E con CP a 0: el reloj es CP + !E. MR a 1 lo pone a 0. La cuenta, la del 160 sin carga ni habilitacion -->
+    <entrada nombre="1CP" patilla="1" reloj="si"/>
+    <entrada nombre="1E" patilla="2"/>
+    <entrada nombre="1MR" patilla="7"/>
+    <entrada nombre="2CP" patilla="9" reloj="si"/>
+    <entrada nombre="2E" patilla="10"/>
+    <entrada nombre="2MR" patilla="15"/>
+    <biestable nombre="1F0" reloj="1CP + !1E" flanco="sube" valor="!1F0" borra="1MR"/>
+    <biestable nombre="1F1" reloj="1CP + !1E" flanco="sube" valor="1F1 ^ (1F0 * !1F3)" borra="1MR"/>
+    <biestable nombre="1F2" reloj="1CP + !1E" flanco="sube" valor="1F2 ^ (1F0 * 1F1)" borra="1MR"/>
+    <biestable nombre="1F3" reloj="1CP + !1E" flanco="sube" valor="1F3 ^ (1F0 * (1F1 * 1F2 + 1F3))" borra="1MR"/>
+    <salida nombre="1Q0" patilla="3" valor="1F0"/>
+    <salida nombre="1Q1" patilla="4" valor="1F1"/>
+    <salida nombre="1Q2" patilla="5" valor="1F2"/>
+    <salida nombre="1Q3" patilla="6" valor="1F3"/>
+    <biestable nombre="2F0" reloj="2CP + !2E" flanco="sube" valor="!2F0" borra="2MR"/>
+    <biestable nombre="2F1" reloj="2CP + !2E" flanco="sube" valor="2F1 ^ (2F0 * !2F3)" borra="2MR"/>
+    <biestable nombre="2F2" reloj="2CP + !2E" flanco="sube" valor="2F2 ^ (2F0 * 2F1)" borra="2MR"/>
+    <biestable nombre="2F3" reloj="2CP + !2E" flanco="sube" valor="2F3 ^ (2F0 * (2F1 * 2F2 + 2F3))" borra="2MR"/>
+    <salida nombre="2Q0" patilla="11" valor="2F0"/>
+    <salida nombre="2Q1" patilla="12" valor="2F1"/>
+    <salida nombre="2Q2" patilla="13" valor="2F2"/>
+    <salida nombre="2Q3" patilla="14" valor="2F3"/>
+  </funcion>
+  <funcion ref="190" titulo="Contador de decadas sincrono arriba/abajo, carga asincrona" patillas="16" vcc="16" gnd="8" hoja="CD74HC190" nivel="C">
+    <!-- D/U y MAX/MIN de la hoja: DU y MAXMIN. Cuenta en la subida de CLK con CTEN a 0: arriba con DU a 0, abajo con DU a 1. LOAD a 0 carga A-D al momento. MAXMIN, a 1 en el 9 subiendo y en el 0 bajando; RCO baja con el reloj bajo si MAXMIN y CTEN a 0. Las S0-S15: el estado; los invalidos vuelven como en la figura 3 de la hoja (subiendo, 10, 12 y 14 al 9, 11 al 4, 13 y 15 al 0; bajando, 10 al 9, 11 al 10, 12 al 3, 13 al 4, 14 al 5 y 15 al 6) -->
+    <entrada nombre="A" patilla="15"/>
+    <entrada nombre="B" patilla="1"/>
+    <entrada nombre="C" patilla="10"/>
+    <entrada nombre="D" patilla="9"/>
+    <entrada nombre="CLK" patilla="14" reloj="si"/>
+    <entrada nombre="CTEN" patilla="4" activa="baja"/>
+    <entrada nombre="DU" patilla="5"/>
+    <entrada nombre="LOAD" patilla="11" activa="baja"/>
+    <interna nombre="S0" valor="!F3 * !F2 * !F1 * !F0"/>
+    <interna nombre="S1" valor="!F3 * !F2 * !F1 * F0"/>
+    <interna nombre="S2" valor="!F3 * !F2 * F1 * !F0"/>
+    <interna nombre="S3" valor="!F3 * !F2 * F1 * F0"/>
+    <interna nombre="S4" valor="!F3 * F2 * !F1 * !F0"/>
+    <interna nombre="S5" valor="!F3 * F2 * !F1 * F0"/>
+    <interna nombre="S6" valor="!F3 * F2 * F1 * !F0"/>
+    <interna nombre="S7" valor="!F3 * F2 * F1 * F0"/>
+    <interna nombre="S8" valor="F3 * !F2 * !F1 * !F0"/>
+    <interna nombre="S9" valor="F3 * !F2 * !F1 * F0"/>
+    <interna nombre="S10" valor="F3 * !F2 * F1 * !F0"/>
+    <interna nombre="S11" valor="F3 * !F2 * F1 * F0"/>
+    <interna nombre="S12" valor="F3 * F2 * !F1 * !F0"/>
+    <interna nombre="S13" valor="F3 * F2 * !F1 * F0"/>
+    <interna nombre="S14" valor="F3 * F2 * F1 * !F0"/>
+    <interna nombre="S15" valor="F3 * F2 * F1 * F0"/>
+    <biestable nombre="F0" reloj="CLK" flanco="sube" valor="CTEN * F0 + !CTEN * (!DU * (S0 + S2 + S4 + S6 + S8 + S10 + S12 + S14) + DU * (S0 + S2 + S4 + S6 + S8 + S10 + S12 + S14))" pone="!LOAD * A" borra="!LOAD * !A"/>
+    <biestable nombre="F1" reloj="CLK" flanco="sube" valor="CTEN * F1 + !CTEN * (!DU * (S1 + S2 + S5 + S6) + DU * (S3 + S4 + S7 + S8 + S11 + S12 + S15))" pone="!LOAD * B" borra="!LOAD * !B"/>
+    <biestable nombre="F2" reloj="CLK" flanco="sube" valor="CTEN * F2 + !CTEN * (!DU * (S3 + S4 + S5 + S6 + S11) + DU * (S5 + S6 + S7 + S8 + S13 + S14 + S15))" pone="!LOAD * C" borra="!LOAD * !C"/>
+    <biestable nombre="F3" reloj="CLK" flanco="sube" valor="CTEN * F3 + !CTEN * (!DU * (S7 + S8 + S10 + S12 + S14) + DU * (S0 + S9 + S10 + S11))" pone="!LOAD * D" borra="!LOAD * !D"/>
+    <salida nombre="QA" patilla="3" valor="F0"/>
+    <salida nombre="QB" patilla="2" valor="F1"/>
+    <salida nombre="QC" patilla="6" valor="F2"/>
+    <salida nombre="QD" patilla="7" valor="F3"/>
+    <interna nombre="MAXMIN_" valor="!DU * S9 + DU * S0"/>
+    <salida nombre="MAXMIN" patilla="12" valor="!DU * S9 + DU * S0"/>
+    <salida nombre="RCO" patilla="13" valor="!(MAXMIN_ * !CLK * !CTEN)" activa="baja"/>
+  </funcion>
+  <funcion ref="192" titulo="Contador de decadas sincrono arriba/abajo con dos relojes" patillas="16" vcc="16" gnd="8" hoja="CD74HC192" nivel="C">
+    <!-- Sube en la subida de CPU con CPD a 1; baja en la de CPD con CPU a 1. DIR, un cerrojo: cual de los dos relojes bajo el ultimo (la direccion del siguiente flanco). MR a 1 borra; PL a 0 carga P0-P3, al momento. TCU baja con CPU bajo en el 9; TCD, con CPD bajo en el 0: el reloj del contador siguiente. Los estados invalidos, los de la figura 9 de la hoja (los del 190) -->
+    <entrada nombre="P0" patilla="15"/>
+    <entrada nombre="P1" patilla="1"/>
+    <entrada nombre="P2" patilla="10"/>
+    <entrada nombre="P3" patilla="9"/>
+    <entrada nombre="CPU" patilla="5" reloj="si"/>
+    <entrada nombre="CPD" patilla="4" reloj="si"/>
+    <entrada nombre="PL" patilla="11" activa="baja"/>
+    <entrada nombre="MR" patilla="14"/>
+    <cerrojo nombre="DIR" habilita="!(CPU * CPD)" valor="!CPU"/>
+    <interna nombre="S0" valor="!F3 * !F2 * !F1 * !F0"/>
+    <interna nombre="S1" valor="!F3 * !F2 * !F1 * F0"/>
+    <interna nombre="S2" valor="!F3 * !F2 * F1 * !F0"/>
+    <interna nombre="S3" valor="!F3 * !F2 * F1 * F0"/>
+    <interna nombre="S4" valor="!F3 * F2 * !F1 * !F0"/>
+    <interna nombre="S5" valor="!F3 * F2 * !F1 * F0"/>
+    <interna nombre="S6" valor="!F3 * F2 * F1 * !F0"/>
+    <interna nombre="S7" valor="!F3 * F2 * F1 * F0"/>
+    <interna nombre="S8" valor="F3 * !F2 * !F1 * !F0"/>
+    <interna nombre="S9" valor="F3 * !F2 * !F1 * F0"/>
+    <interna nombre="S10" valor="F3 * !F2 * F1 * !F0"/>
+    <interna nombre="S11" valor="F3 * !F2 * F1 * F0"/>
+    <interna nombre="S12" valor="F3 * F2 * !F1 * !F0"/>
+    <interna nombre="S13" valor="F3 * F2 * !F1 * F0"/>
+    <interna nombre="S14" valor="F3 * F2 * F1 * !F0"/>
+    <interna nombre="S15" valor="F3 * F2 * F1 * F0"/>
+    <biestable nombre="F0" reloj="CPU * CPD" flanco="sube" valor="DIR * (S0 + S2 + S4 + S6 + S8 + S10 + S12 + S14) + !DIR * (S0 + S2 + S4 + S6 + S8 + S10 + S12 + S14)" pone="!PL * !MR * P0" borra="MR + !PL * !P0"/>
+    <biestable nombre="F1" reloj="CPU * CPD" flanco="sube" valor="DIR * (S1 + S2 + S5 + S6) + !DIR * (S3 + S4 + S7 + S8 + S11 + S12 + S15)" pone="!PL * !MR * P1" borra="MR + !PL * !P1"/>
+    <biestable nombre="F2" reloj="CPU * CPD" flanco="sube" valor="DIR * (S3 + S4 + S5 + S6 + S11) + !DIR * (S5 + S6 + S7 + S8 + S13 + S14 + S15)" pone="!PL * !MR * P2" borra="MR + !PL * !P2"/>
+    <biestable nombre="F3" reloj="CPU * CPD" flanco="sube" valor="DIR * (S7 + S8 + S10 + S12 + S14) + !DIR * (S0 + S9 + S10 + S11)" pone="!PL * !MR * P3" borra="MR + !PL * !P3"/>
+    <salida nombre="Q0" patilla="3" valor="F0"/>
+    <salida nombre="Q1" patilla="2" valor="F1"/>
+    <salida nombre="Q2" patilla="6" valor="F2"/>
+    <salida nombre="Q3" patilla="7" valor="F3"/>
+    <salida nombre="TCU" patilla="12" valor="!(!CPU * S9)" activa="baja"/>
+    <salida nombre="TCD" patilla="13" valor="!(!CPD * S0)" activa="baja"/>
+  </funcion>
+  <funcion ref="4510" titulo="Contador de decadas arriba/abajo con carga" patillas="16" vcc="16" gnd="8" hoja="CD4510B" nivel="C" familia_placa="CD4000B">
+    <!-- PRESET ENABLE, CARRY IN, CARRY OUT y UP/DOWN de la hoja: PE, CI, CO y UD. Cuenta en la subida de CLK con CI a 0: arriba con UD a 1. PE a 1 carga P1-P4 al momento; RST a 1 borra, y manda. CO baja en el 9 subiendo y en el 0 bajando, con CI a 0. Los estados 10-15 no son de la hoja (dice que vuelve en dos flancos subiendo y cuatro bajando): aqui, al 0 subiendo y al 9 bajando -->
+    <entrada nombre="P1" patilla="4"/>
+    <entrada nombre="P2" patilla="12"/>
+    <entrada nombre="P3" patilla="13"/>
+    <entrada nombre="P4" patilla="3"/>
+    <entrada nombre="CLK" patilla="15" reloj="si"/>
+    <entrada nombre="CI" patilla="5" activa="baja"/>
+    <entrada nombre="UD" patilla="10"/>
+    <entrada nombre="PE" patilla="1"/>
+    <entrada nombre="RST" patilla="9"/>
+    <interna nombre="S0" valor="!F4 * !F3 * !F2 * !F1"/>
+    <interna nombre="S1" valor="!F4 * !F3 * !F2 * F1"/>
+    <interna nombre="S2" valor="!F4 * !F3 * F2 * !F1"/>
+    <interna nombre="S3" valor="!F4 * !F3 * F2 * F1"/>
+    <interna nombre="S4" valor="!F4 * F3 * !F2 * !F1"/>
+    <interna nombre="S5" valor="!F4 * F3 * !F2 * F1"/>
+    <interna nombre="S6" valor="!F4 * F3 * F2 * !F1"/>
+    <interna nombre="S7" valor="!F4 * F3 * F2 * F1"/>
+    <interna nombre="S8" valor="F4 * !F3 * !F2 * !F1"/>
+    <interna nombre="S9" valor="F4 * !F3 * !F2 * F1"/>
+    <interna nombre="S10" valor="F4 * !F3 * F2 * !F1"/>
+    <interna nombre="S11" valor="F4 * !F3 * F2 * F1"/>
+    <interna nombre="S12" valor="F4 * F3 * !F2 * !F1"/>
+    <interna nombre="S13" valor="F4 * F3 * !F2 * F1"/>
+    <interna nombre="S14" valor="F4 * F3 * F2 * !F1"/>
+    <interna nombre="S15" valor="F4 * F3 * F2 * F1"/>
+    <biestable nombre="F1" reloj="CLK" flanco="sube" valor="CI * F1 + !CI * (UD * (S0 + S2 + S4 + S6 + S8) + !UD * (S0 + S2 + S4 + S6 + S8 + S10 + S11 + S12 + S13 + S14 + S15))" pone="PE * P1 * !RST" borra="RST + PE * !P1"/>
+    <biestable nombre="F2" reloj="CLK" flanco="sube" valor="CI * F2 + !CI * (UD * (S1 + S2 + S5 + S6) + !UD * (S3 + S4 + S7 + S8))" pone="PE * P2 * !RST" borra="RST + PE * !P2"/>
+    <biestable nombre="F3" reloj="CLK" flanco="sube" valor="CI * F3 + !CI * (UD * (S3 + S4 + S5 + S6) + !UD * (S5 + S6 + S7 + S8))" pone="PE * P3 * !RST" borra="RST + PE * !P3"/>
+    <biestable nombre="F4" reloj="CLK" flanco="sube" valor="CI * F4 + !CI * (UD * (S7 + S8) + !UD * (S0 + S9 + S10 + S11 + S12 + S13 + S14 + S15))" pone="PE * P4 * !RST" borra="RST + PE * !P4"/>
+    <salida nombre="Q1" patilla="6" valor="F1"/>
+    <salida nombre="Q2" patilla="11" valor="F2"/>
+    <salida nombre="Q3" patilla="14" valor="F3"/>
+    <salida nombre="Q4" patilla="2" valor="F4"/>
+    <salida nombre="CO" patilla="7" valor="!(!CI * (UD * S9 + !UD * S0))" activa="baja"/>
+  </funcion>
+  <funcion ref="4029" titulo="Contador binario o de decadas arriba/abajo con carga" patillas="16" vcc="16" gnd="8" hoja="CD4029B" nivel="C" familia_placa="CD4000B">
+    <!-- PRESET ENABLE, JAM 1-4, CARRY IN, CARRY OUT, UP/DOWN y BINARY/DECADE de la hoja: PE, JAM1-JAM4, CI, CO, UD y BD. Cuenta en la subida de CLK con CI a 0: arriba con UD a 1; en binario con BD a 1, en decimal con BD a 0. PE a 1 carga JAM1-JAM4 al momento. CO baja en la cuenta maxima subiendo (15 o 9) y en el 0 bajando, con CI a 0. Los estados 10-15 en decimal, como en el 4510 (de modelo) -->
+    <entrada nombre="JAM1" patilla="4"/>
+    <entrada nombre="JAM2" patilla="12"/>
+    <entrada nombre="JAM3" patilla="13"/>
+    <entrada nombre="JAM4" patilla="3"/>
+    <entrada nombre="CLK" patilla="15" reloj="si"/>
+    <entrada nombre="CI" patilla="5" activa="baja"/>
+    <entrada nombre="UD" patilla="10"/>
+    <entrada nombre="BD" patilla="9"/>
+    <entrada nombre="PE" patilla="1"/>
+    <interna nombre="S0" valor="!F4 * !F3 * !F2 * !F1"/>
+    <interna nombre="S1" valor="!F4 * !F3 * !F2 * F1"/>
+    <interna nombre="S2" valor="!F4 * !F3 * F2 * !F1"/>
+    <interna nombre="S3" valor="!F4 * !F3 * F2 * F1"/>
+    <interna nombre="S4" valor="!F4 * F3 * !F2 * !F1"/>
+    <interna nombre="S5" valor="!F4 * F3 * !F2 * F1"/>
+    <interna nombre="S6" valor="!F4 * F3 * F2 * !F1"/>
+    <interna nombre="S7" valor="!F4 * F3 * F2 * F1"/>
+    <interna nombre="S8" valor="F4 * !F3 * !F2 * !F1"/>
+    <interna nombre="S9" valor="F4 * !F3 * !F2 * F1"/>
+    <interna nombre="S10" valor="F4 * !F3 * F2 * !F1"/>
+    <interna nombre="S11" valor="F4 * !F3 * F2 * F1"/>
+    <interna nombre="S12" valor="F4 * F3 * !F2 * !F1"/>
+    <interna nombre="S13" valor="F4 * F3 * !F2 * F1"/>
+    <interna nombre="S14" valor="F4 * F3 * F2 * !F1"/>
+    <interna nombre="S15" valor="F4 * F3 * F2 * F1"/>
+    <biestable nombre="F1" reloj="CLK" flanco="sube" valor="CI * F1 + !CI * (BD * (UD * (S0 + S2 + S4 + S6 + S8 + S10 + S12 + S14) + !UD * (S0 + S2 + S4 + S6 + S8 + S10 + S12 + S14)) + !BD * (UD * (S0 + S2 + S4 + S6 + S8) + !UD * (S0 + S2 + S4 + S6 + S8 + S10 + S11 + S12 + S13 + S14 + S15)))" pone="PE * JAM1" borra="PE * !JAM1"/>
+    <biestable nombre="F2" reloj="CLK" flanco="sube" valor="CI * F2 + !CI * (BD * (UD * (S1 + S2 + S5 + S6 + S9 + S10 + S13 + S14) + !UD * (S0 + S3 + S4 + S7 + S8 + S11 + S12 + S15)) + !BD * (UD * (S1 + S2 + S5 + S6) + !UD * (S3 + S4 + S7 + S8)))" pone="PE * JAM2" borra="PE * !JAM2"/>
+    <biestable nombre="F3" reloj="CLK" flanco="sube" valor="CI * F3 + !CI * (BD * (UD * (S3 + S4 + S5 + S6 + S11 + S12 + S13 + S14) + !UD * (S0 + S5 + S6 + S7 + S8 + S13 + S14 + S15)) + !BD * (UD * (S3 + S4 + S5 + S6) + !UD * (S5 + S6 + S7 + S8)))" pone="PE * JAM3" borra="PE * !JAM3"/>
+    <biestable nombre="F4" reloj="CLK" flanco="sube" valor="CI * F4 + !CI * (BD * (UD * (S7 + S8 + S9 + S10 + S11 + S12 + S13 + S14) + !UD * (S0 + S9 + S10 + S11 + S12 + S13 + S14 + S15)) + !BD * (UD * (S7 + S8) + !UD * (S0 + S9 + S10 + S11 + S12 + S13 + S14 + S15)))" pone="PE * JAM4" borra="PE * !JAM4"/>
+    <salida nombre="Q1" patilla="6" valor="F1"/>
+    <salida nombre="Q2" patilla="11" valor="F2"/>
+    <salida nombre="Q3" patilla="14" valor="F3"/>
+    <salida nombre="Q4" patilla="2" valor="F4"/>
+    <salida nombre="CO" patilla="7" valor="!(!CI * (UD * (BD * S15 + !BD * S9) + !UD * S0))" activa="baja"/>
+  </funcion>
+  <funcion ref="90" titulo="Contador de decadas asincrono (un divisor por 2 y uno por 5)" patillas="14" vcc="5" gnd="10" hoja="SN74LS90" nivel="C" familia_placa="LS" nc="4 13">
+    <!-- R0(1), R0(2), R9(1) y R9(2) de la hoja: R01, R02, R91 y R92. Un divisor por 2 (QA, de CKA) y uno por 5 (QB-QD, de CKB), por flanco de bajada. Con QA a CKB por fuera cuenta en BCD, y en cascada: los estados falsos del 393. R01 y R02 a 1 lo ponen a 0; R91 y R92 a 1, a 9, y mandan. VCC en la 5 y GND en la 10 -->
+    <entrada nombre="CKA" patilla="14" activa="baja" reloj="si"/>
+    <entrada nombre="CKB" patilla="1" activa="baja" reloj="si"/>
+    <entrada nombre="R01" patilla="2"/>
+    <entrada nombre="R02" patilla="3"/>
+    <entrada nombre="R91" patilla="6"/>
+    <entrada nombre="R92" patilla="7"/>
+    <biestable nombre="FA" reloj="CKA" flanco="baja" valor="!FA" pone="R91 * R92" borra="R01 * R02"/>
+    <biestable nombre="FB" reloj="CKB" flanco="baja" valor="!FB * !FD" borra="R01 * R02 + R91 * R92"/>
+    <biestable nombre="FC" reloj="CKB" flanco="baja" valor="FC ^ FB" borra="R01 * R02 + R91 * R92"/>
+    <biestable nombre="FD" reloj="CKB" flanco="baja" valor="FB * FC" borra="R01 * R02 + R91 * R92" pone="R91 * R92"/>
+    <salida nombre="QA" patilla="12" valor="FA"/>
+    <salida nombre="QB" patilla="9" valor="FB"/>
+    <salida nombre="QC" patilla="8" valor="FC"/>
+    <salida nombre="QD" patilla="11" valor="FD"/>
+  </funcion>
+  <funcion ref="390" titulo="2 x contador de decadas asincrono (divisores por 2 y por 5)" patillas="16" vcc="16" gnd="8" hoja="CD74HC390" nivel="C">
+    <!-- Dos 90 sin la puesta a 9: nCLKA, nCLKB y nCLR, los nombres de la revision de 2022 de la hoja (antes nCP0, nCP1 y nMR). Por flanco de bajada; CLR a 1 borra. Con nQA a nCLKB, BCD; con nQD a nCLKA, bi-quinario -->
+    <entrada nombre="1CLKA" patilla="1" activa="baja" reloj="si"/>
+    <entrada nombre="1CLKB" patilla="4" activa="baja" reloj="si"/>
+    <entrada nombre="1CLR" patilla="2"/>
+    <entrada nombre="2CLKA" patilla="15" activa="baja" reloj="si"/>
+    <entrada nombre="2CLKB" patilla="12" activa="baja" reloj="si"/>
+    <entrada nombre="2CLR" patilla="14"/>
+    <biestable nombre="1FA" reloj="1CLKA" flanco="baja" valor="!1FA" borra="1CLR"/>
+    <biestable nombre="1FB" reloj="1CLKB" flanco="baja" valor="!1FB * !1FD" borra="1CLR"/>
+    <biestable nombre="1FC" reloj="1CLKB" flanco="baja" valor="1FC ^ 1FB" borra="1CLR"/>
+    <biestable nombre="1FD" reloj="1CLKB" flanco="baja" valor="1FB * 1FC" borra="1CLR"/>
+    <salida nombre="1QA" patilla="3" valor="1FA"/>
+    <salida nombre="1QB" patilla="5" valor="1FB"/>
+    <salida nombre="1QC" patilla="6" valor="1FC"/>
+    <salida nombre="1QD" patilla="7" valor="1FD"/>
+    <biestable nombre="2FA" reloj="2CLKA" flanco="baja" valor="!2FA" borra="2CLR"/>
+    <biestable nombre="2FB" reloj="2CLKB" flanco="baja" valor="!2FB * !2FD" borra="2CLR"/>
+    <biestable nombre="2FC" reloj="2CLKB" flanco="baja" valor="2FC ^ 2FB" borra="2CLR"/>
+    <biestable nombre="2FD" reloj="2CLKB" flanco="baja" valor="2FB * 2FC" borra="2CLR"/>
+    <salida nombre="2QA" patilla="13" valor="2FA"/>
+    <salida nombre="2QB" patilla="11" valor="2FB"/>
+    <salida nombre="2QC" patilla="10" valor="2FC"/>
+    <salida nombre="2QD" patilla="9" valor="2FD"/>
+  </funcion>
+</funciones>

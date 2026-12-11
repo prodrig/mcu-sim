@@ -8,7 +8,7 @@ extraído de los veintidós informes de `doc/` y contrastado contra el código d
 **Puesto al día con los planes posteriores** —el del F446, el del F415/F417,
 y después el puente serie, la ventana, los MSP432, el STM32F303 y la fresadora
 CNC—, que cerraron puntos y abrieron otros. Estado de hoy (2026-11-03): **ocho
-bancos**, `test407` (2196), `test446` (204), `test417` (165), `testf3` (428),
+bancos**, `test407` (2225), `test446` (204), `test417` (165), `testf3` (428),
 `testp4` (406), `teste4` (296), `testserie` (189) y `testgui` (145), **0
 fallos**, y sus invariantes intactos al picosegundo **en las cuatro
 plataformas de la integración continua** (`src/verif/invariantes.txt`).
@@ -1262,6 +1262,419 @@ CPU47, CS12, PMM31, PMM32, USCI42, USCI45, USCI47 y USCI50 se documentan
 como arriba; ADC65 (el reloj del ADC no se apaga entre conversiones de una
 secuencia) se documenta (consumo); ADC67 no aplica.
 
+### P-21 — Los chips lógicos de la serie 7400: la pieza `Logica`
+
+**Analizado en `doc/analisis_logica_7400.md`**, con siete fases (L0-L6), en
+la rama `logica`. **Estado (2026-12-03): L0 a L6 hechas** (L3 en
+`mcu-sim-gui`; L4, el nivel B: 13 funciones combinacionales, análisis §16;
+L5, el nivel C: 15 secuenciales, §17; L6, los displays de 7 segmentos y
+los contadores BCD: 18 funciones, la familia CD4000B, el display como placa
+de ocho LED y la persistencia del LED, §19):
+la ficha
+eléctrica de ocho familias (LS, ALS, HC, HCT, AC, ACT, AHC, LVC), contrastada
+con los datasheets de TI; la pieza con las 16 funciones de puertas
+(`doc/parts.md` §4.27, `make logica`); y una placa por chip en
+`placas/logica/`, con el dibujo de su función (C24 de `make gui-sistema`,
+208 → **216**). Ningún invariante se mueve: `make logica` es un programa
+aparte, y `test407` sigue con su resto al picosegundo.
+
+Lo que la pieza no hace todavía, del nivel A:
+
+* el **consumo**: el chip no carga su VCC;
+* la **histéresis propia de las Schmitt** (14, 132): usa VIL y VIH de la
+  familia, más estrecha por abajo que la del HC14;
+* los **tiempos de habilitación de la hoja** del 125 y el 126 (tPZH, tPZL,
+  tPHZ, tPLZ): sin `<retardo>`, usa tPLH, tPHL y el mayor de los dos; y el
+  **retardo propio de cada función**: todas usan el del 00 de su familia.
+  Desde el análisis §14, el usuario puede darlos pin a pin con `<retardo>`
+  (con `escala_vcc`), pero no vienen de la biblioteca;
+* (hecho en la rama `logica` de `mcu-sim-gui`: `mcu-sim-build` conserva y
+  edita los `<retardo>`, y también las `<ref>`, `<transmision>`,
+  `<ilustracion>` y `<vista3d>` de una placa; `doc/analisis_build.md` §3.6);
+* la **matriz de qué función existe en qué familia**: deja pedir un 74LVC132;
+* las funciones de las que no se transcribió la hoja: 01, 07, 09, 12, 21, 30
+  y 266.
+
+Del nivel B (L4):
+
+* el **147** y el **148** (codificadores de prioridad: sus entradas se
+  llaman con cifras) y el **181** (la ALU);
+* la **carga TTL** de una patilla de ida y vuelta (las del 245 en LS y ALS);
+* la X **pesimista** de un multiplexor: con la selección en X y los dos datos
+  a 1, la salida es X, y la de un chip sería 1 (falta el término de consenso).
+
+Del nivel C (L5, análisis §17): los tiempos de preparación y mantenimiento,
+la anchura mínima de un pulso, la corrección de estados del 4017 y el 75,
+107, 109, 175, 191, 193, 194, 299 y 4040.
+
+Del nivel D (L6, análisis §19): el **LCD estático** que mira el 4543 (el
+que hay, el FH1138P, es de cuatro comunes; el 4543 y su contrafase sí
+están), la tolerancia a 15 V de las salidas del 47, el 46 y el 74C925. Y
+los demás raros (el 123, el 4046, los conmutadores analógicos). El efecto
+`nivel` en `mcu-sim-gui` (L3) está hecho, en su rama `logica` (análisis
+§15). Las placas de chip se versionan en la familia en que se fabrica cada
+función (HC, LS o CD4000B).
+
+### P-22 — Acoples entre conectores compatibles: `primer_pin`
+
+**Hecho** (04-12-2026, `doc/analisis_acople_compatible.md` §9), en
+`mcu-sim`, la ventana y `mcu-sim-build`. Que un `<acopla>` admita dos conectores de distinto tamaño si el
+pequeño cabe en el grande —un IDC20 en un IDC40, un DIP14 en un zócalo de
+20—, con `primer_pin` diciendo dónde cae su pin 1; y la numeración
+`numeracion="dip"` (en U) que hace falta para el zócalo. Toca `mcu-sim`
+(`resuelve_alias`, `GeomConector`), la ventana (`T_PLACA`, el panel) y
+`mcu-sim-build` (`AcopleSis`, Ctrl+K). Queda (§6 del análisis): el paso y
+la separación de filas, la llave de un IDC con caja, las pilas de distinto
+tamaño. El giro de 180°, hecho: P-23.
+
+### P-23 — Una placa vista desde abajo: `giro="180"` en el acople
+
+**Hecho** (04-12-2026, `doc/analisis_placas_conectadas.md` §17). Un
+`<acopla giro="180">` dice que una de las dos placas se ve desde abajo y la
+unión entre pines va girada 180 grados; todos los acoples entre las mismas
+dos placas llevan el mismo giro, y lo comprueban `mcu-sim` (al validar) y
+`mcu-sim-build` (al acoplar, al girar y en las propiedades del acople). En
+la ventana, el panel y la línea lo dicen.
+
+### P-24 — Analizador lógico y osciloscopio de la simulación
+
+**Hecho** (04 a 09-12-2026), en `doc/analisis_analizador_logico.md`: las
+fases A a G (§10 a §14 y §16 a §18), con el retardo del disparo (§14.1) y el
+segundo nivel de los decodificadores —Modbus RTU, registros y el ST7735S—
+(§19). `--vcd` y `--sonda` graban un VCD (`make ondas`); la ventana pide sus
+sondas con `T_CAPTURA` y recibe cada cambio en `T_CAMBIOS`, con las curvas
+como su ley (`make gui-captura`); la pestaña «Analizador» de `mcu-sim-gui`
+las pinta, con cursores, medidas, disparo y decodificadores; la simulación
+se para en el disparo con `T_PARA_SI` y avanza un tiempo exacto con
+`T_AVANZA` (`make gui-disparo`); y una placa trae puesto su analizador en un
+`<analizador>` (`doc/parts.md` §2.9).
+
+Lo que no se hizo y se deja para más adelante: la ley en el nodo y FST
+(**P-27**) y más decodificadores (**P-28**).
+
+### P-25 — Un condensador no se entera de lo que cambia fuera si su nodo apenas se mueve
+
+**Hecho** (07-12-2026) con el arreglo 1: `drivers_changed_event()` (abajo,
+«Lo que se hizo»). Visto al hacer la fase A del analizador lógico
+(`doc/analisis_analizador_logico.md` §10); explicado y medido con sondas
+el 07-12-2026. Lo que sigue es cómo era.
+
+**En una frase.** Un `Condensador` dormido solo despierta cuando la
+TENSIÓN de su nodo cambia más de 0,1 mV; pero es él quien sujeta esa
+tensión, con su ESR de 0,1 Ω, así que un cambio de lo que tiene fuera —una
+resistencia de unos kΩ que sube o baja, un pulsador que se suelta— mueve el
+nodo unos microvoltios, no lo despierta, y el condensador se queda donde
+estaba **para siempre**.
+
+#### Las tres piezas del mecanismo
+
+1. **El nodo** (`AnalogNet::update()`, `common/analog_net.h`) se resuelve
+   como la superposición de los Thévenin de sus drivers, y solo notifica
+   su `value_changed_event` si la tensión cambia más de **0,1 mV** (o pasa
+   a flotar o deja de flotar). Es un umbral sensato: evita una tormenta de
+   eventos por cambios que nadie puede ver.
+2. **El condensador** (`parts/bus_potencia.h`) se pone en su nodo como un
+   Thévenin {vc, ESR}, con ESR = 0,1 Ω por omisión. Cuando despierta, mira lo
+   de fuera con `voltage_excluding()` —que es **exacto**, sin umbral— y
+   sigue la exponencial hacia ello a pasos de τ/5 (entre 1 µs y 1 ms)
+   mientras le quede camino. Cuando ha llegado (a menos de 0,1 mV), **duerme
+   sin plazo**: solo lo despierta el evento de su nodo.
+3. **Lo de fuera cambia, pero el nodo casi no**: con el condensador
+   sujetándolo a 0,1 Ω, lo que se mueve el nodo es
+
+       ΔV_nodo = ΔV_fuera · ESR / (R_fuera + ESR)
+
+   y para que pase de 0,1 mV hace falta, con ESR = 0,1 Ω,
+   **R_fuera < 1000 · ΔV_fuera** (en Ω, con ΔV en V): por debajo de 3,3 kΩ
+   con un salto de 3,3 V, de 5 kΩ con uno de 5 V, de 1 kΩ con uno de 1 V.
+   Las resistencias de un reset, un antirrebote o un filtro RC son de 10 a
+   100 kΩ: casi siempre del lado malo.
+
+Ninguna de las tres está mal por separado. El fallo es la combinación: la
+única pieza que integra y que sujeta el nodo con poca resistencia se entera
+de lo de fuera solo por la tensión del nodo que ella misma sujeta.
+
+#### Ejemplo 1: un reloj que carga un condensador por una resistencia
+
+Un filtro RC, o un PWM que se filtra para hacer de DAC: un `ExtClock` de
+1 kHz (0 a 3,3 V, 50 Ω de salida) → `Resistencia` R1 → nodo `c` →
+`Condensador` C1 de 10 nF a masa.
+
+En t = 0 todo está a 0 V: el condensador mira fuera, ve 0 V, ya ha llegado, y
+se duerme. En el primer flanco de subida (0,5 ms), R1 se resuelve bien
+(`RamaDosNodos`, `parts/ext_parts.h`): con R1 = 10 kΩ pasan
+I = 3,3 V / (50 + 10 000 + 0,1) Ω = 328 µA, y el nodo `c` sube
+328 µA × 0,1 Ω = **32,8 µV**. No llega a 0,1 mV: no hay evento, el
+condensador sigue dormido y **no se carga nunca**. En la bajada no hay nada
+que hacer, y en la siguiente subida pasa lo mismo.
+
+Medido con `--vcd` y sondas en `c` y en `C1.tension`, durante 3 ms:
+
+| R1 | ESR | Pico de C1 | Cambios en `c` |
+| ---: | ---: | :--- | ---: |
+| 1 kΩ | 0,1 Ω | 3,30 V | 301 |
+| 3 kΩ | 0,1 Ω | 3,30 V | 265 |
+| **3,3 kΩ** | 0,1 Ω | **0,00 V** | 1 (el inicial) |
+| 4,7 kΩ | 0,1 Ω | 0,00 V | 1 |
+| 10 kΩ | 0,1 Ω | 0,00 V | 1 |
+| 10 kΩ | 0,3 Ω | 0,00 V | — |
+| **10 kΩ** | **0,31 Ω** | **3,28 V** | — |
+
+La frontera cae donde dice la cuenta, contando los 50 Ω del reloj:
+3,3 V · 0,1 Ω / (R1 + 50,1 Ω) > 0,1 mV → R1 < 3250 Ω (3 kΩ va, 3,3 kΩ
+no); y con R1 = 10 kΩ, la ESR tiene que pasar de 0,305 Ω (0,3 no va, 0,31
+sí). Lo mismo pasa con la salida de un chip (un 74HC04) en vez del reloj.
+
+#### Ejemplo 2: el reset de un pulsador
+
+`Rpull` de 10 kΩ a 3,3 V → nodo `rst` ← `Condensador` de 1 µF a masa, y un
+`Button` a masa en `rst` (τ = 10 ms). Con la ventana se pulsa a los 60 ms y
+se suelta a los 70:
+
+* **De 0 a 60 ms, bien.** En t = 0 el condensador mira fuera, ve los 3,3 V
+  del pull-up y se carga a pasos de 1 ms: 0,31 V a 1 ms, 3,29 V a 59 ms.
+* **Al pulsar, bien.** El pulsador (10 Ω) mueve el nodo voltios: hay
+  evento, el condensador despierta y se descarga en 0,1 ms, hasta 3,4 mV.
+* **Al soltar, mal.** Queda el pull-up de 10 kΩ contra el condensador a
+  0,1 Ω: el nodo pasa de 3,38 a 3,43 mV, **0,05 mV**. No hay evento, y el
+  condensador se queda a 3,4 mV hasta el final: **el reset no se suelta
+  nunca**.
+* **Con `esr_ohm="1"`**, el mismo salto mueve el nodo 0,33 mV: despierta, y
+  se carga (0,32 V a 71 ms, 3,28 V al final).
+
+#### Ejemplo 3, en el repositorio: `placas/logica_contador7.xml`
+
+El banco del contador de la fase L6 lleva `SR` (un pulsador a 5 V) y `CR`
+(1 µF, cargado a 5 V al empezar) en `MR` del 4518, con `RR` de 10 kΩ a masa.
+
+* **Al encender, bien**: CR mira fuera en t = 0, ve los 0 V de RR, y se
+  descarga en unos 10 ms: el reset al encender funciona (lo comprueba C24 de
+  `make gui-sistema`).
+* **Al pulsar SR, bien**: MR sube a 5 V y CR se carga.
+* **Al soltar SR, mal**: RR debería descargar CR en unos 10 ms, pero el
+  nodo `mr` se mueve unos 50 µV (5 V · 0,1 / 10 000). CR no se entera, **MR
+  se queda a 4,99 V y el contador se queda en 0** hasta que se reinicia la
+  simulación. Medido con sondas en `B/mr` y `B/CR.tension`, pulsando a los
+  60 ms y soltando a los 70: 4,99 V hasta el final. Con `esr_ohm="1"` en
+  CR, a 0,03 V. C24 no lo ve porque nunca pulsa SR.
+
+#### Por qué con una fuente fija sí funciona
+
+Al arrancar, cada proceso corre una vez. El condensador mira fuera con
+`voltage_excluding()`, que no tiene umbral, ve la fuente (o el pull-up) y se
+carga a pasos temporizados, que no dependen de ningún evento. Lo único que
+se pierde es **un cambio de lo de fuera mientras duerme**. Si lo de fuera
+cambia mientras todavía se está cargando, lo ve en su siguiente paso, como
+mucho τ/5 o 1 ms después: un retraso, no un cuelgue.
+
+#### Arreglos posibles
+
+1. **Propuesto: un evento de «cambian los drivers».** Que `AnalogNet`
+   notifique un segundo evento en `update()` cada vez que cambia alguno de
+   sus drivers, sin umbral, y que el condensador lo espere también: al
+   despertar vuelve a mirar fuera con `voltage_excluding()`, que ya es
+   exacto, y si lo de fuera no ha cambiado (sus propios `set_drive`) se
+   vuelve a dormir. Es exacto y solo toca al nodo y al condensador (y a quien
+   se le parezca: el `InyectorCorriente`). Habría que comprobar que no se
+   mueve ningún invariante.
+2. **Bajar el umbral de 0,1 mV**: mueve la frontera (con 1 µV, hasta 330 kΩ
+   a 3,3 V) pero no la quita, y da más eventos a todos los nodos, con el
+   riesgo de mover los invariantes. No.
+3. **Mientras tanto, sin tocar código: subir la ESR** a
+   `esr_ohm ≥ R_fuera · 0,1 mV / ΔV_fuera`, con margen: **1 Ω** basta con
+   10 kΩ y saltos de 3,3 o 5 V (medido en los tres ejemplos). Frente a
+   10 kΩ, 1 Ω cambia τ en un 0,01 %.
+
+#### Lo que se hizo
+
+El arreglo 1, el 07-12-2026:
+
+* **`analog_net_if::drivers_changed_event()`** (`common/analog_net.h`):
+  `AnalogNet::update()` lo notifica cada vez que cambia el Thévenin del
+  conjunto de sus drivers (la suma de las conductancias o la de las
+  corrientes de cortocircuito), sin el umbral de 0,1 mV. Por omisión, en
+  otras implementaciones, es el evento de la tensión. Sin nadie que lo
+  espere, notificarlo no cuesta casi nada.
+* **El `Condensador`** (`parts/bus_potencia.h`) lo espera, en sus dos
+  nodos, además del de la tensión. Al despertar vuelve a mirar fuera con
+  `voltage_excluding()`; si es su propio `set_drive` el que lo despertó, ve
+  lo mismo y se vuelve a dormir.
+* **Medido otra vez**: el reloj por 10 kΩ carga el condensador a 3,28 V
+  (antes, 0); el reset del pulsador vuelve a 3,28 V al soltarlo (antes, se
+  quedaba en 3,4 mV); y `logica_contador7.xml` baja MR a 0,03 V al soltar SR
+  (antes, 4,99 V para siempre). Sin la ESR de 1 Ω: con la de siempre.
+* **Lo que no se movió**: `test407` (2225, el mismo resto), `test446`,
+  `make gui-cnc` (192, con el condensador del bus de 48 V), `gui-sistema`,
+  `gui-sin-mcu`, `logica` y `ondas`.
+* **Las pruebas** (`make ondas`, O10; 42 comprobaciones en total): el reloj
+  por 10 kΩ y por 3,3 kΩ —la frontera de antes— cargan el condensador; y el
+  banco del contador, con SR pulsado de 60 a 70 ms por la ventana, baja MR
+  otra vez a 0 al soltarlo.
+
+#### Las demás piezas que sujetan un nodo (revisadas el 07-12-2026)
+
+El mismo mecanismo vale para cualquier pieza que **sujeta su nodo con poca
+resistencia y duerme esperando solo a su tensión**, y para cualquiera que
+**cuenta su corriente con `current()`**, que usa la tensión publicada —la
+que no se mueve por debajo de 0,1 mV— y con 0,1 Ω da basura por debajo de
+1 mA. Se montó cada una con una carga de menos de 1 mA que cambia —una
+resistencia a un reloj de 1 kHz— y se miró con las sondas:
+
+| Pieza | Antes | Ahora |
+| :--- | :--- | :--- |
+| `Fuente` con `limite_ma="0.5"` y 4,7 kΩ al reloj (pide 0,7 mA) | ni se limitaba ni avisaba; `corriente` 0 | se limita a 0,500 mA, `sobrecorriente` a 1 mientras el reloj está abajo |
+| `Fuente` con `media_ms="20"` y 10 kΩ al reloj | `corriente` 0 | 0,161 mA de media (la mitad de 0,33) |
+| `Regulador` de 5 V con 10 kΩ al reloj | `corriente` 0, y 0 en la fuente de su entrada | 0,498 mA abajo, 0,169 arriba, y la fuente de 9 V lo mismo |
+| `Mosfet` conduciendo, 10 kΩ del reloj al drenador | `corriente` 0 | 0,172 mA de media |
+| `Fuente` → `Resistencia` de 0,1 Ω (un shunt) → 10 kΩ al reloj | la fuente, 0: la resistencia no se entera | 0,328 mA abajo, 0 arriba (P-26) |
+
+Lo que se cambió:
+
+* **`analog_net_if::corriente_exacta(id)`**: la corriente de un driver con
+  el nodo resuelto en ese instante, virtual —`AnalogNet` la tenía como
+  método suyo; por omisión, `current()`—. La usan la `Fuente`/`Gnd` en su
+  `corriente` (la de la ventana, la media y el límite), el `Regulador` en lo
+  que entrega, el `L298` en sus salidas y el `Mosfet`, el `MedioPuente` y el
+  `PuenteTrifasico` (`corriente_de()` de `parts/potencia.h`, que ya era
+  exacta solo con un `AnalogNet`).
+* **Esperan también `drivers_changed_event()`**: la `Fuente` en el límite
+  (`vigila`) y en la media (`promedia`); el `Regulador`, en su salida; el
+  `Mosfet`, en el drenador; el `MedioPuente`, el `PuenteTrifasico` y el
+  `L298`, en sus salidas.
+
+Revisadas y sin cambiar: el `ChopperFrenado`, que reacciona a voltios del
+bus; el `AutoResetEsp`, que sujeta EN solo mientras DTR/RTS lo piden y
+despierta por ellos; el `Amplificador`, que no sujeta su entrada —su
+resolución es la de 0,1 mV del nodo, que es la de un ADC de 15 bits a
+3,3 V, de sobra—; y las demás que usan `RamaDosNodos` (el `Led` de dos
+patillas, el `Encoder`, el `Optoacoplador`, las cargas de los drivers),
+cuyas ramas o no sujetan el nodo o llevan corrientes que mueven el nodo
+de sobra.
+
+Las pruebas: `make ondas`, O11 (4 comprobaciones; 46 en total). Lo que no
+se movió: `test407` (2225, el mismo resto), `test446`, `testf3`, `test417`,
+`testgui`, `xds110` (la corriente del LDO, que ya era exacta), `logica` y
+los `gui-*` (`gui-cnc`, 192, con el L6230 y sus shunts).
+
+### P-26 — Una resistencia pequeña no se entera de lo que cambia detrás
+
+**Hecho** el 07-12-2026 (ver «Lo que se hizo»). Visto al revisar las piezas
+de P-25. Es el mismo mecanismo con la `Resistencia`: una resistencia de poco
+valor —un shunt de 0,1 Ω, un puente— sujeta cada uno de sus nodos con el
+otro, se volvía a resolver solo cuando la TENSIÓN de uno de ellos cambiaba
+más de 0,1 mV, y lo que cambia detrás apenas la mueve. Medido: una `Fuente`
+de 3,3 V, una `Resistencia` de 0,1 Ω y 10 kΩ a un reloj de 1 kHz: la fuente
+marcaba 0 mA siempre (deberían ser 0,33 con el reloj abajo). Con un consumo
+de más de 1 mA —un shunt de motor— no se nota.
+
+**El primer intento**: despertar la `Resistencia` también con
+`drivers_changed_event()` de sus nodos lo arreglaba, pero rompía `gui-cnc`
+C13: con un shunt en la IHM07M1, PC1 y PC0 leían 0,82 A donde deben leer 0.
+Aquí se supuso que el ADC leía un ciclo delta intermedio del nodo de masa,
+y se propuso que el ADC esperase a los nodos asentados. **No era eso.**
+
+#### Lo que se hizo
+
+* **La causa de C13, medida**: un error del `Amplificador`
+  (`parts/potencia.h`). Volvía a poner su salida solo si cambiaba
+  `x = offset + ganancia·(entrada − gnd)`, no la salida de verdad,
+  `gnd + x`. Al arrancar, la masa de la IHM07M1 se asienta —de 5,94 V a
+  2,5 mV, por pasos— y la entrada de U10B y U10C (un shunt al aire, que
+  sigue a la masa) con ella: `x` no cambia, y la salida se quedaba en
+  0,42 + 1,56 = 1,98 V, la de la masa de un paso intermedio. El firmware
+  tomaba eso por el offset: 0,82 A de error. Con las resistencias que se
+  resuelven por los drivers, la masa se asienta por otros pasos, y por eso
+  salía entonces. Ahora compara `gnd + x`. El ADC no tenía nada que ver: con
+  el amplificador arreglado, C13 pasa aunque se despierten por los drivers
+  **todas** las resistencias. La espera del ADC (propuesta 1) no se hizo: no
+  arreglaba nada, y añadía ciclos delta a cada conversión de todos los MCU.
+* **La `Resistencia` pequeña** (propuesta 2; `RamaDosNodos` en
+  `parts/ext_parts.h`): al resolverse, apunta si es **pequeña frente a lo
+  que la rodea** —menos de 100 Ω, que con el umbral de 0,1 mV es perder más
+  de 1 µA, y 100 veces menos que el resto de uno de sus lados, que entonces
+  sujeta ella—, o, con un extremo al aire, menos de 100 Ω. Si lo es, espera
+  también `drivers_changed_event()` de sus dos nodos. Las demás, como antes:
+  un pull-up de 10 kΩ no cuesta nada más.
+* **Lo que ya tiene cada nodo, a menos de 1 µV, no se vuelve a poner**: la
+  que se despierta por los drivers se despierta también con su propio
+  `set_drive`, y en una cadena de resistencias el redondeo del `float` las
+  tendría despertándose unas a otras.
+* **Medido otra vez**: el shunt de 0,1 Ω, 0,328 mA con el reloj abajo y 0
+  arriba (antes, 0); y un `Amplificador` con la entrada y la masa en el
+  mismo reloj sigue a la masa (antes, 1,5 V siempre).
+* **Las pruebas**: `make ondas`, O12 (2 comprobaciones; 48 en total).
+
+Lo que queda, a la larga (propuesta 3): resolver los nodos unidos por ramas
+como un sistema, no rama a rama. Las otras piezas de `RamaDosNodos` (el
+`Led` de dos patillas, el `Encoder`, el `Optoacoplador`, el
+`ChopperFrenado`, las cargas de los drivers) siguen como estaban: o no
+sujetan el nodo o llevan corrientes que lo mueven de sobra.
+
+### P-27 — Analizador: la curva exacta en el nodo, y FST
+
+Lo que dejaron las fases A a G de `doc/analisis_analizador_logico.md`, para
+más adelante:
+
+* **La ley en el nodo** (§9.5). Hoy la curva exacta —una exponencial, una
+  recta— la manda la **pieza** que la conoce (`ley_observable`: el
+  `Condensador`, su `tension` y su `corriente`); el **nodo** eléctrico que la
+  une a lo demás sigue cambiando a escalones, en sus eventos (cada τ/5 en un
+  RC). Una sonda en el nodo ve escalones, y es lo que ven también las demás
+  piezas: un comparador conmuta cuando el escalón cruza su umbral, no la
+  curva. Que el nodo siga la curva exacta pide llevar la ley en
+  `AnalogDrive` y combinarla en `AnalogNet::update()` —un nodo es la suma de
+  los Thévenin de sus drivers: si uno solo sigue una exponencial y los demás
+  están quietos, el nodo sigue una exponencial con la misma τ; con dos de
+  distinta τ ya no es una sola, y se vuelve a los puntos—. Toca el corazón
+  eléctrico y puede mover invariantes: 3-5 días, con riesgo, en una fase
+  aparte. Solo si hace falta.
+* **FST** (§8.3), el formato de ondas binario y comprimido de GTKWave, en
+  vez de —o además de— VCD, **si los ficheros VCD llegan a ser demasiado
+  grandes** (cientos de MB por segundo simulado con un bus a varios MHz). Hoy
+  `--vcd` escribe VCD en `parts/grabador.h` y la ventana exporta VCD
+  («Exportar VCD…»); FST sería otra salida del mismo grabador, con su
+  biblioteca o un escritor propio, y la misma en la ventana. 1-2 días.
+
+### P-28 — Analizador: más decodificadores
+
+Los decodificadores de la ventana (`src/decodificadores.h` y
+`src/decodificadores_superiores.cpp` de `mcu-sim-gui`; §17 y §19 de
+`doc/analisis_analizador_logico.md`) leen hoy UART, SPI e I²C sobre las
+sondas, y encima Modbus RTU, accesos a registros y el ST7735S. Pendientes:
+
+* **Modbus ASCII**, sobre un UART: cada trama entre `:` y CR LF, los bytes
+  en dos cifras hexadecimales y el **LRC** en vez del CRC; la misma tabla de
+  funciones, excepciones y parámetros que el Modbus RTU de hoy.
+* **Modbus TCP**: la cabecera MBAP (transacción, protocolo, longitud,
+  unidad) y la misma PDU, sin CRC. Va sobre TCP/IP en Ethernet: hace falta
+  antes **una fuente de tramas Ethernet** —leer las líneas MII/RMII si el
+  modelo las mueve en los pines, o las tramas del MAC o del puente Ethernet—
+  y un decodificador de IP y TCP debajo.
+* **CAN**, sobre la línea CAN_TX o CAN_RX de un MCU (o el bus tras el
+  transceptor): el bit de arranque, el relleno de bits (*bit stuffing*), el
+  identificador de 11 o 29 bits, RTR, DLC, los datos, el **CRC-15**, el ACK y
+  el fin de trama; las tramas de error y de sobrecarga, en rojo. Con los
+  baudios y el punto de muestreo dichos, como el UART.
+* **USB**: los paquetes —SYNC, PID, dirección y endpoint, datos, CRC5 y
+  CRC16, ACK/NAK/STALL— y, encima, las transferencias de control (las
+  peticiones estándar, los descriptores). El modelo no lleva D+ y D− bit a
+  bit (`periph/otg.h`: no modela NRZI, ni el relleno de bits, ni el CRC), así
+  que habría que leer los paquetes de lo que el modelo sí tiene, no de las
+  sondas.
+* **ILI9341** y **SSD1306**, encima de `registros`, como el ST7735S: la
+  tabla de órdenes de cada uno con sus parámetros y el estado que hace falta
+  para leer lo que se dibuja —en el ILI9341 (240×320, SPI con D/C), CASET,
+  PASET, RAMWR y el formato del píxel; en el SSD1306 (OLED de 128×64, SPI con
+  D/C o I²C con el byte de control 0x00/0x40 en vez de D/C), el modo de
+  direccionamiento, las páginas y columnas, y los bytes de 8 píxeles en
+  vertical—. Lo que se haga debe servir también para el byte de control del
+  SSD1306 sobre I²C.
+
+En `mcu-sim`, cada tipo nuevo se añade a la lista que comprueba
+`lee_analizador` (`parts/netlist_xml.h`). Lo mejor, con una placa y un
+firmware que lo use para probarlo contra el modelo, como
+`placas/nucleo_f446re_tft.xml` con `tft_demo` para el ST7735S.
+
 ---
 
 ## 3. Funciones no modeladas — "bits sin máquina" (F)
@@ -1604,16 +2017,16 @@ porque en casi todos los casos la respuesta ha sido, hasta ahora, ninguno.
 
 | Categoría | Puntos |
 | :--- | ---: |
-| **P** — Pendientes de plan | 20 *(una cerrada: P-14, con la matriz manual a medias; P-15, hecha su primera parte)* |
+| **P** — Pendientes de plan | 28 *(cerradas: P-14, con la matriz manual a medias, P-24, P-25 y P-26; P-15, hecha su primera parte)* |
 | **F** — Funciones no modeladas | 51 |
 | **T** — Temporización y física | 25 *(cuatro cerradas: T-22, T-23, T-24 y T-25)* |
 | **D** — Datos sin fuente | 14 |
 | **X** — Discrepancias, silencios de [IR] y erratas de ST | 14 |
 | **V** — Huecos de verificación | 12 |
 | **I** — Deuda de instrumentación y proyecto | 52 *(treinta y cinco cerradas: I-11, I-12, I-15, I-16, I-17, I-20, I-22, I-23, I-24, I-25, I-26, I-28, I-30, I-31, I-32, I-33, I-34, I-35, I-36, I-37, I-38, I-39, I-40, I-41, I-42, I-43, I-44, I-45, I-46, I-47, I-48, I-50, I-51, I-53 e I-54)* |
-| **Total** | **188** |
+| **Total** | **196** |
 
-De los 188, **uno solo** (P-01) es un pendiente de plan de primer orden; **once**
+De los 196, **uno solo** (P-01) es un pendiente de plan de primer orden; **once**
 son trabajo acotado y barato (bloque 1 y 2 de la sección 10); y **la gran
 mayoría** son decisiones conscientes de alcance, cada una con su motivo escrito
 en el informe que la originó.
@@ -1641,3 +2054,8 @@ en el informe que la originó.
 >
 > **Y la sexta (2026-11-16), al dar de alta P-20 (los MSP430).** Una P más
 > (la V-12 de `asanc6` ya estaba contada): 20 + 51 + 25 + 14 + 14 + 12 + 52 = **188**.
+>
+> **Y la séptima (2026-12-09), al dar de alta P-27 y P-28 (lo que deja el
+> analizador lógico).** La fila de la P seguía en 20 con P-21 a P-26 ya
+> escritas; con las dos nuevas son 28:
+> 28 + 51 + 25 + 14 + 14 + 12 + 52 = **196**.

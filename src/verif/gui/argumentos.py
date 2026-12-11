@@ -103,8 +103,9 @@ def main():
     no_gui = sorted(x.get("nombre") for x in ops
                     if x.get("con_gui") == "no" and x.get("forma") != "accion"
                     and not x.get("nombre", "").startswith("--exporta-"))
-    check(no_gui == ["--gui", "--tiempo-real"],
-          "con --gui no tienen sentido --gui (la pone la ventana) ni --tiempo-real "
+    check(no_gui == ["--buscar", "--gui", "--tiempo-real"],
+          "con --gui no tienen sentido --gui (la pone la ventana), --buscar (tambien: las "
+          "carpetas de busqueda de su configuracion) ni --tiempo-real "
           "(el ritmo lo dice ella)")
 
     grupo("A2 El volcado y --help dicen las mismas opciones")

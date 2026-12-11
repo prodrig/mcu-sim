@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- =========================================================================
+     74HC85: Comparador de magnitud de 4 bits.
+
+     UNA PLACA POR CHIP (doc/analisis_logica_7400.md, fases L2, L4 a L6): el conector J1
+     son las 16 patillas del DIP, por su numero -J1.16 es VCC y J1.8 GND-, en U
+     como en el chip (numeracion="dip"): entra en un zocalo igual o mayor con
+     <acopla primer_pin>, como placas/logica_zocalo.xml. Y la
+     pieza Logica U1 esta soldada a ellas. No lleva alimentacion: se enchufa en
+     un <sistema>, con un <hilo> de cada patilla que se use. El dibujo,
+     74hc85.svg, es el de la funcion: cada patilla con senal, U1.<nombre>, y la
+     punta de cada hilo, J1.<n>. Otra familia es la misma placa con otro ref=.
+
+     Lo escribe biblioteca/herramientas/dibuja_logica.py: no se edita a mano.
+     ========================================================================= -->
+<placa nombre="74hc85">
+  <componente tipo="Conector" id="J1" filas="2" columnas="8" numeracion="dip"/>
+  <componente tipo="Logica" id="U1" ref="74HC85">
+    <pin nombre="1" nodo="J1.1"/>   <!-- B3 -->
+    <pin nombre="2" nodo="J1.2"/>   <!-- IAltB -->
+    <pin nombre="3" nodo="J1.3"/>   <!-- IAeqB -->
+    <pin nombre="4" nodo="J1.4"/>   <!-- IAgtB -->
+    <pin nombre="5" nodo="J1.5"/>   <!-- QAgtB -->
+    <pin nombre="6" nodo="J1.6"/>   <!-- QAeqB -->
+    <pin nombre="7" nodo="J1.7"/>   <!-- QAltB -->
+    <pin nombre="8" nodo="J1.8"/>   <!-- GND -->
+    <pin nombre="9" nodo="J1.9"/>   <!-- B0 -->
+    <pin nombre="10" nodo="J1.10"/> <!-- A0 -->
+    <pin nombre="11" nodo="J1.11"/> <!-- B1 -->
+    <pin nombre="12" nodo="J1.12"/> <!-- A1 -->
+    <pin nombre="13" nodo="J1.13"/> <!-- A2 -->
+    <pin nombre="14" nodo="J1.14"/> <!-- B2 -->
+    <pin nombre="15" nodo="J1.15"/> <!-- A3 -->
+    <pin nombre="16" nodo="J1.16"/> <!-- VCC -->
+  </componente>
+</placa>

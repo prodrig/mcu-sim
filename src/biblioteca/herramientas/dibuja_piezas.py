@@ -608,12 +608,15 @@ PIEZAS = {
 # Las paramétricas: su dibujo depende de sus atributos y lo hace mcu-sim-build
 # (D5). conector: una tira de filas x columnas con su numeración y sus
 # nombres; bus: un hilo con tantas líneas como tenga; modulo: una placa con
-# una tira de pines, de los terminales fijos más la serie del atributo
+# una tira de pines, de los terminales fijos más la serie del atributo;
+# logica: el dibujo de la FUNCIÓN de un chip de la serie 7400, que depende de
+# `ref` (doc/analisis_logica_7400.md §6; lo escribe dibuja_logica.py)
 GENERADORES = {
     "Conector": "conector",
     "Jumper": "conector",
     "I2cWire": "bus",
     "CameraSensor": "modulo",
+    "Logica": "logica",
 }
 
 

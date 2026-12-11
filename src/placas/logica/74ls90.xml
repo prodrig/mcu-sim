@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- =========================================================================
+     74LS90: Contador de decadas asincrono (un divisor por 2 y uno por 5).
+
+     UNA PLACA POR CHIP (doc/analisis_logica_7400.md, fases L2, L4 a L6): el conector J1
+     son las 14 patillas del DIP, por su numero -J1.5 es VCC y J1.10 GND-, en U
+     como en el chip (numeracion="dip"): entra en un zocalo igual o mayor con
+     <acopla primer_pin>, como placas/logica_zocalo.xml. Y la
+     pieza Logica U1 esta soldada a ellas. No lleva alimentacion: se enchufa en
+     un <sistema>, con un <hilo> de cada patilla que se use. El dibujo,
+     74ls90.svg, es el de la funcion: cada patilla con senal, U1.<nombre>, y la
+     punta de cada hilo, J1.<n>. Otra familia es la misma placa con otro ref=.
+
+     Lo escribe biblioteca/herramientas/dibuja_logica.py: no se edita a mano.
+     ========================================================================= -->
+<placa nombre="74ls90">
+  <componente tipo="Conector" id="J1" filas="2" columnas="7" numeracion="dip"/>
+  <componente tipo="Logica" id="U1" ref="74LS90">
+    <pin nombre="1" nodo="J1.1"/>   <!-- CKB -->
+    <pin nombre="2" nodo="J1.2"/>   <!-- R01 -->
+    <pin nombre="3" nodo="J1.3"/>   <!-- R02 -->
+    <pin nombre="5" nodo="J1.5"/>   <!-- VCC -->
+    <pin nombre="6" nodo="J1.6"/>   <!-- R91 -->
+    <pin nombre="7" nodo="J1.7"/>   <!-- R92 -->
+    <pin nombre="8" nodo="J1.8"/>   <!-- QC -->
+    <pin nombre="9" nodo="J1.9"/>   <!-- QB -->
+    <pin nombre="10" nodo="J1.10"/> <!-- GND -->
+    <pin nombre="11" nodo="J1.11"/> <!-- QD -->
+    <pin nombre="12" nodo="J1.12"/> <!-- QA -->
+    <pin nombre="14" nodo="J1.14"/> <!-- CKA -->
+  </componente>
+</placa>

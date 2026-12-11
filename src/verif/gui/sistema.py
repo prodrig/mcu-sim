@@ -80,6 +80,17 @@
 #       visible y cada pin de sus tiras, con su id; y en T_PLACA, los pines
 #       de las tiras van a nodos como GPIO8, sin nada de la forma Pxn.
 #
+#   C24 los chips de la serie 7400 (L2, L4 y L5 de doc/analisis_logica_7400.md): una
+#       placa por chip en placas/logica, al dia con funciones.xml, cada una
+#       valida, con su dibujo, sus patillas J1.n y el hilo U1.<patilla> de
+#       cada senal; y placas/logica_banco.xml, el 74HC00 con su banco, que
+#       enciende un LED y deja ver sus niveles en el catalogo.
+#
+#   C27 las carpetas de busqueda (--buscar, MCU_SIM_BUSCAR): un sistema de un
+#       catalogo propio que nombra las placas de placas/ por su nombre, sin
+#       ruta; el sistema tambien por el suyo; con dos del mismo nombre, el de
+#       la primera carpeta; junto al sistema, antes; y lo que no esta.
+#
 #   make -f Makefile.mcu-sim gui-sistema
 #   python3 verif/gui/sistema.py [--sim build/mcu-sim]
 #
@@ -373,7 +384,7 @@ def c6_errores(sim, cp):
         ('<placa id="A/B" fichero="shield.xml"/>', "el id de una placa", "un id con barra"),
         ('<placa id="A" fichero="shield.xml"/><placa id="A" fichero="shield.xml"/>',
          "id repetido", "dos placas con el mismo id"),
-        ('<placa id="A" fichero="no_existe.xml"/>', "no se puede abrir",
+        ('<placa id="A" fichero="no_existe.xml"/>', "no esta; se ha buscado en",
          "un fichero que no esta"),
         ('<placa id="A" fichero="shield.xml"/><placa id="B" fichero="shield.xml"/>'
          '<acopla a="A/LD_D13" b="B/J5"/>', "no un Conector",
@@ -1355,13 +1366,13 @@ def c18_acodado(sim, cp):
 PLACAS_TI = ("msp_exp432p401r", "msp_exp432e401y", "boostxl_edumkii")
 
 
-def piezas_sin_dibujo(nombre):
+def piezas_sin_dibujo(nombre, carpeta="placas", svg=None):
     """Las piezas visibles y los pines de conector del XML que el SVG no tiene.
     Con expresiones regulares y no con ElementTree: los comentarios de las
     placas llevan `--valida`, que un analizador estricto rechaza"""
-    with open(os.path.join(SRC, "placas", nombre + ".svg"), encoding="utf-8") as f:
+    with open(os.path.join(SRC, carpeta, svg or nombre + ".svg"), encoding="utf-8") as f:
         ids = set(re.findall(r'id="([^"]+)"', f.read()))
-    with open(os.path.join(SRC, "placas", nombre + ".xml"), encoding="utf-8") as f:
+    with open(os.path.join(SRC, carpeta, nombre + ".xml"), encoding="utf-8") as f:
         x = re.sub(r"<!--.*?-->", "", f.read(), flags=re.S)
     falta = []
     for tipo, id_, attrs in re.findall(r'<componente\s+tipo="(\w+)"\s+id="([^"]+)"([^>]*)>', x):
@@ -1623,6 +1634,253 @@ def c23_msp430(sim, cp):
           "placas/msp432_programa_g2553.xml (la P401R programa a la G2ET por SBW) valida")
 
 
+# ---------------------------------------------------------------------------
+# C24
+# ---------------------------------------------------------------------------
+def c24_logica(sim, cp):
+    grupo("C24 Los chips de la serie 7400: una placa por chip, con el dibujo de su funcion (L2, L4 a L6)")
+    carpeta = os.path.join(SRC, "placas", "logica")
+    rc = subprocess.run([sys.executable, os.path.join(SRC, "biblioteca", "herramientas", "dibuja_logica.py"),
+                         "--comprueba"], capture_output=True, text=True)
+    check(rc.returncode == 0, "placas/logica esta al dia con funciones.xml (dibuja_logica.py --comprueba) %s"
+          % (rc.stdout + rc.stderr).strip())
+    fun = ET.parse(os.path.join(SRC, "biblioteca", "fuentes", "ti", "logica", "funciones.xml")).getroot()
+    senales = {}
+    for f in fun.findall("funcion"):
+        n = []
+        for g in f.findall("puerta"):
+            n += [x.split(":")[0] for x in g.get("entradas").split()] + [g.get("salida").split(":")[0]]
+            if g.get("oe"):
+                n.append(g.get("oe").split(":")[0])
+        # Las del nivel B (L4): sus entradas y sus salidas
+        n += [e.get("nombre") for e in f.findall("entrada")] + [e.get("nombre") for e in f.findall("salida")]
+        senales[f.get("ref")] = n
+    placas = sorted(x[:-4] for x in os.listdir(carpeta) if x.endswith(".xml"))
+    check(len(placas) == len(senales), "una placa por funcion: %d" % len(placas))
+    mal_valida, mal_ids, mal_hilos = [], [], []
+    for n in placas:
+        rc, out, err = corre(sim, ["placas/logica/%s.xml" % n, "--valida"])
+        if not (rc == 0 and ("placa '%s': SIN MCU, 2 componentes" % n) in out and "0 avisos" in out
+                and ("dibujo: %s.svg (" % n) in out):
+            mal_valida.append(n)
+        f = piezas_sin_dibujo(n, os.path.join("placas", "logica"))
+        if f:
+            mal_ids.append("%s: %s" % (n, f))
+        with open(os.path.join(carpeta, n + ".svg"), encoding="utf-8") as fh:
+            ids = set(re.findall(r'id="([^"]+)"', fh.read()))
+        # 74hc00, 74ls47 y, la serie 4000B (L6), cd4026b
+        ref = re.sub(r"^cd(\d+)b$", r"\1", re.sub(r"^74[a-z]+", "", n))
+        # (lo que no vale en un id se cambia, como en la ventana: QH' es QHp)
+        falta = [s for s in senales.get(ref, ["?"]) if "U1.%s" % s.replace("'", "p") not in ids]
+        if falta:
+            mal_hilos.append("%s: %s" % (n, falta))
+    check(not mal_valida, "cada placa valida sin un aviso, SIN MCU, con su dibujo (fallan: %s)" % mal_valida)
+    check(not mal_ids, "cada dibujo tiene U1, J1 y las 14 patillas J1.n (faltan: %s)" % mal_ids)
+    check(not mal_hilos, "y el hilo U1.<patilla> de cada patilla con senal, donde la ventana pintara "
+          "su nivel (faltan: %s)" % mal_hilos)
+    # El banco: el 74HC00 alimentado, con dos pulsadores y un LED
+    rc, out, err = corre(sim, ["placas/logica_banco.xml", "--valida"])
+    check(rc == 0 and "sistema 'logica-banco': 2 placas: U (74hc00), B (banco)" in out and
+          "0 avisos" in out and "dibujo U: 74hc00.svg (" in out,
+          "placas/logica_banco.xml: el chip y su banco, sin un aviso, con el dibujo del chip")
+    rc, out, err = corre(sim, ["placas/logica_banco.xml", "--ms=20"])
+    check(rc == 0 and "LED B/LD1 en B/y: encendido" in out,
+          "y simulando: con 1A y 1B a 0, la NAND da 1 y el LED se enciende")
+    placa, cat = catalogo_de(sim, ["placas/logica_banco.xml"])
+    pz = [x for x in ET.fromstring(cat).iter("pieza") if x.get("id") == "U/U1"] if cat else []
+    obs = [(o.get("nombre"), o.get("unidad")) for o in pz[0].findall("observable")] if pz else []
+    check(len(obs) == 15 and obs[0] == ("1A", "nivel") and ("1Y", "nivel") in obs and
+          [o[0] for o in obs[-3:]] == ["VCC", "fuera_de_rango", "sobretension"],
+          "en el catalogo, U/U1 deja ver sus 12 patillas con unidad nivel, VCC y las dos alarmas")
+    # L6: la familia de cada placa (familia_placa=) y el display de 7 segmentos
+    check(os.path.exists(os.path.join(carpeta, "74ls47.xml")) and
+          os.path.exists(os.path.join(carpeta, "cd4026b.xml")) and
+          not os.path.exists(os.path.join(carpeta, "74hc47.xml")),
+          "L6: el 47 solo en LS (74ls47.xml) y los de la serie 4000B como en sus hojas (cd4026b.xml)")
+    rc = subprocess.run([sys.executable, os.path.join(SRC, "placas", "dibuja_display7.py"), "--comprueba"],
+                        capture_output=True, text=True)
+    check(rc.returncode == 0, "el display de 7 segmentos esta al dia (dibuja_display7.py --comprueba) %s"
+          % (rc.stdout + rc.stderr).strip())
+    for comun in ("catodo", "anodo"):
+        rc, out, err = corre(sim, ["placas/display7_%s_comun_rojo.xml" % comun, "--valida"])
+        check(rc == 0 and "SIN MCU, 9 componentes" in out and "0 avisos" in out and
+              "dibujo: display7_rojo.svg (" in out,
+              "placas/display7_%s_comun_rojo.xml: ocho LED y P1, sin un aviso, con su dibujo" % comun)
+    f = piezas_sin_dibujo("display7_catodo_comun_rojo", svg="display7_rojo.svg")
+    check(not f, "display7_rojo.svg: cada segmento (A-G, DP) y cada pin de P1, con su id (faltan: %s)" % f)
+    rc, out, err = corre(sim, ["placas/logica_contador7.xml", "--valida"])
+    check(rc == 0 and "4 placas: C (74hc4518), D (74hc4511), S (display7-catodo-comun-rojo), B (banco)" in out
+          and "0 avisos" in out,
+          "placas/logica_contador7.xml: el 4518, el 4511 y el display, sin un aviso")
+    rc, out, err = corre(sim, ["placas/logica_contador7.xml", "--ms=40"])
+    segs = dict(re.findall(r"LED S/([A-G]) entre \S+ y \S+: (encendido|apagado)", out))
+    check(rc == 0 and segs == {"A": "encendido", "B": "encendido", "C": "encendido", "D": "encendido",
+                               "E": "encendido", "F": "encendido", "G": "apagado"},
+          "y simulando: el reset al encender (CR) pone la cuenta a 0, y el display dice 0 (%s)" % segs)
+
+
+# ---------------------------------------------------------------------------
+# C25
+# ---------------------------------------------------------------------------
+SIS_PRIMER = """<sistema nombre="p">
+  <placa id="A" nombre="a">
+    <componente tipo="Conector" id="J" filas="2" columnas="20"/>
+  </placa>
+  <placa id="B" nombre="b">
+    <componente tipo="Conector" id="J" filas="2" columnas="10"/>
+  </placa>
+  %s
+</sistema>
+"""
+
+
+def c25_primer_pin(sim, cp):
+    grupo("C25 Conectores de distinto tamano (primer_pin) y el zocalo DIP")
+    rc, out, err = corre(sim, ["placas/logica_zocalo.xml", "--valida"])
+    check(rc == 0 and "3 placas: Z (zocalo-dip20), U (74hc00), B (banco)" in out and
+          "[acopla] Z/ZIF con U/J1, desde el pin 1" in out and "0 avisos" in out,
+          "placas/logica_zocalo.xml: el 74HC00 (DIP14) en un zocalo de 20, sin un aviso")
+    rc, out, err = corre(sim, ["placas/logica_zocalo.xml", "--netlist"])
+    check(rc == 0 and re.search(r"\[red\] B/F1\.pin U/J1\.14 U/U1\.14 Z/TIRA\.20 Z/ZIF\.20", out) and
+          re.search(r"\[red\] U/J1\.8 U/U1\.8 Z/TIRA\.14 Z/ZIF\.14", out),
+          "en U: la 14 del chip (VCC) es la 20 del zocalo, y la 8 del chip, la 14")
+    rc, out, err = corre(sim, ["placas/logica_zocalo.xml", "--ms=20"])
+    check(rc == 0 and "LED B/LD1 en B/y: encendido" in out,
+          "y simulando, el banco cableado al zocalo: la NAND da 1 y el LED luce")
+    placa, cat = catalogo_de(sim, ["placas/logica_zocalo.xml"])
+    r = ET.fromstring(placa) if placa else None
+    ac = r.findall("acopla") if r is not None else []
+    zif = [c for c in r.iter("conector") if c.get("ref") == "Z/ZIF"] if r is not None else []
+    check(len(ac) == 1 and ac[0].get("primer_pin") == "1" and ac[0].get("a") == "Z/ZIF" and
+          ac[0].get("grande") == "Z/ZIF" and
+          ac[0].get("ocupados") == "1 2 3 4 5 6 7 14 15 16 17 18 19 20" and
+          zif and zif[0].get("numeracion") == "dip",
+          "T_PLACA: el <acopla> con primer_pin=\"1\", el grande y los pines suyos que toca, y el conector del zocalo con numeracion=\"dip\"")
+    for acopla, debe, que in (
+            ('<acopla a="A/J" b="B/J" primer_pin="21"/>', None, "un IDC20 en la segunda mitad de un IDC40"),
+            ('<acopla a="A/J" b="B/J"/>', "cabe con primer_pin 1, 3, 5", "sin primer_pin: dice donde cabe"),
+            ('<acopla a="A/J" b="B/J" primer_pin="22"/>', "se sale", "con primer_pin=22, se sale"),
+            ('<acopla a="A/J" b="B/J" primer_pin=""/>', "primer_pin vacio", "primer_pin vacio"),
+            ('<acopla conectores="A/J B/J" primer_pin="1"/>', "no de una pila", "primer_pin en conectores=")):
+        f = cp.escribe("primer.xml", SIS_PRIMER % acopla)
+        rc, out, err = corre(sim, [f, "--valida"])
+        if debe is None:
+            check(rc == 0 and "desde el pin 21" in out, "%s: valida" % que)
+        else:
+            check(rc != 0 and debe in (out + err), "%s: error (%s)" % (que, debe))
+
+
+# ---------------------------------------------------------------------------
+# C26
+# ---------------------------------------------------------------------------
+SIS_GIRO = """<sistema nombre="g">
+  <placa id="A" nombre="a">
+    <componente tipo="Conector" id="J1" filas="2" columnas="5"/>
+    <componente tipo="Conector" id="J2" columnas="4"/>
+  </placa>
+  <placa id="B" nombre="b">
+    <componente tipo="Conector" id="J1" filas="2" columnas="5"/>
+    <componente tipo="Conector" id="J2" columnas="4"/>
+  </placa>
+  <placa id="C" nombre="c">
+    <componente tipo="Conector" id="J1" columnas="4"/>
+  </placa>
+  %s
+</sistema>
+"""
+
+
+def c26_giro(sim, cp):
+    grupo("C26 Una placa vista desde abajo: giro=\"180\" en el acople")
+    f = cp.escribe("giro.xml", SIS_GIRO % '<acopla a="A/J1" b="B/J1" giro="180"/>\n'
+                                        '  <acopla a="A/J2" b="B/J2" giro="180"/>')
+    rc, out, err = corre(sim, [f, "--valida"])
+    check(rc == 0 and "[acopla] A/J1 con B/J1, girado 180" in out and "[acopla] A/J2 con B/J2, girado 180" in out,
+          "dos acoples entre A y B, los dos girados 180: valida, y lo dice")
+    rc, out, err = corre(sim, [f, "--netlist"])
+    check(rc == 0 and re.search(r"\[red\] A/J1\.1 B/J1\.10\b", out) and re.search(r"\[red\] A/J2\.1 B/J2\.4\b", out),
+          "girado: el 1 del 2x5 sobre el 10, y el 1 de la tira de 4 sobre el 4")
+    placa, cat = catalogo_de(sim, [f])
+    r = ET.fromstring(placa) if placa else None
+    ac = r.findall("acopla") if r is not None else []
+    check(len(ac) == 2 and all(a.get("giro") == "180" for a in ac), "T_PLACA: los dos <acopla>, con giro=\"180\"")
+    for acoples, debe, que in (
+            ('<acopla a="A/J1" b="B/J1" giro="180"/>\n  <acopla a="A/J2" b="B/J2"/>',
+             "todos los conectores entre dos placas van con el mismo giro",
+             "uno girado y otro no entre las mismas placas"),
+            ('<acopla a="A/J1" b="B/J1"/>\n  <acopla a="B/J2" b="A/J2" giro="180"/>',
+             "entre las mismas placas A y B", "escritos en el otro orden, igual"),
+            ('<acopla conectores="A/J2 B/J2 C/J1"/>\n  <acopla a="A/J1" b="B/J1" giro="180"/>',
+             "sin girar", "una pila de A, B y C (sin girar) y un acople girado entre A y B"),
+            ('<acopla a="A/J1" b="B/J1" giro="90"/>', "giro debe ser 0", "giro=\"90\""),
+            ('<acopla conectores="A/J2 B/J2 C/J1" giro="180"/>', "no de una pila", "giro en una pila")):
+        g = cp.escribe("giro_mal.xml", SIS_GIRO % acoples)
+        rc, out, err = corre(sim, [g, "--valida"])
+        check(rc != 0 and debe in (out + err), "%s: error (%s)" % (que, debe))
+    g = cp.escribe("giro_ok.xml", SIS_GIRO % '<acopla a="A/J1" b="B/J1" giro="180"/>\n'
+                                             '  <acopla a="A/J2" b="C/J1"/>')
+    rc, out, err = corre(sim, [g, "--valida"])
+    check(rc == 0, "girado entre A y B y sin girar entre A y C: cada par de placas, el suyo")
+    g = cp.escribe("giro_dip.xml", '<sistema nombre="gz">\n  <placa id="Z" fichero="%s"/>\n'
+                                   '  <placa id="U" fichero="%s"/>\n'
+                                   '  <acopla a="Z/ZIF" b="U/J1" primer_pin="14" giro="180"/>\n</sistema>\n'
+                   % (os.path.join(SRC, "placas", "zocalo_dip20.xml"), os.path.join(SRC, "placas", "logica", "74hc00.xml")))
+    rc, out, err = corre(sim, [g, "--netlist"])
+    check(rc == 0 and re.search(r"\[red\] U/J1\.1 U/U1\.1 Z/TIRA\.14 Z/ZIF\.14\b", out) and
+          re.search(r"\[red\] U/J1\.8 U/U1\.8 Z/TIRA\.1 Z/ZIF\.1\b", out),
+          "un 74HC00 girado 180 en el zocalo de 20, con su 1 en el 14: su 8 cae en el 1 (como en mcu-sim-build)")
+
+
+SIS_BUSCAR = """<sistema nombre="mi-montaje">
+  <placa id="N" fichero="nucleo_f446re"/>
+  <placa id="T" fichero="tft_128x160.xml"/>
+</sistema>
+"""
+
+
+def c27_buscar(sim, cp):
+    grupo("C27 Las carpetas de busqueda: placas y sistemas por su nombre, sin ruta")
+    placas = os.path.join(SRC, "placas")
+    cat = os.path.join(cp.d, "catalogo")
+    otra = os.path.join(cp.d, "otra")
+    os.makedirs(cat, exist_ok=True)
+    os.makedirs(otra, exist_ok=True)
+    mi = os.path.join(cat, "mi_montaje.xml")
+    with open(mi, "w", encoding="utf-8") as f:
+        f.write(SIS_BUSCAR)
+    rc, out, err = corre(sim, [mi, "--valida"])
+    check(rc != 0 and 'fichero="nucleo_f446re">: no esta; se ha buscado en ' + cat in err and "--buscar" in err,
+          "sin carpetas de busqueda, nucleo_f446re no esta junto al sistema: error, con donde se busco")
+    rc, out, err = corre(sim, ["--buscar", placas, mi, "--valida"])
+    check(rc == 0 and "sistema 'mi-montaje': 2 placas" in out,
+          "--buscar placas: las dos placas por su nombre (una sin .xml)")
+    rc, out, err = corre(sim, ["mi_montaje", "--buscar", cat, "--buscar=" + placas, "--valida"])
+    check(rc == 0 and "sistema 'mi-montaje'" in out, "el sistema tambien por su nombre, y --buscar=CARPETA")
+    env = dict(os.environ, MCU_SIM_BUSCAR=os.pathsep.join([cat, placas]))
+    p = subprocess.run([sim, "mi_montaje", "--valida"], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                       timeout=60, cwd=SRC, env=env)
+    check(p.returncode == 0, "o con MCU_SIM_BUSCAR, separadas por '%s'" % os.pathsep)
+    # Dos del mismo nombre: vale el de la primera carpeta
+    with open(os.path.join(otra, "nucleo_f446re.xml"), "w", encoding="utf-8") as f:
+        f.write('<placa nombre="otra"><esto no cierra></placa>\n')
+    rc, out, err = corre(sim, ["--buscar", otra, "--buscar", placas, mi, "--valida"])
+    check(rc != 0 and os.path.join(otra, "nucleo_f446re.xml") in err,
+          "con otra nucleo_f446re.xml en la primera carpeta, vale esa (rota: el error la nombra)")
+    rc, out, err = corre(sim, ["--buscar", placas, "--buscar", otra, mi, "--valida"])
+    check(rc == 0, "en el otro orden, la de placas/")
+    # Junto al sistema, antes que la lista
+    with open(os.path.join(cat, "nucleo_f446re.xml"), "w", encoding="utf-8") as f:
+        f.write('<placa nombre="junto"><esto no cierra></placa>\n')
+    rc, out, err = corre(sim, ["--buscar", placas, mi, "--valida"])
+    check(rc != 0 and os.path.join(cat, "nucleo_f446re.xml") in err,
+          "la de junto al sistema va antes que las carpetas de busqueda")
+    os.remove(os.path.join(cat, "nucleo_f446re.xml"))
+    rc, out, err = corre(sim, ["--buscar", cat, "no_hay_tal", "--valida"])
+    check(rc != 0 and "no_hay_tal: no esta; se ha buscado en" in err, "una placa que no esta: donde se busco")
+    rc, out, err = corre(sim, [mi, "--valida", "--buscar"])
+    check(rc != 0 and "--buscar: falta la carpeta" in err, "--buscar sin carpeta: error")
+
+
 def main():
     a = argparse.ArgumentParser(description="conectores y sistemas de placas")
     exe = "build/mcu-sim.exe" if os.name == "nt" else "build/mcu-sim"
@@ -1657,6 +1915,10 @@ def main():
         c21_motores(sim, cp)
         c22_esp(sim, cp)
         c23_msp430(sim, cp)
+        c24_logica(sim, cp)
+        c25_primer_pin(sim, cp)
+        c26_giro(sim, cp)
+        c27_buscar(sim, cp)
     finally:
         cp.borra()
     return ventana.resumen("SISTEMA")

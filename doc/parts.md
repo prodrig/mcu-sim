@@ -1,6 +1,6 @@
 # Catálogo de componentes externos
 
-Referencia de las **69 piezas** que la factoría de `src/parts/` sabe construir:
+Referencia de las **77 piezas** que la factoría de `src/parts/` sabe construir:
 qué terminales tiene cada una, qué parámetros admite, qué hace cada parámetro y
 qué queda fuera del fichero.
 
@@ -384,6 +384,19 @@ solo el punto eléctrico:
 orden en que aparecen en el fichero, así que **lo referido va antes que quien lo
 refiere**. Una referencia hacia delante se rechaza al validar, con ese mensaje.
 
+**El tipo de lo referido.** La ficha de cada pieza dice, con cada referencia, el
+tipo de la pieza a la que apunta: `--help CanTransceiver` lo enseña como
+«`hilo (un CanWire)`», y `--exporta-piezas` como `<referencia nombre="hilo"
+tipo="CanWire">`, que es lo que usa `mcu-sim-build` para ofrecer solo las piezas
+de ese tipo.
+
+**Otros elementos dentro.** Además de `<pin>` y `<ref>`, un `<componente>`
+puede llevar los elementos que su ficha declara (`Ayuda::hijo`, la sección
+«OTROS ELEMENTOS» de `--help`): hoy solo `<retardo>`, de la `Logica` (§4.27).
+El lector los guarda en `Instancia::hijos`, con sus atributos como texto, y
+`valida()` rechaza uno que la pieza no admite; un nombre que no conoce nadie
+es un error al leer. `--exporta-piezas` los vuelca como `<hijo>`.
+
 ### 2.4 Desoldar: `conectada`
 
 ```xml
@@ -418,14 +431,42 @@ y lo que las une se dice en el sistema, que es donde se sabe.
 
 | Elemento | Qué dice |
 | :--- | :--- |
-| `<placa id="A" fichero="x.xml"/>` | Una placa, de su fichero (relativo a la carpeta del sistema) |
+| `<placa id="A" fichero="x.xml"/>` | Una placa, de su fichero: relativo a la carpeta del sistema, o **solo su nombre** (con o sin `.xml`), que se busca junto al sistema y luego en las **carpetas de búsqueda** (abajo) |
 | `<placa id="A" nombre="..."> ... </placa>` | O escrita dentro, con lo mismo que una `<placa>` suelta |
 | `<acopla a="A/CN9" b="B/J9" [espejo="si"]/>` | Dos `Conector` (§4.1) enchufados: el pin *k* de uno con el *k* del otro; en espejo, con el que le cae enfrente. Si los dos tienen `perfil`, cada pin tiene que caer sobre uno con el mismo uso |
+| `<acopla a="A/J1" b="B/J1" giro="180"/>` | **Una placa vista desde abajo** (bottom-view): la unión entre pines va girada 180 grados —en una tira, el 1 sobre el último; en un 2×N, el 1 sobre el N; en un DIP, el 1 sobre la otra punta de la U—. Con `giro="0"` (o sin él), las dos se ven desde arriba. **Todos los acoples entre las mismas dos placas llevan el mismo giro**, y una pila no gira: si no, es un error que dice cuáles. Se combina con `espejo` y con `primer_pin` (el pequeño, girado antes de colocarlo). No es el `giro` de una `<placa>`, que gira su dibujo |
+| `<acopla a="Z/ZIF" b="U/J1" primer_pin="1"/>` | Dos conectores de **distinto tamaño**: el pequeño en el grande, como un IDC20 en un IDC40 o un DIP14 en un zócalo de 20. `primer_pin` es el pin del **grande** (número o nombre) donde cae el 1 del pequeño; los demás caen con el mismo desplazamiento en filas y columnas, por su posición (en espejo, con el pequeño volteado). Una tira (1×N o N×1) vale de lado y de pie. Los pines del grande que no tocan nada quedan al aire. Sin `primer_pin` es un error que dice dónde cabe; uno con el que se sale, también. Los perfiles se comparan en los pines que se tocan. Solo con `a=` y `b=`, no en una pila |
 | `<acopla conectores="A/J1 B/J1 C/J1"/>` | Una **pila** (PC/104, cabeceras apilables): el pin *k* es el mismo en todos. Un conector va en un acople solo |
 | `<hilo a="A/CN9.2" b="B/PA3"/>` | Dos nodos cualesquiera, unidos: un cable, un cruce TX↔RX |
 | `<mcu ref="A/u0" firmware= depuracion= puerto_gdb= contenido=/>` | Lo que el montaje decide de un chip de una placa, sin tocar su fichero |
 | `<memoria ref="A/U5" contenido="e.hex"/>` | El fichero de la memoria no volátil de un chip o de una pieza de una placa (§2.7), sin tocar su fichero |
 | `<jumper ref="A/JP1" puente="..."/>` | Dónde va el puente de un `Jumper` de una placa en este montaje, sin tocar su fichero (`Jumper`, §4) |
+
+**Las carpetas de búsqueda: un catálogo propio.** Un `fichero=` relativo se
+busca primero **junto al sistema**, como siempre, y si no está, en cada
+carpeta de **`--buscar CARPETA`** (repetible) y, detrás, de la variable de
+entorno **`MCU_SIM_BUSCAR`** (separadas por `:`; `;` en Windows), **en ese
+orden**: con dos ficheros del mismo nombre, vale el de la primera carpeta que
+lo tiene. Lo mismo la placa o el sistema que se le da a `mcu-sim` si no está
+donde se dice. Así una carpeta propia de sistemas nombra las placas de
+`placas/` —o las de otro catálogo— por su nombre, sin rutas:
+
+```xml
+<sistema nombre="mi-montaje">                <!-- en mis_placas/mi_montaje.xml -->
+  <placa id="N" fichero="nucleo_f446re"/>
+  <placa id="T" fichero="tft_128x160.xml"/>
+</sistema>
+```
+
+```
+./build/mcu-sim mi_montaje --buscar ../mis_placas --buscar placas --valida
+```
+
+Si no está en ninguna, el error dice dónde se ha buscado. `mcu-sim-gui` y
+`mcu-sim-build` guardan la lista en su configuración, la editan en un
+diálogo que enseña el catálogo que resulta y se la pasan a `mcu-sim` como
+`--buscar`. El firmware, los contenidos y los dibujos no se buscan: siguen
+siendo rutas.
 
 **Todo lo de la placa `A` se llama `A/...`**: `A/LD2`, `A/u0`, `A/vcc`, el
 pin de conector `A/CN9.2`. Dentro del fichero de la placa se escribe como
@@ -435,7 +476,8 @@ sistema lleve varios. La barra no puede aparecer en un nombre de la placa.
 Lo demás funciona igual: con un solo MCU en todo el sistema, el firmware de la
 línea de órdenes, `--gdb` y `--mcu` valen y mandan; con varios, cada chip lleva
 lo suyo, aquí en `<mcu ref>`. `placas/nucleo_y_shield.xml` y
-`placas/pila_pc104.xml` son los ejemplos, y el
+`placas/pila_pc104.xml` son los ejemplos —y `placas/logica_zocalo.xml`, un
+74HC00 en un zócalo de 20 con `primer_pin`—, y el
 porqué de cada decisión está en `doc/analisis_placas_conectadas.md`.
 
 ### 2.6 El dibujo de la placa: `ilustracion`
@@ -872,6 +914,52 @@ quien lo arregla al abrirla. Salen como `[build]` con `--verbose`, y se
 cuentan en los avisos de la placa. En una placa leída desde un sistema no se
 miran, porque los dice su propio `--valida`.
 
+### 2.9 El analizador lógico: `<analizador>`
+
+Una placa —o un sistema— puede traer puestas las **sondas**, los
+**decodificadores** y el **disparo** del analizador lógico
+(`doc/analisis_analizador_logico.md`, fase G, §18), para que un ejemplo se
+abra ya mirando lo que importa:
+
+```xml
+<placa nombre="sondas-demo">
+  ...
+  <analizador>
+    <sonda ref="ck"/>
+    <sonda ref="clr" tipo="analogica" banda="0.01"/>
+    <sonda ref="CR.tension"/>
+    <decodificador def="uart rx=PA2 baud=115200 8N1 ver=ascii"/>
+    <disparo tipo="flanco" sonda="qd" sentido="sube" modo="unico" antes="25"/>
+  </analizador>
+</placa>
+```
+
+| Elemento | Atributos | Qué es |
+| :--- | :--- | :--- |
+| `<analizador>` | `completa` (`si` o `no`: la captura completa o con huecos) | Uno por placa o por sistema, hijo de la raíz. En una placa de un sistema se comprueba y no se usa: vale el del sistema, con los nombres cualificados (`N/u0.PA5`) |
+| `<sonda>` | `ref` (un nodo, `PA5`, o lo que deja ver una pieza, `LD1.encendido`); `tipo` (`digital` o `analogica`); `umbral` (de una digital) o `banda` (la banda muerta de una analógica), en V | Una sonda, como `--sonda ref:tipo:umbral` |
+| `<decodificador>` | `def`, como se escribe en la ventana: `uart rx=PA2 baud=115200 8N1`, `spi sclk=PA5 mosi=PA7 miso=PA6 modo=0`, `i2c scl=PB6 sda=PB7`; con `id=` para leerlo encima, y de segundo nivel `modbus de=uart1`, `registros de=spi1 dc=PC7` (o sobre un i2c), `st7735 de=reg1` | Un decodificador UART, SPI o I²C; o uno que lee otro, por su `id`, que debe ir antes (`doc/analisis_analizador_logico.md` §19) |
+| `<disparo>` | `tipo` (`flanco`, `nivel` o `patron`); `sonda` (de un flanco o un nivel); `sentido` (`sube`, `baja`, `ambos`; en un nivel, `encima` o `debajo`); `nivel` (V, el de una analógica); `patron` (`qa=1 qd=0 dir=X`); `dly` (`1ms`, `250us`, `40ns`); `modo` (`unico`, `normal` o `automatico`); `antes` (0 a 100, el % de la vista antes del disparo); `para` (`si`: parar la simulación en él) | Un disparo, uno por placa |
+
+**Lo que hace `mcu-sim` con él**: comprueba todo al leer la placa —los
+atributos, los valores, los tiempos y, con la placa montada, que cada sonda
+existe—. Las sondas son las de **`--vcd` si no se pide ninguna `--sonda`**
+(con una, solo las pedidas); `--valida` las dice como «`[sonda de la placa]`».
+Sin `--vcd` no graba nada: lo manda todo en `T_PLACA` para la ventana, que lo
+pone si no tiene lo suyo guardado para esa placa. `mcu-sim-build` lo conserva
+tal cual. Lo traen `placas/sondas_demo.xml`, `placas/protocolos_f407.xml` y
+`placas/nucleo_f446re_tft.xml`, con tres niveles sobre el SPI de la pantalla:
+
+```xml
+<decodificador def="spi id=spi1 sclk=N/u0.PA5 mosi=N/u0.PA7 cs=N/u0.PB6"/>
+<decodificador def="registros id=reg1 de=spi1 dc=N/u0.PC7"/>
+<decodificador def="st7735 id=tft de=reg1"/>
+```
+
+De los decodificadores, `mcu-sim` mira el tipo, que cada `de=` nombre el
+`id=` de uno de antes, que un `id=` no se repita y que `de=` no vaya en un
+uart, spi o i2c; el resto lo mira la ventana.
+
 ## 3. Parámetros comunes
 
 ### 3.1 Los tres de todos los componentes
@@ -966,6 +1054,7 @@ que cambia la tensión del pin.
 | `vdd` | `3.3` | Tensión del extremo que **no** toca el pin. **Solo interviene con `a_vss="no"`**; con el ánodo al pin ese extremo es masa y `vdd` no se usa. Es lo que permite colgar el LED de una alimentación distinta de la del MCU |
 | `vf` | `2.0` | Tensión directa del diodo, en voltios. Un LED rojo ronda 1,8; uno azul o blanco, 3,0 |
 | `r` | `330` | Resistencia en serie, en ohmios. Es quien fija la corriente: con `vf`=2,0 y `r`=330 salen unos 3,4 mA |
+| `persistencia` | `0` | La persistencia del ojo, en ms (unos 20). Con 0, lo que se ve es lo de cada instante. Con más, la **media**: se ve encendido si luce más del 2 % del tiempo, y la corriente que deja ver es la de cuando luce por la fracción del tiempo que luce. Es lo que hace falta para un **display multiplexado**: cuatro dígitos barridos por un MCU se ven los cuatro encendidos, con un cuarto del brillo (fase L6 de `doc/analisis_logica_7400.md`) |
 
 **El caso del LED azul.** Con `vf`=3,0 sobre 3,3 V no queda margen para la
 resistencia: el LED apenas luce, y es un problema real de placa, no del modelo.
@@ -1027,7 +1116,11 @@ Dos cosas que conviene saber:
 El informe final dice entre qué nodos está cada uno y la tensión entre sus
 patillas: `LED B/D2 entre N/u0.PB6 y N/u0.PA9: encendido (3.22 V, 0.71 mA)`.
 `placas/barra8_*.xml` son las cuatro barras de ocho LEDs —ánodo o cátodo
-común, rojas o azules—; `placas/barra8_en_nucleo.xml`, una cableada a la
+común, rojas o azules—; `placas/display7_catodo_comun_rojo.xml` y
+`display7_anodo_comun_rojo.xml`, un **display de 7 segmentos**: ocho LED
+(`A`-`G` y `DP`, los ids de sus segmentos en el dibujo) de 330 Ω y 20 ms de
+persistencia, con el conector `P1` (`a`-`g`, `DP`, `COM`), que escribe
+`placas/dibuja_display7.py`; `placas/barra8_en_nucleo.xml`, una cableada a la
 Nucleo con el común en un pin; y `placas/nucleo_f446re_barra8ac_azul.xml`,
 la azul de ánodo común por los morpho, con el común a VDD.
 
@@ -1228,6 +1321,15 @@ haría falta para el límite lo hundiría, se pone la resistencia que deja pasar
 la corriente que la carga sujeta con el nodo a 0 V, `v / I`, y las dos partes
 están de acuerdo a la primera, sin oscilar.
 
+**Ve las cargas pequeñas.** Con 0,1 Ω, una carga de menos de 1 mA que cambia
+mueve el nodo menos que el umbral de 0,1 mV con que avisa; por eso el límite y
+la media los despiertan también los drivers del nodo
+(`drivers_changed_event()`, `common/analog_net.h`), y la `corriente` se
+calcula con el nodo resuelto en ese instante (`corriente_exacta()`), no con la
+tensión que publicó. Hasta el 07-12-2026 una fuente de 0,5 mA con una carga de
+0,7 mA que entraba y salía no se limitaba nunca, y la de un sensor marcaba
+0 mA (`doc/todo.md`, P-25).
+
 **Un nodo con una fuente y varias cargas es un raíl, no un cortocircuito**: la
 validación eléctrica no cuenta la fuente como otra pieza conduciendo, así que no
 hace falta `bus="si"`. Dos fuentes —o una fuente y una masa— en el mismo nodo, en
@@ -1284,7 +1386,7 @@ que se puede colgar otra pieza. Dos conectores se enchufan en un `<sistema>`
 | `filas` | `1` | Cuántas filas: 2 en un IDC, en un morpho o en la cabecera de una Raspberry Pi. Con `perfil`, el del perfil |
 | `perfil` | *(ninguno)* | **El conector con nombre que es** (abajo): `arduino_uno_r3.digital_alto`, `st_morpho.cn7`, `boosterpack.j1`... `mcu-sim --help perfiles` los dice |
 | `acodado` | `no` | `si`: los pines salen **de lado**, por el borde de la placa —una tira acodada, como la del KY-040, la pantalla TFT, el servo o el FT232RL—; `no`: hacia arriba, como los de la Nucleo. Solo cambia el dibujo de `mcu-sim-gui`: un hilo llega al **borde** de un pin acodado y al **centro** de uno derecho, con un círculo. Va en su `<conector>` de `T_PLACA`. Otro valor es un error |
-| `numeracion` | `zigzag` | `zigzag`: el 1 y el 2 enfrentados, impares en una fila y pares en la otra. `filas`: la primera fila entera, del 1 a `columnas`, y luego la siguiente |
+| `numeracion` | `zigzag` | `zigzag`: el 1 y el 2 enfrentados, impares en una fila y pares en la otra. `filas`: la primera fila entera, del 1 a `columnas`, y luego la siguiente. `dip`: **en U**, como un DIP o su zócalo (solo con `filas="2"`): del 1 al N/2 por la fila de abajo, de izquierda a derecha, y vuelta por la de arriba; el N, encima del 1. Las placas de chip de `placas/logica/` van así |
 | `nombres` | *(ninguno)* | **Los nombres de los pines**, uno por pin y en orden, separados por espacios; `-` para uno que se sigue llamando por su número (abajo) |
 
 ```xml
@@ -1468,6 +1570,14 @@ no es la resistencia es un Thevenin, y la rama entre los dos se calcula exacta
 corriente, y ese extremo se queda a la tensión del otro: el pin que solo tiene
 su pull-up lee la VCC. Con los dos al aire, no hace nada. `corriente()` es la
 que va de `a` a `b`.
+
+**Una resistencia pequeña** —un shunt de 0,1 Ω, un puente— sujeta cada nodo
+con el otro, y lo que cambia detrás de uno apenas lo mueve. Por eso, si es
+de menos de 100 Ω y 100 veces menos que lo que tiene a un lado (o ese lado
+solo lo sujeta ella), se vuelve a resolver también cuando cambian los
+drivers de sus nodos, no solo su tensión: la fuente de delante ve la carga
+de detrás aunque sea de microamperios. Lo que ya tiene cada nodo, a menos de
+1 µV, no se vuelve a poner (`doc/todo.md`, P-26).
 
 ```xml
 <componente tipo="Resistencia" id="R2" r="10000">
@@ -2632,7 +2742,9 @@ Un **regulador lineal** de tres patillas, como el 78M05 de los módulos L298N:
 da `v` voltios mientras la entrada le deje `caida` de margen; con menos, la
 entrada menos la caída, y lo deja ver como una alarma, `sin_margen`, cuando se
 queda 50 mV corto. Lo que entrega lo pide a la entrada, más su corriente de
-reposo.
+reposo. Lo que entrega lo cuenta con la salida resuelta en ese instante y lo
+despiertan también los drivers de la salida: una carga de menos de 1 mA que
+cambia se ve, en su `corriente` y en la entrada (`doc/todo.md`, P-25).
 
 | Terminal | | |
 | :--- | :--- | :--- |
@@ -2982,7 +3094,11 @@ avisa en el primer hueco.
 | `vth`, `rds_on`, `vgs_ref`, `vgs_plena`, `i_max` | según el modelo | Las cifras del modelo, cambiadas |
 | `diodo` | `si` | El diodo de libre circulación |
 
-Deja ver `conduce`, `corriente` (mA, de media), `disipacion` (W) y `vgs`. Al
+Deja ver `conduce`, `corriente` (mA, de media), `disipacion` (W) y `vgs`. La
+corriente se cuenta con el nodo resuelto en ese instante y lo despiertan
+también los drivers del drenador, así que ve una carga de microamperios
+(`doc/todo.md`, P-25); igual el `MedioPuente`, el `PuenteTrifasico` y el
+`L298`, en sus salidas. Al
 terminar: `MOSFET Q/Q1 (IRLZ44N): conduce, Vgs 5.00 V, 500 mA de media,
 25 mohm; disipa 0.01 W`.
 
@@ -3408,7 +3524,20 @@ sube.
 hay en el nodo sin él es otro Thevenin {vx, rx}, y mientras no cambia la
 tensión va hacia vx con τ = (rx + ESR)·C, exacto para cualquier paso. Se pone
 al día en cada cambio del nodo y, mientras le queda camino, cada τ/5 como mucho
-y cada milisegundo como poco. En equilibrio no cuesta nada.
+y cada milisegundo como poco. En equilibrio no cuesta nada. **Lo despiertan
+los drivers de su nodo, no solo su tensión** (`drivers_changed_event()` de
+`common/analog_net.h`): con su ESR de 0,1 Ω sujeta el nodo, y una resistencia
+de fuera que cambia —un reloj por 10 kΩ, un pull-up cuando se suelta el
+pulsador— lo mueve microvoltios, por debajo del umbral de 0,1 mV con que el
+nodo avisa. Hasta el 07-12-2026 no se enteraba y se quedaba donde estaba
+(`doc/todo.md`, P-25).
+
+**Dice su ley** (`ley_observable`, fase B2 del analizador lógico): su
+`tension` va hacia lo de fuera con τ desde su último paso, y su `corriente`
+hacia 0 con la misma τ. Lo que deja ver va a escalones —el valor de su último
+paso—, pero la captura de la ventana (`T_CAPTURA`) manda la exponencial, en el
+instante en que empieza, y la ventana pinta la curva
+(`doc/analisis_analizador_logico.md` §12).
 
 **La protección de sobretensión** del `ControladorMotor`, `v_sobretension` —un
 10 % sobre su tensión máxima, 52,8 V en uno de 48—: corta el puente en el
@@ -3584,7 +3713,10 @@ milivoltios contra los 24 V del bus.
 
 **`Amplificador`**, la etapa de un operacional que lleva la caída del shunt al
 ADC: `offset + ganancia·(entrada − gnd)`, entre `gnd` y `vcc`, tras
-`r_salida` (100 Ω); la entrada no carga. Deja ver `salida`. No hace el ancho de
+`r_salida` (100 Ω); la entrada no carga. Deja ver `salida`. La salida es
+relativa a `gnd`: si la masa se mueve, la salida la sigue aunque la entrada
+se mueva con ella (hasta el 07-12-2026 se quedaba en la masa de antes;
+P-26). No hace el ancho de
 banda, el ruido, la deriva ni el filtro RC de la placa.
 
 | Terminal | | |
@@ -3648,6 +3780,232 @@ en el valle: con uno, PA0 ve toda la corriente y PC1 y PC0 se quedan en el
 offset; con tres, la de V en PC1. La del bus, la suma de lo que baja por los
 shunts, 0,85 A con los dos. Y con uno, el firmware no arranca la FOC: lo
 cuenta con un pulso —en el pico, con uno, no ve nada— y lo dice.
+
+---
+
+### 4.27 Los chips lógicos de la serie 7400: `Logica`
+
+`parts/logica.h`, la fase L1 de `doc/analisis_logica_7400.md`. Una pieza es
+**un chip** —`U1`, un 74HC00—, como en un esquema: sus puertas se cablean por
+sus patillas, y no son piezas aparte. Dos ejes que no se mezclan:
+
+* **la familia** (LS, ALS, HC, HCT, AC, ACT, AHC, LVC y, desde L6, la
+  serie 4000B: CD4000B) es la parte
+  eléctrica: los umbrales, la salida, la carga de una entrada TTL, si la
+  entrada acepta más que VCC y el retardo. Sale de la hoja de TI del 00 de
+  cada una (L0, `src/biblioteca/fuentes/ti/logica/*.datos`);
+* **la función** es la parte lógica, en `funciones.xml`, con el patillaje de
+  la hoja HC de cada una. Del **nivel A**, las puertas —00, 02, 03, 04, 05,
+  08, 10, 11, 14, 20, 27, 32, 86, 125, 126, 132—: qué puertas tiene y en
+  qué patillas. Del **nivel B** (fase L4), lo combinacional —42 (BCD a
+  decimal), 85 (comparador de 4 bits), 138 y 139 (decodificadores), 151, 153,
+  157 y 158 (multiplexores), 244 y 541 (buffers de tres estados), 245
+  (transceptor), 280 (paridad) y 283 (sumador)—: una **ecuación** por salida
+  sobre las entradas, con su habilitación si es de tres estados. Del
+  **nivel C** (fase L5), lo secuencial —74 y 112 (biestables D y JK), 164,
+  165 y 595 (registros de desplazamiento), 174 y 273 (registros D con
+  borrado), 373 y 573 (cerrojos de tres estados), 374 y 574 (registros de
+  tres estados), 161 y 163 (contadores síncronos), 393 (contador asíncrono)
+  y 4017 (contador Johnson de décadas)—: las mismas ecuaciones con
+  **estado**, biestables y cerrojos. Del **nivel D** (fase L6), los
+  displays de 7 segmentos y los contadores BCD —47, 247, 48, 248 y 49
+  (decodificadores TTL), 4511 y 4543 (cerrojo y decodificador, LED y LCD),
+  90, 390, 160, 162, 190, 192 y 4518 (contadores BCD), y de la serie 4000B
+  4026 y 4033 (contador de décadas con su decodificador), 4510 y 4029
+  (arriba/abajo con carga)—: lo de los niveles B y C, y la **salida de
+  cada patilla** cuando no es la de la familia (abajo).
+
+Las dos llegan a la pieza en `parts/logica_tabla.h`, que escribe
+`biblioteca/herramientas/genera_logica.py` (`make biblioteca-logica`;
+`make biblioteca-comprueba` mira que esté al día). Se puede pedir cualquier
+combinación: la lista de qué función existe en qué familia todavía no está.
+
+```xml
+<componente tipo="Logica" id="U1" ref="74HC00">
+  <pin nombre="VCC" nodo="5V"/> <pin nombre="GND" nodo="GND"/>
+  <pin nombre="1A" nodo="PA0"/> <pin nombre="1B" nodo="PA1"/>
+  <pin nombre="3" nodo="n1"/>   <!-- 1Y, por su número -->
+</componente>
+```
+
+**Las patillas, por número o por nombre**, el de la hoja de TI: `1A`, `1Y`,
+`1OE`, `VCC`, `GND`. VCC y GND son obligatorias; una patilla sin `<pin>` está
+al aire, y una NC (la 3 y la 11 del 7420) no se puede conectar. Unos pocos
+nombres de la hoja no valen como nombre de patilla o como id del dibujo, y
+se cambian: las salidas 0-9 del 42 son `Y0`-`Y9`; las de cascada del 85
+(`A<B`...), `IAltB`, `IAeqB`, `IAgtB`, `QAgtB`, `QAeqB` y `QAltB`; la
+selección `A/B` del 157 y el 158, `S`; las Σ del 280, `EVEN` y `ODD`. El
+283 lleva los de su hoja, la del CD74HC283: `A0`-`A3`, `B0`-`B3`,
+`S0`-`S3`, `CIN` y `COUT`.
+
+**El nivel B se evalúa en tres valores**: 0, 1 y X. Una X en una entrada solo
+llega a una salida si importa: en un 138 con G1 indeterminado y C B A = 000,
+solo Y0 es X —en las otras manda el 0 de la selección—, y con G2A a 1 todas
+son 1. Una salida con habilitación (244, 541, 245) se suelta (Z) cuando no
+está habilitada. **Las A y las B de un 245 son de ida y vuelta**: con DIR a 0
+el chip conduce A con lo que lee en B; a 1, al revés; con OE a 1, las suelta
+las dos. Una de esas patillas, suelta y sin nadie que la conduzca, se ve Z.
+
+| Atributo | Omisión | Qué hace |
+| :--- | :--- | :--- |
+| `ref` | — | El chip: `74HC00`, `SN74LS04`, `74hct125`; los de la serie 4000B, como en sus hojas: `CD4511B` (o `4511B`, o `74CD4000B4511`). O, por separado, `familia` y `funcion` |
+| `umbral` | `garantizado` | `garantizado`: el VIL y el VIH de la hoja, y entre los dos X. `tipico`: un punto, VCC/2 en CMOS y 1,4 V en TTL y en las «T», sin X |
+| `tpd` | los de la familia | El retardo de cada puerta, en ns, el mismo para subir y para bajar. Sin él, los de la hoja: tPLH al subir y tPHL al bajar, interpolados en VCC. Inercial: un pulso más corto no pasa. Con 0, lógica ideal (un lazo necesita más de 0). Los `<retardo>` lo pisan pin a pin |
+
+**Lo que hace cada patilla.** Una salida es un driver {VCC, R_alta} o {GND,
+R_baja}, con la R de la familia a la VCC que haya; en TTL el nivel alto es
+VCC − 1,6 V (LS) o VCC − 2 V (ALS). Una salida abierta (03, 05) solo tira a
+masa; una de tres estados deshabilitada se suelta. Una salida que vale X se
+pone a VCC/2: lo indeterminado lo ve quien esté detrás. Una entrada CMOS lee
+el nodo y no lo carga, y al aire es X; una TTL lo carga con un Thevenin que
+da su IIL a 0,4 V —el fan-out— y al aire es 1. Las Schmitt (14, 132) suben en
+VIH y bajan en VIL, sin X.
+
+**La alimentación** es VCC − GND. Por debajo de la mitad de la mínima, el chip
+está apagado: todas las salidas en Z. Fuera del rango de la hoja funciona, y
+lo dice la alarma `fuera_de_rango`. Una entrada por encima de VCC + 0,5 V —o
+de 5,5 V en AHC y LVC, y 7 V en LS y ALS, que toleran— es la alarma
+`sobretension`, con un aviso la primera vez.
+
+**Lo que deja ver:** un observable por patilla con señal, con el nombre de la
+hoja y la unidad `nivel`: 0, 1, X = 2, Z = 3, y 4 si ha cambiado más de una
+vez en el último 1/60 s simulado (la ventana muestrea a 60 Hz). Además `VCC`,
+en voltios, y las dos alarmas. Un 74HC04 deja ver 15.
+
+**El retardo** es el de la hoja en cada sentido: **tPLH** para subir a 1 y
+**tPHL** para bajar a 0; para ir a Z o a X, el mayor de los dos. Los dos se
+**interpolan en VCC** entre las filas de la hoja —un HC tarda 45 ns a 2 V, 9
+a 4,5 V y 8 a 6 V; a 3 V, 30,6— y fuera de ellas se quedan con la más
+cercana. Donde la hoja da un solo `tpd` (HC, HCT, LVC) o los mismos valores
+(AHC), los dos sentidos son iguales.
+
+**Los retardos por pin: `<retardo>`.** Dentro del `<componente>`, cada
+`<retardo>` da los retardos de los cambios de salida que **provoca un pin de
+entrada** (o de habilitación). Así se modelan los tiempos de habilitación de
+un 125 sin tocar su lógica, o se da a todos los pines unos tiempos distintos
+de los de la familia —una familia nueva, solo en tiempos—:
+
+```xml
+<componente tipo="Logica" id="U2" ref="74HC125">
+  <pin nombre="VCC" nodo="5V"/> <pin nombre="GND" nodo="GND"/>
+  <retardo pin="1OE 2OE 3OE 4OE" tpzh="18" tpzl="18" tphz="12" tplz="12"/>
+  <retardo pin="1OE" a="1Y" tpzh="25"/>
+  <retardo pin="*" tpd="6" escala_vcc="si"/>
+</componente>
+```
+
+| Atributo | Qué es |
+| :--- | :--- |
+| `pin` | Obligatorio. El pin que provoca el cambio, por número o nombre; varios, separados por espacios; `*`, todos |
+| `a` | Opcional. Solo para los cambios de esa salida (o de esas) |
+| `tplh` `tphl` | De 0 a 1 y de 1 a 0, en ns |
+| `tpzh` `tpzl` | De Z a 1 y de Z a 0 (habilitar) |
+| `tphz` `tplz` | De 1 a Z y de 0 a Z (deshabilitar) |
+| `tpx` | A X o desde X. Sin él, el mayor de los que dé el `<retardo>` |
+| `tpd` | Los siete a la vez; los demás del mismo `<retardo>` lo pisan |
+| `escala_vcc` | `si`: los tiempos son a la VCC nominal de la familia, y se escalan con la VCC en la proporción en que cambian los de la familia. Omisión: `no`, los mismos a cualquier VCC |
+
+Qué retardo toca se decide por **el pin que ha cambiado** y por **el nivel de
+la salida antes y después**. Lo que un `<retardo>` no da se busca en el
+siguiente, del más concreto al más general: pin y salida, pin, `*` y salida,
+`*`; y si ninguno lo da, el `tpd=` de la pieza o el de la familia. Si cambian
+**a la vez** varias entradas de una puerta, manda el mayor. Un cambio que no
+provoca una entrada —el de la VCC, o el de encender— usa el `tpd=` de la pieza
+o el de la familia. El retardo sigue siendo **inercial**: si llega otra causa
+antes de que venza el cambio pendiente y la salida quiere otro nivel, se
+reprograma con el retardo de la causa nueva; si quiere el que tenía, se
+anula. Un `<retardo>` mal escrito —un atributo que no existe, `pin=` que es
+una salida, `a=` que el pin no gobierna, ningún tiempo, el mismo pin dos
+veces— es un error al construir, y un `<retardo>` en una pieza que no lo
+admite, uno de `valida()`. En C++, `OpcionesLogica::retardos`, y
+`retardo("1OE", NZ, N1)` dice el que tocaría.
+
+**La ficha eléctrica, a la VCC nominal** (todo del peor caso garantizado; el
+retardo, el típico con 50 pF salvo donde se dice):
+
+| Familia | VCC | VIH / VIL | R baja | Nivel alto | Entrada | Tolera | tPLH / tPHL |
+| :--- | :--- | :--- | ---: | :--- | :--- | :---: | ---: |
+| LS | 4,75–5,25 | 2,0 / 0,8 | 62,5 Ω | VCC − 1,6 V, 182 Ω | 9,75 kΩ | sí | 9 / 10 ns (15 pF) |
+| ALS | 4,5–5,5 | 2,0 / 0,8 | 62,5 Ω | VCC − 2 V, 41,7 Ω | 39 kΩ | sí | 11 / 8 ns (máx.) |
+| HC | 2–6 | 3,50 / 1,50 | 76 Ω | VCC, 152 Ω | — | no | 8,7 / 8,7 ns |
+| HCT | 4,5–5,5 | 2,0 / 0,8 | 82,5 Ω | VCC, 165 Ω | — | no | 10,5 / 10,5 ns |
+| AC | 2–6 | 3,50 / 1,50 | 18,3 Ω | VCC, 30,8 Ω | — | no | 6 / 4,5 ns |
+| ACT | 4,5–5,5 | 2,0 / 0,8 | 18,3 Ω | VCC, 30,8 Ω | — | no | 5,5 / 4 ns |
+| AHC | 2–5,5 | 3,50 / 1,50 | 55 Ω | VCC, 87,5 Ω | — | sí | 5,2 / 5,2 ns |
+| LVC | 1,65–3,6 | 2,0 / 0,8 (3,3 V) | 22,9 Ω | VCC, 33,3 Ω | — | sí | 3,5 / 3,5 ns |
+| CD4000B | 3–18 (5) | 3,5 / 1,5 | 952 Ω | VCC, 1,92 kΩ | — | no | 125 / 125 ns |
+
+Con eso salen solos los casos de un laboratorio: una LS no llega al VIH de un
+HC a 5 V (3,4 V contra 3,5 V: X) y sí al de un HCT; un LVC a 3,3 V tampoco
+llega a un HC a 5 V; 5 V en un LVC a 3,3 V vale, y en un HC a 3,3 V es la
+alarma.
+
+**Lo que no hace:** el consumo (el chip no carga su VCC), la histéresis
+propia de las Schmitt, los tiempos de habilitación de los 125 y 126 de la
+hoja (tPZH, tPZL, tPHZ, tPLZ: sin `<retardo>`, usa tPLH, tPHL y el mayor), el
+retardo propio de cada función (usa el del 00), la corriente de cortocircuito de una salida, la lista
+de qué función existe en qué familia, la carga TTL de una patilla de ida y
+vuelta (las del 245 LS), el 147, el 148 y el 181, y del nivel C los
+tiempos de preparación y mantenimiento (setup, hold) y la anchura mínima de
+un pulso.
+
+**El estado del nivel C**: un biestable o un cerrojo vale **X** al encender
+hasta que un borrado, una carga o un flanco lo fija, y se pierde al apagar.
+Todos los de un chip cambian a la vez con lo de antes del flanco (un
+registro de desplazamiento avanza un bit, no ocho). Las etapas de un
+contador asíncrono (393) cambian una tras otra, con el retardo de la
+familia: entre medias se ven los estados falsos. Nombres cambiados: la Q
+negada es `QN`; `SH/LD` y `CLK INH` del 165, `SH_LD` y `CLKINH`; las salidas
+0-9 del 4017, `Q0`-`Q9` (su `CP`, `CE` y `TC`, como en la hoja). El registro de desplazamiento del 595 (y el del 165) se ve:
+`SR0`-`SR7`, las casillas de su dibujo.
+
+**Las salidas del nivel D**: una patilla puede llevar su propia salida, en
+`funciones.xml`. **Abierta** (las a-g del 47 y el 247, que absorben la
+corriente del segmento de un display de ánodo común: la resistencia la pone
+el display); **abierta con su pull-up interno** (las del 48 y el 248, 3,2
+kΩ, y el BI/RBO de los cuatro, que es de ida y vuelta: se lee como BI o
+tira a masa como RBO, para apagar los ceros a la izquierda en cascada); y
+**la fuerza de la hoja** en unas familias: la R a nivel bajo del 47 en LS
+(su VOL a 24 mA) o las salidas bipolares de la CD4511B, VDD − 1 V con 22,5
+Ω, que dan 6 mA a un segmento con 330 Ω. Los 47 a 49 y el 90 solo existen
+en LS; los 4026, 4033, 4510 y 4029, en la serie 4000B. Nombres: `BIRBO`
+(BI/RBO), `MAXMIN` del 190, `UCS` del 4026; en el 192, `CPU`, `CPD`, `TCU`
+y `TCD`, los de su hoja. Del 47, no se modela que la salida aguante 15 V.
+
+**Una placa por chip** (fases L2, L4 a L6): `placas/logica/74hc00.xml` y las
+otras 61 funciones, cada una en la familia en que se fabrica (`74ls47.xml`,
+`cd4026b.xml`; las demás en HC), son un `Conector` `J1` de 14, 16 o 20 patillas —las
+del DIP, por su número, en U como en el chip (`numeracion="dip"`), así que
+entran en un zócalo igual o mayor con `<acopla primer_pin>`— con la `Logica` `U1` soldada a ellas, sin alimentación: se enchufan
+en un `<sistema>` con un `<hilo>` por patilla que se use. Su dibujo es el de
+la **función**: cada puerta con su símbolo o, en el nivel B, un bloque con
+las entradas a la izquierda y las salidas a la derecha —la burbuja de las
+activas a nivel bajo, el triángulo de las de tres estados—; el hilo
+`U1.<patilla>` de cada señal —donde la ventana pinta el nivel— y la punta `J1.<n>` de cada hilo,
+donde engancha una línea del sistema. Las genera
+`biblioteca/herramientas/dibuja_logica.py` desde `funciones.xml` (`make
+biblioteca-logica`, y `--familias HC,LS` para otras); otra familia es la
+misma placa con otro `ref=`. `placas/logica_banco.xml` es un ejemplo: el
+74HC00 con una fuente, dos pulsadores en 1A y 1B y un LED en 1Y; y
+`placas/logica_contador7.xml`, un 74HC4518 que cuenta pulsaciones, un
+74HC4511 y un display de cátodo común, con un condensador que da el reset
+al encender (el estado arranca en X).
+
+**La prueba:** `make logica` (`verif/prueba_logica.cpp`), un programa aparte
+que no toca `verif/invariantes.txt`: las tablas de verdad de las 16 funciones
+del nivel A en las 8 familias, los casos de arriba, el retardo inercial, el
+biestable de dos NAND, la alimentación, lo que se observa, la placa en XML,
+los `<retardo>` y, del nivel B, las 13 funciones en las 8 familias con
+**todas** sus combinaciones de entrada (132 224) contra un oráculo escrito
+aparte de las ecuaciones, la X en tres valores y la Z de un 244; y del
+nivel C, las 15 funciones en las 8 familias, 300 pasos al azar cada una
+contra un oráculo con estado, la X al encender y los estados falsos de un
+393 con un decodificador detrás; y del nivel D, los decodificadores por sus
+tablas y los contadores contra su oráculo, en las 9 familias, un 47 con un
+display de ánodo común, la cascada que apaga los ceros, la corriente de la
+CD4511B, la contrafase del 4543, un 90 contando y un LED multiplexado con
+persistencia. Las placas de chip y el banco, en C24 de
+`make gui-sistema`.
 
 ---
 

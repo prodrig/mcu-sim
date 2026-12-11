@@ -251,18 +251,16 @@ SC_MODULE(FuenteTension), public ExtPart {
     // Las veces que ha entrado en sobrecorriente desde que se construyó
     unsigned episodios() const { return episodios_; }
     // La corriente, en A: la que entrega una Fuente; la que recibe una Gnd
+    // Sin el umbral de resolución del nodo (corriente_exacta del canal): con
+    // 0,1 ohm, current() no ve nada por debajo de 1 mA -y una fuente que
+    // alimenta un sensor, o el LDO de una sonda XDS110, tiene que ver
+    // microamperios-. P-25 de doc/todo.md
     double corriente() const {
-        const double i = double(pin_current());          // >0: entra al nodo
+        if (!conectada_) return 0.0;
+        const double i = net_->corriente_exacta(id_);    // >0: entra al nodo
         return masa_ ? -i : i;
     }
-    // La misma, sin el umbral de resolución del nodo (AnalogNet::corriente_exacta):
-    // la que mide el LDO de una sonda XDS110, que tiene que ver microamperios
-    double corriente_exacta() const {
-        const AnalogNet* a = dynamic_cast<const AnalogNet*>(net_);
-        if (!a || !conectada_) return corriente();
-        const double i = a->corriente_exacta(id_);
-        return masa_ ? -i : i;
-    }
+    double corriente_exacta() const { return corriente(); }
     void set_enabled(bool on) override {
         ExtPartBase::set_enabled(on);
         apartada_ = false;
@@ -296,10 +294,13 @@ private:
     double media(double med, double x) const {
         return x + (med - x) * std::exp(-(ahora() - t_med_) / media_s_);
     }
-    // Las medias: cada vez que el nodo cambia, lo que valian hasta ahora
+    // Las medias: cada vez que el nodo cambia, lo que valian hasta ahora. Lo
+    // despiertan los drivers del nodo, no solo su tensión: la fuente lo
+    // sujeta con 0,1 ohm, y una carga de menos de 1 mA lo mueve menos que el
+    // umbral de 0,1 mV (doc/todo.md, P-25)
     void promedia() {
         for (;;) {
-            wait(net_->value_changed_event() | evento_conexion());
+            wait(net_->value_changed_event() | net_->drivers_changed_event() | evento_conexion());
             i_med_ = media(i_med_, i_ant_);
             v_med_ = media(v_med_, v_ant_);
             t_med_ = ahora();
@@ -307,9 +308,12 @@ private:
             v_ant_ = double(pin_voltage());
         }
     }
+    // El límite y el apartarse: lo despiertan también los drivers del nodo
+    // (P-25): una carga que pide 0,7 mA de una fuente de 0,5 mA mueve el nodo
+    // 0,07 mV, y sin esto la fuente nunca se limitaba
     void vigila() {
         for (;;) {
-            wait(net_->value_changed_event() | evento_conexion());
+            wait(net_->value_changed_event() | net_->drivers_changed_event() | evento_conexion());
             if (conectada_) ajusta();
         }
     }
@@ -512,6 +516,28 @@ SC_MODULE(Led), public ExtPart {
 
     bool   on()      const { return on_; }
     double current() const { return std::fabs(double(pin_current())); }
+
+    // LA PERSISTENCIA DEL OJO (fase L6, el display multiplexado): con
+    // `tau` > 0 (s), lo que se VE es la media de lo que luce en los últimos
+    // tau: un LED que se enciende un cuarto del tiempo, a 1 kHz, se ve
+    // encendido y con un cuarto de su corriente, y no parpadea al ritmo al
+    // que la ventana lo muestrea. Una media exponencial, con la constante
+    // tau. Con 0 (por omisión), lo de cada instante. Solo cambia lo que se
+    // observa; on() y current() siguen siendo lo de ahora.
+    void set_persistencia(double tau) { tau_ = tau > 0.0 ? tau : 0.0; }
+    double persistencia() const { return tau_; }
+    // La fracción del tiempo que luce, vista con la persistencia (0 a 1)
+    double ciclo() const {
+        if (tau_ <= 0.0) return on_ ? 1.0 : 0.0;
+        const double dt = sc_core::sc_time_stamp().to_seconds() - t_ciclo_;
+        const double k = std::exp(-std::max(0.0, dt) / tau_);
+        return ciclo_ * k + (on_ ? 1.0 : 0.0) * (1.0 - k);
+    }
+    // La corriente media que se ve: la de cuando luce por el ciclo
+    double current_vista() const {
+        if (tau_ <= 0.0) return current();
+        return (on_ ? current() : i_on_) * ciclo();
+    }
     // true: las dos patillas a la vista (el segundo constructor)
     bool   dos_patillas() const { return nk_ != nullptr; }
     // La tensión que se ve: la del pin, o con las dos patillas, la del ánodo
@@ -541,6 +567,11 @@ SC_MODULE(Led), public ExtPart {
         return             {"corriente", "mA", 0.f, 25.f, false};
     }
     float valor_observable(unsigned i) const override {
+        if (tau_ > 0.0) {
+            // Se ve encendido si luce más de un 2 % del tiempo
+            if (i == 0) return ciclo() > 0.02 ? 1.f : 0.f;
+            return float(current_vista() * 1000.0);
+        }
         if (i == 0) return on_ ? 1.f : 0.f;
         return float(current() * 1000.0);
     }
@@ -548,6 +579,12 @@ private:
     void run() {
         hiz();
         for (;;) {
+            // La media de lo que lució hasta ahora, antes de cambiarlo
+            const bool antes = on_;
+            if (tau_ > 0.0) {
+                ciclo_ = ciclo();
+                t_ciclo_ = sc_core::sc_time_stamp().to_seconds();
+            }
             // Se evalua ANTES de esperar, no despues. Parece un detalle de
             // estilo y no lo es: esperar primero solo funciona si el nodo se
             // mueve, y hay montajes donde no se mueve nunca -un LED sujeto por
@@ -564,6 +601,10 @@ private:
                 else      hiz();
                 on_ = cond;
             }
+            // La corriente de cuando luce, para la persistencia: la de un
+            // despertar en el que lucía y sigue luciendo (en el que se
+            // enciende, el nodo aún no ve la rama; en el que se apaga, ya no)
+            if (tau_ > 0.0 && antes && on_) i_on_ = current();
             if (nk_) wait(net_->value_changed_event() | nk_->value_changed_event() |
                           evento_conexion());
             else     wait(net_->value_changed_event() | evento_conexion());
@@ -597,6 +638,7 @@ private:
 
     bool to_vss_; double vf_, r_, vdd_;
     bool on_ = false;
+    double tau_ = 0.0, ciclo_ = 0.0, t_ciclo_ = 0.0, i_on_ = 0.0;   // la persistencia
     // Con las dos patillas: el nodo del cátodo, su driver y la r aplicada en
     // cada lado -la que el nodo tiene contada en su conductancia-
     analog_net_if* nk_ = nullptr;
@@ -729,6 +771,7 @@ public:
 
     // Cerrada con `r` ohmios, o abierta con cerrada = false
     void resuelve(bool cerrada, double r) {
+        pequena_ = false;
         if (!cerrada) { suelta(); return; }
         bool solo_a = false, solo_b = false;
         const double va0 = double(a_->voltage_excluding(id_a_, solo_a));
@@ -748,6 +791,10 @@ public:
             float& r_libre = flota_a ? ra_ : rb_;
             if (flota_a) { b_->set_hiz(id_b_); rb_ = R_HIZ; }
             else         { a_->set_hiz(id_a_); ra_ = R_HIZ; }
+            va_drv_ = vb_drv_ = -1e30f;
+            // El extremo libre solo lo sujeta ella: lo que se le cuelgue
+            // apenas lo moverá, y tiene que enterarse (P-26)
+            pequena_ = r < R_PEQUENA;
             r_libre = std::max(0.1f, float(r + r_otro));
             libre->set_drive(id_libre, float(v_otro), r_libre);
             return;
@@ -755,15 +802,34 @@ public:
         const double rag = 1.0 / ga, rbg = 1.0 / gb;
         const double i = (va0 - vb0) / (rag + r + rbg);
         const double va = va0 - i * rag, vb = vb0 + i * rbg;
-        ra_ = rb_ = std::max(0.1f, float(r));
-        a_->set_drive(id_a_, float(vb), ra_);
-        b_->set_drive(id_b_, float(va), rb_);
+        // PEQUEÑA frente a lo que la rodea (P-26 de doc/todo.md): sujeta uno
+        // de sus nodos con el otro, y lo que cambia detrás apenas lo mueve.
+        // Por debajo de 100 ohm, lo que se perdería con el umbral de 0,1 mV
+        // es más de 1 uA; y con 100 veces menos que el resto de un lado, es
+        // ella la que sujeta ese lado
+        pequena_ = r < R_PEQUENA && 100.0 * r < std::max(rag, rbg);
+        const float rr = std::max(0.1f, float(r));
+        // Lo que ya tiene cada nodo, a menos de 1 uV, no se vuelve a poner: la
+        // que se despierta por los drivers de sus nodos se despierta también
+        // con su propio set_drive, y en una cadena de resistencias el ir y
+        // venir del redondeo del float no acabaría
+        if (ra_ == rr && rb_ == rr && std::fabs(float(vb) - va_drv_) < 1e-6f &&
+            std::fabs(float(va) - vb_drv_) < 1e-6f) return;
+        ra_ = rb_ = rr;
+        va_drv_ = float(vb); vb_drv_ = float(va);
+        a_->set_drive(id_a_, va_drv_, ra_);
+        b_->set_drive(id_b_, vb_drv_, rb_);
     }
+    // Si conviene despertarla también por los drivers de sus nodos, y no solo
+    // por su tensión (la última vez que se resolvió)
+    bool pequena() const { return pequena_; }
+    static constexpr double R_PEQUENA = 100.0;
     // Un DIODO con su resistencia en serie, de a (ánodo) a b (cátodo): conduce
     // solo si Va - Vb pasa de `vf`, y entonces la rama es la de arriba con una
     // fuente de `vf` dentro -como el Led con las dos patillas-. Con un extremo
     // al aire no conduce. Devuelve si conduce.
     bool resuelve_diodo(bool posible, double vf, double r) {
+        pequena_ = false;
         if (!posible) { suelta(); return false; }
         bool solo_a = false, solo_b = false;
         const double va0 = double(a_->voltage_excluding(id_a_, solo_a));
@@ -775,12 +841,14 @@ public:
         const double i = (va0 - vb0 - vf) / (rag + r + rbg);
         if (i <= 0.0) { suelta(); return false; }
         const double va = va0 - i * rag, vb = vb0 + i * rbg;
+        va_drv_ = vb_drv_ = -1e30f;
         ra_ = rb_ = std::max(0.1f, float(r));
         a_->set_drive(id_a_, float(vb + vf), ra_);
         b_->set_drive(id_b_, float(va - vf), rb_);
         return true;
     }
     void suelta() {
+        va_drv_ = vb_drv_ = -1e30f;
         a_->set_hiz(id_a_); ra_ = R_HIZ;
         b_->set_hiz(id_b_); rb_ = R_HIZ;
     }
@@ -805,6 +873,8 @@ private:
     analog_net_if *a_, *b_;
     int   id_a_, id_b_;
     float ra_ = R_HIZ, rb_ = R_HIZ;   // la r aplicada en cada lado (la que cuenta el nodo)
+    float va_drv_ = -1e30f, vb_drv_ = -1e30f;   // y la tensión, si la puso resuelve()
+    bool pequena_ = false;
 };
 
 // ---------------------------------------------------------------------------
@@ -956,7 +1026,13 @@ private:
     void run() {
         for (;;) {
             rama_.resuelve(conectada_, r_);
-            wait(a_->value_changed_event() | b_->value_changed_event() | evento_conexion());
+            // Pequeña, también por los drivers de sus nodos: un shunt de 0,1
+            // ohm entre la fuente y una carga de microamperios (P-26)
+            if (rama_.pequena())
+                wait(a_->value_changed_event() | b_->value_changed_event() |
+                     a_->drivers_changed_event() | b_->drivers_changed_event() | evento_conexion());
+            else
+                wait(a_->value_changed_event() | b_->value_changed_event() | evento_conexion());
         }
     }
     analog_net_if *a_, *b_;

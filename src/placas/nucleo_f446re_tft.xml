@@ -39,4 +39,17 @@
   <hilo a="T/P1.GND"   b="N/CN6.6"/>    <!-- GND -->
 
   <mcu ref="N/u0" firmware="verif/fw/tft_demo/tft_demo.bin"/>
+
+  <!-- Para el analizador logico de mcu-sim-gui: las cuatro lineas del SPI y,
+       en tres niveles, los bytes, las ordenes con sus datos (D/C a 0, la
+       orden; a 1, sus parametros) y lo que cada una le dice al ST7735S -->
+  <analizador>
+    <sonda ref="N/u0.PA5"/>                     <!-- SCK -->
+    <sonda ref="N/u0.PA7"/>                     <!-- MOSI (SDA de la pantalla) -->
+    <sonda ref="N/u0.PB6"/>                     <!-- CS -->
+    <sonda ref="N/u0.PC7"/>                     <!-- D/C (A/D de la pantalla) -->
+    <decodificador def="spi id=spi1 sclk=N/u0.PA5 mosi=N/u0.PA7 cs=N/u0.PB6"/>
+    <decodificador def="registros id=reg1 de=spi1 dc=N/u0.PC7"/>
+    <decodificador def="st7735 id=tft de=reg1"/>
+  </analizador>
 </sistema>

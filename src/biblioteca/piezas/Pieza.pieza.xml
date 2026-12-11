@@ -18,8 +18,8 @@
   <atributo nombre="rpm" omision="10000">La fresa, si no hay ref cabezal.</atributo>
   <atributo nombre="fuerzas" omision="si">si: el corte frena el cabezal y resiste el avance.</atributo>
   <atributo nombre="mapa" obligatorio="si">Un fichero: al acabar, las alturas en CSV, una fila por celda en Y.</atributo>
-  <referencia nombre="x, y, z">Los tres Carro, declarados antes.</referencia>
-  <referencia nombre="cabezal">(opcional) El MotorCC que hace girar la fresa: el corte lo frena. En un &lt;sistema&gt;, de otra placa: &lt;ref pieza=&quot;M/PZA&quot; nombre=&quot;cabezal&quot; componente=&quot;C/MOTOR&quot;/&gt;.</referencia>
+  <referencia nombre="x, y, z" tipo="Carro">Los tres Carro, declarados antes.</referencia>
+  <referencia nombre="cabezal" tipo="MotorCC">(opcional) El MotorCC que hace girar la fresa: el corte lo frena. En un &lt;sistema&gt;, de otra placa: &lt;ref pieza=&quot;M/PZA&quot; nombre=&quot;cabezal&quot; componente=&quot;C/MOTOR&quot;/&gt;.</referencia>
   <nota>Deja ver quitado (mm3), hondo (mm), q (mm3/s), par (N cm), fuerza (N), mesa -el carro Y, para mover la imagen con la mesa- y la alarma choque -la fresa en la mesa-; su imagen, pieza; su mando, nueva.</nota>
   <ejemplo>&lt;componente tipo=&quot;Pieza&quot; id=&quot;PZA&quot; material=&quot;mdf&quot;
      largo_mm=&quot;100&quot; ancho_mm=&quot;60&quot; espesor_mm=&quot;12&quot;

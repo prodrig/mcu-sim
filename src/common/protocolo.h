@@ -137,6 +137,8 @@ enum Tipo : uint16_t {
     T_IMAGEN      = 0x0015,  // lo que enseña una pantalla: una imagen entera (véase abajo)
     T_IMAGEN_RECT = 0x0016,  // un trozo de una imagen: solo lo que cambió (véase abajo)
     T_SERIE       = 0x0017,  // lo que ha mandado el MCU a un puente serie en memoria
+    T_CAMBIOS     = 0x0018,  // cada cambio de las sondas de T_CAPTURA (véase abajo)
+    T_DISPARO     = 0x0019,  // la simulación se ha parado por T_PARA_SI (véase abajo)
     T_FIN         = 0x001F,  // se acabó: motivo y código de salida
 
     // --- De la pantalla al modelo ------------------------------------------
@@ -149,7 +151,10 @@ enum Tipo : uint16_t {
     T_ORDENES     = 0x8006,  // n x Orden, con la semántica de deltas de abajo
     T_PARA        = 0x8007,  // final ordenado: sc_stop()
     T_PING        = 0x8008,
-    T_SERIE_ENVIA = 0x8009   // lo que se teclea en la ventana para un puente en memoria
+    T_SERIE_ENVIA = 0x8009,  // lo que se teclea en la ventana para un puente en memoria
+    T_CAPTURA     = 0x800A,  // qué sondas grabar con cada cambio (véase abajo)
+    T_AVANZA      = 0x800B,  // avanza un tiempo, o hasta un instante, y a la pausa (véase abajo)
+    T_PARA_SI     = 0x800C   // para la simulación cuando las sondas cumplan algo (véase abajo)
 };
 
 inline bool es_del_modelo(uint16_t t)  { return (t & 0x8000u) == 0; }
@@ -259,6 +264,157 @@ struct CabImagenRect {
     uint32_t relleno;      // a cero
 };
 static_assert(sizeof(CabImagenRect) == 32, "CabImagenRect son 32 bytes");
+
+// T_CAPTURA y T_CAMBIOS (2026-12, sin subir la versión: quien no los conoce
+// los salta, y T_CAMBIOS no llega nunca sin un T_CAPTURA que lo pida). El
+// ANALIZADOR LÓGICO: la ventana pide unas sondas y el modelo le manda CADA
+// CAMBIO de cada una, con su instante exacto, no una muestra por fotograma
+// (doc/analisis_analizador_logico.md de mcu-sim, fase B).
+//
+//   * T_CAPTURA: CabCaptura y detrás texto UTF-8, una sonda por línea, como
+//     la `--sonda` de mcu-sim: `REF[:digital|analogica[:umbral|banda]]`. REF es
+//     un nodo (`PA5`, `N/u0.PA5`) o lo que deja ver una pieza
+//     (`LD1.encendido`); el tercer campo es el umbral en voltios de una
+//     digital, o la banda muerta de una analógica -lo que se mueve menos no se
+//     manda-. La sonda k es la de la línea k, desde 0. Reemplaza a la
+//     anterior; sin líneas, la apaga. Si una sonda no vale, no se aplica
+//     NINGUNA, sigue la anterior y un T_AVISO dice por qué; si vale, un T_AVISO
+//     de N_INFO dice qué es cada una. Antes de T_ARRANCA se guarda la última,
+//     como T_SUSCRIBE, y graba desde t = 0;
+//   * T_CAMBIOS: CabCambios y detrás `n` registros en orden de tiempo, cada
+//     uno así:
+//
+//       varint  dt         picosegundos desde el registro anterior; el primero,
+//                          desde `t_desde_ps`
+//       varint  sonda*8 + clase
+//                          clase 0 = 0, 1 = 1, 2 = Z (el nodo flota), y las
+//                          analógicas, con lo que va detrás:
+//                          3 = ESCALÓN: un float, el valor, que se queda así
+//                              hasta el registro siguiente de la sonda;
+//                          4 = RECTA: un float, el valor AQUÍ, al que se ha
+//                              llegado en línea recta desde el PUNTO del
+//                              registro anterior de la sonda -su instante y su
+//                              valor en él- (fase B2);
+//                          5 = EXPONENCIAL: tres float, v0, v_inf y tau en
+//                              segundos: desde aquí, v = v_inf + (v0 - v_inf)·
+//                              e^(-(t - aquí)/tau), hasta el registro siguiente
+//                              de la sonda (fase B2). Es la ley de la pieza
+//                              -la carga de un condensador-, exacta;
+//                          6 y 7, sin usar
+//
+//     (varint: LEB128 sin signo, 7 bits por byte, el bajo primero; un flanco
+//     digital son unos 3 bytes). El PRIMERO de una captura lleva un registro
+//     por sonda, en el instante en que empieza: los valores de partida. A igual
+//     instante vale el último. Cubren [t_desde_ps, t_hasta_ps], y el siguiente
+//     empieza donde acabó este: entre medias, ninguna sonda ha cambiado (o
+//     sigue la recta o la exponencial que dijo).
+//
+//     LOS TRAMOS (fase B2). Una analógica de observable que la pieza sabe
+//     escribir con una ley -el condensador, la de su carga- manda la LEY, una
+//     vez, y otra cuando cambia: una exponencial que se reescribe en el mismo
+//     punto de la misma curva no se manda. Una analógica de observable sin ley
+//     se manda en RECTAS: el modelo junta las muestras en tramos rectos con
+//     un error que no pasa de su banda muerta (la «puerta giratoria»), y cierra
+//     el tramo abierto en cada T_CAMBIOS. Las de nodo, a escalones, como antes.
+//
+// SI LA VENTANA NO LEE, lo dice `modo`:
+//
+//   * CAP_HUECOS (el de omisión): la cola de cambios no pasa de `max_cambios`;
+//     lo que llega con ella llena SE TIRA, y la simulación no espera. Cuando
+//     hay sitio, el siguiente T_CAMBIOS lleva el HUECO -de `hueco_desde_ps` a
+//     `hueco_hasta_ps` no se sabe qué pasó- y, en `hueco_hasta_ps`, un registro
+//     por sonda con su valor de entonces;
+//   * CAP_COMPLETA: no se tira nada. La simulación ESPERA a que la ventana se
+//     lleve lo que hay -el modelo va al paso de la ventana-; en esa espera se
+//     atienden T_PING, T_PARA, T_PAUSA y otro T_CAPTURA.
+enum ModoCaptura : uint32_t { CAP_HUECOS = 0, CAP_COMPLETA = 1 };
+struct CabCaptura {
+    uint32_t id;           // lo elige la ventana; vuelve en cada T_CAMBIOS
+    uint32_t modo;         // ModoCaptura
+    uint32_t max_cambios;  // con CAP_HUECOS, la cola; 0 = la de omisión (262144)
+    uint32_t relleno;      // a cero
+    uint64_t periodo_ns;   // cada cuánto se miran las sondas de observable; 0 = 1000
+};
+static_assert(sizeof(CabCaptura) == 24, "CabCaptura son 24 bytes");
+enum ClaseCambio : uint8_t {
+    CC_0 = 0, CC_1 = 1, CC_Z = 2,
+    CC_ANALOGICA = 3,   // escalón
+    CC_RECTA = 4,       // fase B2
+    CC_EXPONENCIAL = 5  // fase B2
+};
+struct CabCambios {
+    uint64_t t_desde_ps, t_hasta_ps;          // lo que cubre, los dos incluidos
+    uint64_t hueco_desde_ps, hueco_hasta_ps;  // iguales: no hay hueco
+    uint32_t captura;      // el `id` del T_CAPTURA
+    uint32_t n;            // registros que siguen
+};
+static_assert(sizeof(CabCambios) == 40, "CabCambios son 40 bytes");
+
+// T_AVANZA, T_PARA_SI y T_DISPARO (2026-12, fase E del analizador lógico, sin
+// subir la versión: el modelo que no los conoce los salta, y T_DISPARO no
+// llega nunca sin un T_PARA_SI que lo pida). Lo que le faltaba a la ventana
+// de ModelSim: avanzar un tiempo y PARAR DONDE PASA ALGO.
+//
+//   * T_AVANZA: `Avanza`. Con AV_DURANTE, avanza `ps` picosegundos desde
+//     ahora -o desde el final del avance en curso, si lo hay- y se pone en
+//     pausa EXACTAMENTE allí; con AV_HASTA, hasta el instante absoluto `ps`.
+//     Con cualquier ritmo (T_PASO, en ns, solo con RIT_DEMANDA), en pausa o
+//     en marcha. Un instante que ya ha pasado deja la simulación en pausa
+//     donde está, con un T_AVISO. T_PAUSA cancela el avance. Antes de
+//     T_ARRANCA se guarda el último y vale desde t = 0;
+//   * T_PARA_SI: `CabParaSi` y detrás `n` x `PatronParaSi`. Una condición
+//     sobre las sondas de la captura en curso (por su número, el de su línea
+//     en T_CAPTURA), como el disparo de la ventana:
+//       - PS_FLANCO: la sonda `sonda` sube (PS_SUBE), baja (PS_BAJA) o
+//         cualquiera de las dos; una digital, de 0 a 1 o de 1 a 0; una
+//         analógica, cruzando `nivel`;
+//       - PS_NIVEL: la sonda está por encima (PS_SUBE) o por debajo (PS_BAJA)
+//         de `nivel` -una digital, a 1 o a 0-; si ya lo está al armarla,
+//         ahora;
+//       - PS_PATRON: las `n` digitales del patrón a la vez a su valor (0 o 1),
+//         cuando empieza a cumplirse;
+//       - PS_NADA: la desarma.
+//     El modelo se pone en PAUSA `retardo_ps` después del instante en que se
+//     cumple -en ese mismo picosegundo, si es 0- y lo dice con T_DISPARO y un
+//     T_ESTADO con F_PAUSADA. Es de UN disparo: para otro, otro T_PARA_SI. La
+//     reemplaza otro T_PARA_SI, y la desarma un T_CAPTURA nuevo (las sondas
+//     son otras), con un T_AVISO. Si no vale -sin captura, una sonda que no
+//     está, un patrón con una analógica-, un T_AVISO dice por qué y no se arma
+//     nada. Antes de T_ARRANCA se guarda la última y se arma con la captura.
+//     El instante: el del cambio en un nodo; en un observable, entre dos
+//     muestras -el de su ley, si la tiene, o en recta-: si con el retardo ya
+//     ha pasado, se para en cuanto se ve, y T_DISPARO lo dice;
+//   * T_DISPARO: `Disparado`, el instante de la condición y el de la pausa.
+enum ModoAvanza : uint32_t { AV_DURANTE = 0, AV_HASTA = 1 };
+struct Avanza {
+    uint64_t ps;           // lo que se avanza, o el instante absoluto
+    uint32_t modo;         // ModoAvanza
+    uint32_t relleno;      // a cero
+};
+static_assert(sizeof(Avanza) == 16, "Avanza son 16 bytes");
+enum TipoParaSi : uint32_t { PS_NADA = 0, PS_FLANCO = 1, PS_NIVEL = 2, PS_PATRON = 3 };
+enum SentidoParaSi : uint32_t { PS_SUBE = 0, PS_BAJA = 1, PS_AMBOS = 2 };
+struct CabParaSi {
+    uint32_t id;           // lo elige la ventana; vuelve en T_DISPARO
+    uint32_t tipo;         // TipoParaSi
+    uint32_t sentido;      // SentidoParaSi
+    uint32_t sonda;        // la de un flanco o un nivel
+    float    nivel;        // en voltios (o en lo que mida el observable)
+    uint32_t n;            // PatronParaSi que siguen
+    uint64_t retardo_ps;   // de la condición a la pausa
+};
+static_assert(sizeof(CabParaSi) == 32, "CabParaSi son 32 bytes");
+struct PatronParaSi {
+    uint32_t sonda;
+    uint32_t valor;        // 0 o 1
+};
+static_assert(sizeof(PatronParaSi) == 8, "PatronParaSi son 8 bytes");
+struct Disparado {
+    uint32_t id;           // el de T_PARA_SI
+    uint32_t relleno;
+    uint64_t t_condicion_ps, t_parada_ps;
+};
+static_assert(sizeof(Disparado) == 24, "Disparado son 24 bytes");
 
 // Lo que la pantalla manda: tocar un mando de una pieza.
 //

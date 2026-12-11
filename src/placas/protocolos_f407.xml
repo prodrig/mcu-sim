@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- =========================================================================
+     UN STM32F407VG CON SUS TRES BUSES SERIE A LA VISTA, para los
+     decodificadores del analizador logico (fase F,
+     doc/analisis_analizador_logico.md §17)
+
+     Lo mismo que montan los bancos de test407 para spi_demo e i2c_demo, y
+     el puente de vcp_memoria.xml, en una sola placa; el firmware dice cual
+     se usa:
+
+       * UART: la USART2 (PA2 TX, PA3 RX) a un PUENTE SERIE en memoria, a
+         115200 8N1. Con vcp_demo, «vcp_demo listo» y el eco del guion;
+
+             ./build/mcu-sim placas/protocolos_f407.xml verif/fw/vcp_demo/vcp_demo.bin 30
+
+       * SPI: el SPI1 maestro (PA5 SCK, PA7 MOSI, PA6 MISO) y el SPI2
+         esclavo (PB13, PB15, PB14), unidos por tres pistas. Con spi_demo,
+         el maestro manda «SPI-CMSI» y el esclavo contesta cada byte negado,
+         en modo 0 y MSB primero, a 1,3 MHz; sin NSS (por software);
+
+             ./build/mcu-sim placas/protocolos_f407.xml verif/fw/spi_demo/spi_demo.bin 5
+
+       * I2C: el I2C1 (PB6 SCL, PB7 SDA), con sus pull-up de 4,7 kohm, y una
+         EEPROM 24Cxx en 0x50. Con i2c_demo, a 100 kHz: escribe «I2C!» en
+         0x28 y lo relee con START repetido.
+
+             ./build/mcu-sim placas/protocolos_f407.xml verif/fw/i2c_demo/i2c_demo.bin 5
+
+     Las sondas, para ver los tres en el analizador de mcu-sim-gui:
+     PA2 (UART), PA5 PA7 PA6 (SPI), PB6 PB7 (I2C).
+     ========================================================================= -->
+<placa nombre="protocolos-f407">
+  <mcu tipo="STM32F407VG" id="u0"/>
+  <!-- El HSE de 8 MHz: spi_demo e i2c_demo suben a 168 MHz con el PLL -->
+  <componente tipo="Crystal" id="X1" hz="8e6">
+    <pin nombre="osc_in" nodo="PH0"/>
+  </componente>
+
+  <!-- UART: la USART2 a un puente en memoria -->
+  <componente tipo="PuenteSerie" id="VCP" host="memoria"
+              baudios="115200" formato="8N1" muestra="si"
+              guion="hola desde el guion\r\n">
+    <pin nombre="rx" nodo="PA2"/>   <!-- USART2_TX -->
+    <pin nombre="tx" nodo="PA3"/>   <!-- USART2_RX -->
+  </componente>
+
+  <!-- SPI: tres pistas del SPI1 maestro al SPI2 esclavo -->
+  <componente tipo="SignalLink" id="PISTA_SCK">
+    <pin nombre="origen"  nodo="PA5"/>
+    <pin nombre="destino" nodo="PB13"/>
+  </componente>
+  <componente tipo="SignalLink" id="PISTA_MOSI">
+    <pin nombre="origen"  nodo="PA7"/>
+    <pin nombre="destino" nodo="PB15"/>
+  </componente>
+  <componente tipo="SignalLink" id="PISTA_MISO">
+    <pin nombre="origen"  nodo="PB14"/>
+    <pin nombre="destino" nodo="PA6"/>
+  </componente>
+
+  <!-- I2C: los dos hilos, con su pull-up, y la EEPROM -->
+  <nodo id="PB6" bus="si"/>
+  <nodo id="PB7" bus="si"/>
+  <componente tipo="I2cWire" id="SCL" r_pull="4700">
+    <pin nombre="l0" nodo="PB6"/>
+  </componente>
+  <componente tipo="I2cWire" id="SDA" r_pull="4700">
+    <pin nombre="l0" nodo="PB7"/>
+  </componente>
+  <componente tipo="I2cEeprom" id="EE" dir="0x50">
+    <pin nombre="scl" nodo="PB6"/>
+    <pin nombre="sda" nodo="PB7"/>
+  </componente>
+
+  <!-- El analizador logico (fase G): las seis sondas y los tres
+       decodificadores, para que la ventana los traiga puestos -->
+  <analizador>
+    <sonda ref="PA2"/>
+    <sonda ref="PA5"/>
+    <sonda ref="PA7"/>
+    <sonda ref="PA6"/>
+    <sonda ref="PB6"/>
+    <sonda ref="PB7"/>
+    <decodificador def="uart rx=PA2 baud=115200 8N1 ver=ascii"/>
+    <decodificador def="spi sclk=PA5 mosi=PA7 miso=PA6 modo=0 ver=ascii"/>
+    <decodificador def="i2c scl=PB6 sda=PB7"/>
+  </analizador>
+</placa>

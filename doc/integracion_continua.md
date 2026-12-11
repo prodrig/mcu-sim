@@ -13,7 +13,7 @@ Que las suites pasen lo comprueba cualquiera. Lo que se comprueba aquí es que
 **el tiempo simulado no se mueva**, al picosegundo:
 
 ```
-test407    2196 comprobaciones    2281249034555 ps   (resto: sin T96 ni T97)
+test407    2225 comprobaciones    2281249034555 ps   (resto: sin T96 ni T97)
 test446     204                   1033367277932 ps
 test417     165                       718988288 ps
 testserie   189                    400677589564 ps
@@ -67,6 +67,10 @@ Y `ci/comprueba_invariante.sh` contrasta las ocho.
 * la F3DISCOVERY con un ejemplo de ST y su VCP (`make f3-discovery f3-vcp`);
 * OpenOCD, construido de git y en caché: programa el P4, el F407 y el F303, y
   habla con la sonda CMSIS-DAP y la XDS110 (`make openocd cmsis-dap xds110`).
+
+`linux` pasa además la pieza `Logica` de los chips de la serie 7400 (`make
+logica`, `verif/prueba_logica.cpp`, fase L1 de `doc/analisis_logica_7400.md`):
+un programa aparte, con SystemC y sin MCU, que no toca ningún invariante.
 
 `linux`, `macos` y `windows` pasan también `verif/gui/saludo.py`,
 `verif/gui/marcha.py`, `verif/gui/ordenes.py`, `verif/gui/control.py` y

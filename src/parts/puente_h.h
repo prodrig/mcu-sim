@@ -235,7 +235,7 @@ private:
             bool suelta = false;
             for (int k = 0; k < 4; ++k) {
                 // current(): lo que el driver mete en el nodo
-                i_out_[k] = conduce_[k] ? double(out_[k]->current(id_out_[k])) : 0.0;
+                i_out_[k] = conduce_[k] ? out_[k]->corriente_exacta(id_out_[k]) : 0.0;
                 if (!conduce_[k]) continue;
                 if (diodo_[k] != 0) {
                     // Un diodo no conduce al reves: acabada la corriente, se suelta
@@ -302,6 +302,7 @@ private:
             for (int k = 0; k < 4; ++k) {
                 *despierta_ |= in_[k]->value_changed_event();
                 *despierta_ |= out_[k]->value_changed_event();
+                *despierta_ |= out_[k]->drivers_changed_event();   // P-25
             }
             *despierta_ |= evento_conexion();
             *despierta_ |= ev_revisa_;
@@ -400,11 +401,11 @@ private:
                     // El nodo aun no se ha resuelto: la corriente, en la
                     // vuelta siguiente
                     ev_revisa_.notify(sc_core::SC_ZERO_TIME);
-                    wait(in_->value_changed_event() | out_->value_changed_event() |
+                    wait(in_->value_changed_event() | out_->value_changed_event() | out_->drivers_changed_event() |
                          gnd_->value_changed_event() | evento_conexion() | ev_revisa_);
                     continue;
                 }
-                i_ = std::max(0.0, double(out_->current(id_out_)));
+                i_ = std::max(0.0, out_->corriente_exacta(id_out_));
                 if (i_ > lim_ && !dicho_limite_) {
                     dicho_limite_ = true;
                     char b[160];
@@ -419,7 +420,7 @@ private:
                 }
             }
             if (!conectada_ || vin < 0.5) dando_ = false;
-            wait(in_->value_changed_event() | out_->value_changed_event() |
+            wait(in_->value_changed_event() | out_->value_changed_event() | out_->drivers_changed_event() |
                  gnd_->value_changed_event() | evento_conexion() | ev_revisa_);
         }
     }

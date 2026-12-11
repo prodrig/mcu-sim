@@ -81,7 +81,7 @@ cada cambio.
 
 | Orden | Qué ejecuta | Comprobaciones | Tiempo simulado |
 | :--- | :--- | ---: | ---: |
-| `make test407` | La suite acumulada de las siete fases, sobre el F407VG | **2196** | `2416514909555 ps` (`resto`: **`2281249034555 ps`**) |
+| `make test407` | La suite acumulada de las siete fases, sobre el F407VG | **2225** | `2416514909555 ps` (`resto`: **`2281249034555 ps`**) |
 | `make test446` | La del F446RE y sus ocho referencias | **204** | `1033367277932 ps` |
 | `make test417` | La del acelerador criptográfico del F415/F417 | **165** | `718988288 ps` |
 | `make testserie` | La del puente UART: `PuenteSerie`, un F407 con `vcp_demo` y clientes TCP y RFC 2217 de verdad | **189** | `400677589564 ps` |
@@ -104,11 +104,11 @@ en el F407, `A0` en el F446 y el F417— lo comprueba antes de simular nada. `ma
 que es otra cosa y avisa antes: `doc/compilacion.md` §6, y **T-22** para el
 motivo.
 
-Las 2196 del primero salen de: 1 de T00 + 143 de F1 + 12 de F2 + 85 de F3 + 345 de F4
+Las 2225 del primero salen de: 1 de T00 + 143 de F1 + 12 de F2 + 85 de F3 + 345 de F4
 (DMA, UART/USART, TIM y EXTI/SYSCFG) + 680 de F5 (SPI/I2S, I2C, ADC, DAC, RTC y
 perros guardianes, SDIO, CRC/RNG y bxCAN) + 159 de F6 (depuración y los dos
 servidores GDB) + 426 de F7 (116 de bajo consumo, 61 del DCMI, 54 del FSMC,
-113 del USB OTG y 82 del Ethernet) + 345 del netlist y las piezas sueltas. Código de salida 0 si
+113 del USB OTG y 82 del Ethernet) + 374 del netlist y las piezas sueltas. Código de salida 0 si
 todas pasan, en unos 23 s. Verificado con SystemC 2.3.4 / g++ 13 / C++17
 y arm-none-eabi-gcc 13.2.
 
@@ -144,7 +144,10 @@ que se queda en error pasivo: 2149 → **2151**, y `resto` 0,57875 ms menos,
 de `mcu-sim-build` en el XML— otras 14: 2151 → **2179**, sin mover ni un
 picosegundo. Y el 2026-11-28, cinco más en el netlist —un `<pin>` con un
 nombre que la pieza no tiene es un error—: **2184**. Y el 2026-12-01, doce
-de los perfiles de conector (B14): **2196**.
+de los perfiles de conector (B14): **2196**. Y el 2026-12-04, veinte de los
+acoples entre conectores de distinto tamaño (`primer_pin`) y la numeración
+`dip`: **2216**. Y nueve del giro de 180 grados de un acople (`giro="180"`):
+**2225**.
 
 **Con una precondición que costó una segunda máquina descubrir**: vale siempre
 que los **firmwares sean los mismos binarios**. Mientras los `.bin` no se
@@ -191,6 +194,7 @@ make -f Makefile.mcu-sim cryp         # los de AES/DES/TDES, tampoco
 make -f Makefile.mcu-sim serie        # el destino y el formato de un puente UART (P-14), tampoco
 make -f Makefile.mcu-sim rfc2217      # el codec de Telnet y RFC 2217 del puente, tampoco
 make -f Makefile.mcu-sim gui-proto    # el transporte con mcu-sim-gui, tampoco
+make -f Makefile.mcu-sim logica       # los chips logicos de la serie 7400, sin MCU (L1, L4 a L6 de doc/analisis_logica_7400.md)
 make -f Makefile.mcu-sim gui-saludo   # el saludo con mcu-sim-gui, con el sim de verdad (Python)
 make -f Makefile.mcu-sim gui-marcha   # y con la simulacion en marcha (Python)
 make -f Makefile.mcu-sim gui-cnc      # la fresadora CNC por fases: cadena, motores, drivers y controladores (Python)
@@ -714,6 +718,38 @@ veían. Con `--verbose` salen todos, como antes:
 La ventana recibe sus `T_AVISO` igual, con o sin `--verbose`: el interruptor es
 solo de la consola.
 
+**Las sondas y el fichero de ondas** (fase A del analizador lógico,
+`doc/analisis_analizador_logico.md`). La ventana ve la simulación a
+instantáneas; con `--vcd` y `--sonda`, `mcu-sim` graba **cada cambio** de las
+señales elegidas, en su instante exacto, en un fichero VCD que abre cualquier
+visor de ondas (GTKWave, Surfer, PulseView):
+
+```
+./build/mcu-sim placas/sondas_demo.xml --ms=1 --vcd ondas.vcd \
+    --sonda ck --sonda qa --sonda qd --sonda clr:analogica --sonda LD1.encendido
+```
+
+* **Una sonda de nodo** es un nodo por su nombre (`PA5`, `qa`; en un
+  sistema, `N/u0.PA5`, `S/J5.3`). Se engancha al nodo, que la llama en cada
+  cambio: no muestrea. **Digital** por omisión —1 por encima de 1,65 V, 0
+  por debajo, `z` flotando—, con otro umbral (`qa:digital:2.5`) o
+  **analógica**, en voltios (`clr:analogica`).
+* **Una sonda de observable** es lo que deja ver una pieza
+  (`LD1.encendido`, `CR.tension`): se calcula al leerlo, así que se
+  **muestrea** cada `--sonda-periodo` ns (1000 por omisión) y se apunta solo
+  si cambia. Digital si su escala es de 0 a 1.
+* **El VCD**: la escala de SystemC (1 ps), cada sonda en su ámbito
+  (`N/u0.PA5` es N > u0 > PA5), los valores iniciales y luego solo lo que
+  cambia; sin fecha, así que dos ejecuciones iguales dan el mismo fichero.
+  `--valida` dice las sondas sin grabar; Ctrl-C cierra el fichero bien.
+* **El coste**: una sonda de nodo, nada aparte del cambio que graba; sin
+  sondas, ni eso. Las de observable despiertan cada periodo: dos segundos
+  del blinky con una cada microsegundo tardan 0,85 s en vez de 0,05.
+* **Lo que se ve de lo analógico** son los escalones del modelo: un
+  condensador pone su nodo al día cada τ/5 (§9 del análisis, fase B2).
+
+`placas/sondas_demo.xml` es el ejemplo, y `make ondas` lo vigila.
+
 **Varios MCUs.** Una placa puede declarar los chips que lleva, cada uno con su
 firmware, su modo de depuración y su puerto de GDB:
 
@@ -858,6 +894,14 @@ Algunas de las de `placas/`:
 | `boostxl_edumkii.xml` | La **BOOSTXL-EDUMKII**, sin MCU [SLAU599B]: joystick, acelerómetro, micrófono, pulsadores con sus pull-ups, RGB, zumbador, pantalla, OPT3001 y TMP006, el conector del servo, las pinzas, y el **jumper J5** que lleva J4.39 al rojo del RGB (de fábrica) o a la luz de la pantalla. Con su **dibujo**, `boostxl_edumkii.svg` |
 | `msp_exp432p401r_edumkii.xml` y `msp_exp432e401y_edumkii.xml` | **Dos `<sistema>`**: la EDUMKII en cada LaunchPad por J1-J4, con `edumkii_demo` y `e4_edumkii`; en la del E4, el J5 en la luz de la pantalla con `<jumper ref>` (`make p4-edumkii` y `make e4-edumkii`) |
 | `fuente_y_masa.xml` | **Sin MCU**: una `Fuente` de 3,3 V y una `Gnd`, cada una con su límite de corriente, LEDs y dos pulsadores que las cortocircuitan para ver la sobrecorriente en `mcu-sim-gui` |
+| `logica/74hc00.xml` … `logica/cd4510b.xml` | **Un chip de la serie 7400 por placa, sin MCU** (fases L2, L4 a L6 de `doc/analisis_logica_7400.md`): las 16 funciones de puertas, las 13 combinacionales, las 15 secuenciales y las 18 del nivel D (displays de 7 segmentos y contadores BCD), cada una en la familia en que se fabrica —HC; LS el 47, 48, 49, 247, 248 y 90 (`74ls47.xml`); la serie 4000B el 4026, 4033, 4510 y 4029 (`cd4026b.xml`)—, cada una un `Conector` `J1` con las patillas del DIP por su número y la pieza `Logica` `U1` soldada a ellas, sin alimentación. Su dibujo es el de la **función** —las puertas con su símbolo, o un bloque con las entradas a un lado y las salidas al otro; el hilo `U1.<patilla>` de cada señal y la punta `J1.<n>`—. **Generadas** por `biblioteca/herramientas/dibuja_logica.py` desde `funciones.xml` (`make biblioteca-logica`); otra familia es la misma placa con otro `ref=` |
+| `logica_banco.xml` | **Un `<sistema>` sin MCU**: el 74HC00 de `logica/74hc00.xml` con un banco —una `Fuente` de 5 V, dos pulsadores con pull-down en 1A y 1B y un LED en 1Y— y las entradas de las otras tres puertas a masa. El LED se apaga solo con los dos pulsados. Lo vigila C24 de `make gui-sistema` |
+| `display7_catodo_comun_rojo.xml`, `display7_anodo_comun_rojo.xml` | **Un display de 7 segmentos** (fase L6): ocho `Led` de dos patillas —`A`-`G` y `DP`, los ids de sus segmentos en `display7_rojo.svg`, que la ventana enciende con el efecto `brillo`— de 330 Ω y 20 ms de persistencia (multiplexado, se ve la media), con el común en `P1.COM`. Las escribe `dibuja_display7.py` |
+| `sondas_demo.xml` | **Una placa para mirar con sondas** (fase A del analizador lógico): un reloj de 100 kHz que cuenta un 74HC393, con el reset al encender de un condensador y un LED en la última salida. Su cabecera trae la orden con `--vcd` y las `--sonda`. Lo vigila `make ondas` |
+| `protocolos_f407.xml` | **Un F407 con sus tres buses serie a la vista**, para los decodificadores del analizador lógico (fase F): la USART2 a un puente en memoria, el SPI1 maestro y el SPI2 esclavo unidos por tres pistas, y el I2C1 con una EEPROM 24Cxx. El firmware dice cuál se usa: `vcp_demo`, `spi_demo` o `i2c_demo`. Lo vigila `make ondas` (O13) |
+| `zocalo_dip20.xml` | **Un zócalo DIP de 20 patillas**: un `Conector` `ZIF` de 2×10 en U (`numeracion="dip"`) y una tira `TIRA` de 20 con cada pin soldado a la patilla de su número. Un chip de 20 o menos entra con `<acopla primer_pin>` |
+| `logica_zocalo.xml` | **Un `<sistema>` sin MCU**: el 74HC00 (DIP14) en el zócalo de 20 con `primer_pin="1"`, y el banco de `logica_banco.xml` cableado al zócalo: la VCC del chip (su 14) es la 20 del zócalo. Lo vigila C25 de `make gui-sistema` (`doc/analisis_acople_compatible.md`) |
+| `logica_contador7.xml` | **Un `<sistema>` sin MCU**: un 74HC4518 que cuenta las pulsaciones de SC, un 74HC4511 y el display de cátodo común; SR pone la cuenta a 0, y un condensador lo hace al encender (el estado de un chip arranca en X). Lo vigila C24 de `make gui-sistema` |
 
 `banco.xml` está **generado** por el propio modelo y versionado a propósito. Se
 regenera con

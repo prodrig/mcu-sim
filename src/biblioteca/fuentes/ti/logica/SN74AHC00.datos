@@ -1,0 +1,29 @@
+# SN74AHC00 (CMOS avanzado de alta velocidad): datasheet de TI SCLS227M (5.1,
+# 5.3, 5.5 a 5.7). Columnas del SN74 de -40 a 85 C (la hoja da tambien las de
+# -40 a 125 C). Transcrita a mano y CONTRASTADA con el PDF
+# (doc/refs/logica/sn74ahc00.pdf) el 03-12-2026.
+# En 5.3, IOH e IOL a VCC = 2 V valen -50 y 50 en una tabla en mA: son uA,
+# como dicen las filas de VOH y VOL de 5.5. En 5.5, las filas de VOL salen
+# como «IOH»: errata, son IOL.
+# Tolera: VI recomendada de 0 a 5,5 V con cualquier VCC, y 7 V de maximo
+# absoluto.
+# tpd: tPLH y tPHL por separado (5.6 y 5.7), y la hoja les da los mismos
+# valores. A 3,3 y 5 V, con 15 y 50 pF.
+documento SCLS227M
+revision M 2024-05
+familia AHC
+tecnologia CMOS
+vcc 2 5 5.5
+umbral 2 1.5 0.5
+umbral 3 2.1 0.9
+umbral 5.5 3.85 1.65
+vi 0 5.5
+ii 5.5 1u
+baja 3 4m 0.44                  # 0,5 de -40 a 125 C
+baja 4.5 8m 0.44
+alta 3 -4m 2.48
+alta 4.5 -8m 3.8
+tpd 3.3 15p 5.5n 9.5n 5.5n 9.5n
+tpd 3.3 50p 8n 13n 8n 13n
+tpd 5 15p 3.7n 6.5n 3.7n 6.5n
+tpd 5 50p 5.2n 8.5n 5.2n 8.5n

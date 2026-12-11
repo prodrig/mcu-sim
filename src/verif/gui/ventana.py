@@ -48,6 +48,13 @@ T_PONG, T_FIN = 0x0014, 0x001F
 T_IMAGEN = 0x0015
 T_IMAGEN_RECT = 0x0016
 T_SERIE, T_SERIE_ENVIA = 0x0017, 0x8009
+T_CAMBIOS, T_CAPTURA = 0x0018, 0x800A
+T_DISPARO, T_AVANZA, T_PARA_SI = 0x0019, 0x800B, 0x800C     # fase E del analizador
+AV_DURANTE, AV_HASTA = 0, 1
+PS_NADA, PS_FLANCO, PS_NIVEL, PS_PATRON = 0, 1, 2, 3
+PS_SUBE, PS_BAJA, PS_AMBOS = 0, 1, 2
+CAP_HUECOS, CAP_COMPLETA = 0, 1
+CC_0, CC_1, CC_Z, CC_ANALOGICA, CC_RECTA, CC_EXPONENCIAL = 0, 1, 2, 3, 4, 5
 T_VERSION, T_SUSCRIBE, T_ARRANCA, T_ORDENES, T_PARA, T_PING = (
     0x8000, 0x8001, 0x8002, 0x8006, 0x8007, 0x8008)
 T_PAUSA, T_SIGUE, T_PASO = 0x8003, 0x8004, 0x8005
@@ -307,6 +314,99 @@ def arranque(v, ritmo=RIT_LIBRE, factor=1.0, ventana_ns=0):
 
 def paso(v, ns):
     v.manda(T_PASO, struct.pack("<Q", ns))
+
+
+# --- La captura de sondas: T_CAPTURA y T_CAMBIOS (analizador logico, fase B) ---
+def captura(v, ident, sondas, modo=CAP_HUECOS, max_cambios=0, periodo_ns=0):
+    """T_CAPTURA: una sonda por linea, como --sonda"""
+    v.manda(T_CAPTURA, struct.pack("<IIIIQ", ident, modo, max_cambios, 0, periodo_ns) +
+            "".join(x + "\n" for x in sondas).encode())
+
+
+# --- Fase E del analizador: T_AVANZA, T_PARA_SI y T_DISPARO ------------------
+def avanza(v, ps, modo=AV_DURANTE):
+    """T_AVANZA: `ps` picosegundos (AV_DURANTE) o hasta el instante `ps` (AV_HASTA)"""
+    v.manda(T_AVANZA, struct.pack("<QII", ps, modo, 0))
+
+
+def para_si(v, ident, tipo, sonda=0, sentido=PS_SUBE, nivel=0.0, retardo_ps=0, patron=()):
+    """T_PARA_SI: `patron`, [(sonda, 0 o 1), ...] para PS_PATRON"""
+    v.manda(T_PARA_SI, struct.pack("<IIIIfIQ", ident, tipo, sentido, sonda, nivel, len(patron), retardo_ps) +
+            b"".join(struct.pack("<II", k, x) for k, x in patron))
+
+
+def disparado(cuerpo):
+    """Un T_DISPARO: (id, t_condicion_ps, t_parada_ps)"""
+    ident, _, tc, tp = struct.unpack("<IIQQ", cuerpo)
+    return ident, tc, tp
+
+
+def _varint(b, i):
+    v = 0
+    d = 0
+    while True:
+        x = b[i]
+        i += 1
+        v |= (x & 0x7F) << d
+        d += 7
+        if not x & 0x80:
+            return v, i
+
+
+def cambios(cuerpo):
+    """Un T_CAMBIOS: (t_desde_ps, t_hasta_ps, hueco_desde_ps, hueco_hasta_ps,
+    captura, [(t_ps, sonda, clase, valor), ...]). Con CC_EXPONENCIAL, valor es
+    (v0, v_inf, tau_s). Lanza ValueError si no mide lo que dice"""
+    t0, t1, h0, h1, cap, n = struct.unpack("<QQQQII", cuerpo[:40])
+    i = 40
+    t = t0
+    regs = []
+    for _ in range(n):
+        dt, i = _varint(cuerpo, i)
+        sc, i = _varint(cuerpo, i)
+        t += dt
+        clase = sc & 7
+        if clase in (CC_ANALOGICA, CC_RECTA):
+            (val,) = struct.unpack("<f", cuerpo[i:i + 4])
+            i += 4
+        elif clase == CC_EXPONENCIAL:
+            val = struct.unpack("<fff", cuerpo[i:i + 12])
+            i += 12
+        elif clase > CC_EXPONENCIAL:
+            raise ValueError("clase %d" % clase)
+        else:
+            val = 1.0 if clase == CC_1 else 0.0
+        if t > t1:
+            raise ValueError("un registro en %d ps, despues de t_hasta %d" % (t, t1))
+        regs.append((t, sc >> 3, clase, val))
+    if i != len(cuerpo):
+        raise ValueError("T_CAMBIOS de %d bytes; los registros acaban en %d" % (len(cuerpo), i))
+    return t0, t1, h0, h1, cap, regs
+
+
+def valor_tramos(regs, t):
+    """El valor en t de una sonda analogica, con sus registros [(t_ps, clase,
+    valor)] en orden: un escalon se queda; una exponencial sigue su ley; y si
+    el siguiente es una recta, va en recta desde el punto de este -su valor en
+    su instante- al de la recta. None antes del primero"""
+    import bisect
+    import math
+    j = bisect.bisect_right([r[0] for r in regs], t) - 1
+    if j < 0:
+        return None
+
+    def en(r, x):
+        t0, c, v = r
+        if c == CC_EXPONENCIAL:
+            v0, vi, tau = v
+            return vi + (v0 - vi) * math.exp(-(x - t0) * 1e-12 / tau) if tau > 0 else vi
+        return v
+    r = regs[j]
+    if j + 1 < len(regs) and regs[j + 1][1] == CC_RECTA:
+        t1, _, v1 = regs[j + 1]
+        v0 = en(r, r[0])
+        return v0 + (v1 - v0) * (t - r[0]) / (t1 - r[0])
+    return en(r, t)
 
 
 def resumen(nombre):

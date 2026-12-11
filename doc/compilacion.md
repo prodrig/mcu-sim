@@ -32,7 +32,7 @@ tocar el `Makefile`, y qué hacer cuando falla. La segunda mitad está ordenada 
 ```bash
 cd src
 make                    # el simulador: build/mcu-sim
-make test407            # construye y ejecuta la suite del F407: 2196 comprobaciones
+make test407            # construye y ejecuta la suite del F407: 2225 comprobaciones
 make test446            # y la del F446: 204 comprobaciones
 make test417            # el acelerador criptografico del F415/F417: 165
 make testf3             # el STM32F303: 428
@@ -56,6 +56,11 @@ make biblioteca-comprueba  # ¿estan al dia las versionadas?
 make exporta-mcu-comprueba # lo que el modelo simula en los pines de los 65 MCU (B2)
 make hash               # los vectores de MD5 y SHA-1, que no necesitan SystemC
 make cryp               # los de AES, DES y TDES, en las dos direcciones
+make logica             # la pieza Logica: los chips de la serie 7400 (doc/analisis_logica_7400.md)
+make ondas              # las sondas y el fichero de ondas VCD: --vcd, --sonda (doc/analisis_analizador_logico.md)
+make gui-captura       # las sondas de la ventana: T_CAPTURA y T_CAMBIOS (fase B del analizador)
+make gui-disparo       # avanzar y parar donde pasa: T_AVANZA, T_PARA_SI y T_DISPARO (fase E del analizador)
+make biblioteca-logica  # su tabla, parts/logica_tabla.h, y una placa por chip en placas/logica
 ```
 
 Hace falta **SystemC ≥ 2.3.3** de Accellera y un compilador con **C++17**. Nada
@@ -641,7 +646,7 @@ arranca, y eso no lo arregla el guarda.
 
 ```bash
 make red        # 13 comprobaciones de la capa de red, sin SystemC
-make test407    # 2196 comprobaciones
+make test407    # 2225 comprobaciones
 make test446    # 204
 make test417    # 165
 ```
@@ -649,7 +654,7 @@ make test417    # 165
 Y el criterio que de verdad vale, más allá de que pasen: al final de `make test407`,
 
 ```
-TOTAL     : 2196 comprobaciones OK, 0 fallos
+TOTAL     : 2225 comprobaciones OK, 0 fallos
 Tiempo simulado: 2396293659555 ps
 ```
 

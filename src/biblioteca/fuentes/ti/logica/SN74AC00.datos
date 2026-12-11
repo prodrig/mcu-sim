@@ -1,0 +1,27 @@
+# SN74AC00 (CMOS avanzado): datasheet de TI SCAS524G (4.1, 4.2, 4.4 a 4.6 y la
+# figura 5-1). Columnas del SNx4 (-40 a 85 C). Transcrita a mano y CONTRASTADA
+# con el PDF (doc/refs/logica/sn74ac00.pdf) el 03-12-2026.
+# VIH: en 4.2, la columna del SN74 da 1,15 V a 4,5 V y 1,85 V a 5,5 V, por
+# debajo del VIL de las mismas filas (1,35 y 1,65): errata. Se toman los de la
+# columna del SN54, 3,15 y 3,85 V, que son el 0,7 VCC de las demas familias.
+# «Inputs accept voltages to 6V» (portada) es la VCC maxima: VI recomendada es
+# 0..VCC y su maximo absoluto, VCC + 0,5 V. No tolera.
+# tpd: tPLH y tPHL por separado (4.5 y 4.6). CL = 50 pF, RL = 500.
+documento SCAS524G
+revision G 2025-04
+familia AC
+tecnologia CMOS
+vcc 2 5 6
+umbral 3 2.1 0.9
+umbral 4.5 3.15 1.35
+umbral 5.5 3.85 1.65
+vi 0 VCC
+ii 5.5 1u
+baja 3 12m 0.44
+baja 4.5 24m 0.44
+baja 5.5 24m 0.44
+alta 3 -12m 2.46
+alta 4.5 -24m 3.76
+alta 5.5 -24m 4.76
+tpd 3.3 50p 7n 10n 5.5n 8.5n
+tpd 5 50p 6n 8.5n 4.5n 7n
