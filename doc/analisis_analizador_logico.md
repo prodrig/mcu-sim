@@ -538,7 +538,11 @@ recibe **cada cambio** por el protocolo. En `mcu-sim` y en `mcu-sim-gui`:
   picosegundo; los observables, con un periodo de muestreo de diferencia como
   mucho —el VCD y la captura los miran en el mismo instante desde dos
   procesos, y el orden de los deltas decide si ven ya el valor nuevo—. Y en
-  marcha, el reemplazo y el apagado, lo que no vale, los huecos con una cola
+  marcha, el reemplazo y el apagado, lo que no vale (desde el 11-12-2026, C3
+  lo manda a 0,5 ms de una simulación de 6, no a 1 de 3: en Ubuntu 26.04, con
+  la máquina cargada, el `T_ESTADO` que lo dispara se leyó tarde y tres de los
+  cuatro llegaron con la simulación ya acabada, cuando ya no se aplica nada;
+  reproducido aquí con la CPU ocupada), los huecos con una cola
   de 4 registros y la captura completa con la misma cola, sin que falte un
   flanco. `make ondas` (49) prueba la banda muerta en el VCD; en
   `mcu-sim-gui`, `prueba_sesion` G7 (los mensajes contra un modelo falso) y

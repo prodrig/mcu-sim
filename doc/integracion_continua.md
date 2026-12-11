@@ -575,7 +575,7 @@ En el trabajo Intel ya no se usa Homebrew:
 
 | Lo que daba Homebrew | Lo que hay ahora en Intel |
 | :--- | :--- |
-| SystemC 3.0.x, dinámica | **SystemC 3.0.3 estática**, con `ci/construye_systemc.sh` y en la caché; la misma versión que Homebrew da en Apple Silicon, así que entre los dos Mac solo cambia de dónde sale. No la 2.3.4: con QuickThreads no enlaza en Mach-O (§4.1). `SYSTEMC_HOME` queda en el entorno del trabajo |
+| SystemC 3.0.x, dinámica | **SystemC 3.0.3 estática**, con `ci/construye_systemc.sh` y en la caché; la misma versión que Homebrew da en Apple Silicon, así que entre los dos Mac solo cambia de dónde sale. No la 2.3.4: con QuickThreads no enlaza en Mach-O (§4.1). `SYSTEMC_HOME` queda en el entorno del trabajo. **Y en macOS el `Makefile` enlaza con `-Wl,-U,___sanitizer_start_switch_fiber` y `..._finish_...`**: la 3.x llama a esas dos funciones de AddressSanitizer solo si existen (un `weakref`), la biblioteca dinámica lleva el permiso dentro y la estática se lo pasa a quien enlaza —el CMake de SystemC lo pone como `INTERFACE`—. Sin él, el primer intento acabó en `Undefined symbols` en todas las suites |
 | `gtimeout` (coreutils) | **`ci/limita.pl`**, con el Perl de macOS: mismo plazo, mismo código 124, y mata al grupo de procesos entero |
 | `gstdbuf` (coreutils) | Nada: `ci/pasa_suites.sh` avisa de que el log puede salir desordenado si algo falla |
 | socat | Nada: `interop.py` se salta I9 e I11 si no está; Linux y Apple Silicon los siguen pasando |

@@ -194,9 +194,19 @@ else ifeq ($(PLATAFORMA),macos)
   EXE          :=
   LIBS_SO      := -lpthread
   DEF_SO       :=
-  LDEXTRA      :=
-  LIBDIRS      := $(SYSTEMC_HOME)/lib $(SYSTEMC_HOME)/lib-macosx64 \
-                  $(SYSTEMC_HOME)/lib-macosarm64
+  # SystemC 3.x con QuickThreads llama a las funciones de AddressSanitizer
+  # (`__sanitizer_start/finish_switch_fiber`) solo si existen, con un
+  # `weakref`. Mach-O no lo resuelve solo: la biblioteca DINAMICA de Homebrew
+  # ya lleva el permiso dentro, pero la ESTATICA -la que el CI construye en
+  # Intel desde diciembre de 2026- se lo pasa a quien enlaza, y sin el el
+  # enlazado muere con "Undefined symbols ___sanitizer_...". Es lo que pone
+  # el CMake de SystemC como INTERFACE (src/CMakeLists.txt, `if (APPLE)`).
+  # Con la dinamica no estorba: permite que falten, no las pide.
+  LDEXTRA      := -Wl,-U,___sanitizer_start_switch_fiber \
+                  -Wl,-U,___sanitizer_finish_switch_fiber
+  # Solo las que existen: ld de Apple avisa de cada -L que no esta
+  LIBDIRS      := $(wildcard $(SYSTEMC_HOME)/lib $(SYSTEMC_HOME)/lib-macosx64 \
+                  $(SYSTEMC_HOME)/lib-macosarm64)
   RPATH        := $(foreach d,$(LIBDIRS),-Wl,-rpath,$(d))
   BORRA        := rm -rf $(B)
 else

@@ -286,27 +286,39 @@ def main():
 
     # ------------------------------------------------------------------------
     grupo("C3 Lo que no vale se rechaza, y sigue la anterior")
-    estado_c3 = {"fase": 0}
+    # Los cuatro malos salen en el T_ESTADO de 0.5 ms y la simulacion dura 6:
+    # 2.5 s de reloj de margen para que lleguen antes del final. Con 3 ms y a
+    # partir de 1 ms, el 2026-12-11 en Ubuntu 26.04 solo llego el primer
+    # rechazo: el T_ESTADO se leyo tarde -la maquina iba cargada-, los otros
+    # tres llegaron con la simulacion ya acabada, y lo que llega despues del
+    # final no se aplica (a proposito). El instante en que salieron y el del
+    # ultimo T_ESTADO van en el mensaje, para que un fallo diga si fue eso.
+    estado_c3 = {"fase": 0, "t_malos": None, "t_ultimo": 0}
 
     def c3(v, t):
+        estado_c3["t_ultimo"] = t
         if estado_c3["fase"] == 0:
             captura(v, 1, ["qa"])
             estado_c3["fase"] = 1
-        elif estado_c3["fase"] == 1 and t >= 1000000:
+        elif estado_c3["fase"] == 1 and t >= 500000:
             captura(v, 2, ["qa", "nada"])
             captura(v, 3, ["qa"], modo=5)
             v.manda(ventana.T_CAPTURA, b"\x01\x02")
             captura(v, 4, ["LD1.brillo"])
             estado_c3["fase"] = 2
-    cam, avs, f, rc, out = sesion(sim, [DEMO, "--ms=3"], en_marcha=c3, ritmo=ventana.RIT_REAL,
+            estado_c3["t_malos"] = t
+    cam, avs, f, rc, out = sesion(sim, [DEMO, "--ms=6"], en_marcha=c3, ritmo=ventana.RIT_REAL,
                                   factor=0.002)
     textos = [x[3] for x in avs if x[0] == N_AVISO]
+    cuando = "" if all(any(d in x for x in textos) for d in ("T_CAPTURA 3", "de 2 bytes", "brillo")) else \
+        " (salieron con t = %s ns; ultimo T_ESTADO, %d ns)" % (estado_c3["t_malos"], estado_c3["t_ultimo"])
     for debe, que in (("T_CAPTURA 2 rechazada: T_CAPTURA nada: no es un nodo de la placa", "una sonda que no existe"),
                       ("T_CAPTURA 3 rechazada: el modo 5 no existe", "un modo que no existe"),
                       ("T_CAPTURA de 2 bytes, sin cabecera", "un T_CAPTURA sin cabecera"),
                       ("la pieza LD1 no deja ver 'brillo'", "un observable que la pieza no tiene")):
-        check(any(debe in x for x in textos), "%s: %s" % (que, debe))
-    check(cam and all(c[4] == 1 for c in cam) and max(c[1] for c in cam) > 2 * 10 ** 9,
+        hay = any(debe in x for x in textos)
+        check(hay, "%s: %s%s" % (que, debe, "" if hay else cuando))
+    check(cam and all(c[4] == 1 for c in cam) and max(c[1] for c in cam) > 5 * 10 ** 9,
           "y la 1 sigue hasta el final (%.2f ms)" % (max([c[1] for c in cam] or [0]) / 1e9))
 
     # ------------------------------------------------------------------------
