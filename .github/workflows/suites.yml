@@ -567,9 +567,11 @@ jobs:
           - os: macos-26
             arq: Apple Silicon
             etiqueta: arm64
+            systemc: homebrew
           - os: macos-26-intel
             arq: Intel
             etiqueta: x86_64
+            systemc: fuente
     steps:
       - uses: actions/checkout@v5
 
@@ -597,6 +599,7 @@ jobs:
       # toca verif/invariantes.txt: se averigua por que. Vease I-24.
       # ---------------------------------------------------------------------
       - name: SystemC desde Homebrew
+        if: matrix.systemc == 'homebrew'
         # `coreutils` no es capricho: macOS NO trae `timeout` ni `stdbuf`
         # -son de GNU- y ci/pasa_suites.sh los necesita para ponerle
         # presupuesto a cada suite y para que el log salga en orden. Llegan
@@ -612,6 +615,51 @@ jobs:
             python3 -m pip install --user pyserial
           python3 -c "import serial; print('pySerial', serial.VERSION)"
 
+      # ---------------------------------------------------------------------
+      # macOS INTEL: SIN HOMEBREW. Desde septiembre de 2026 Homebrew trata
+      # x86_64 como plataforma de tercera y no publica paquetes hechos de lo
+      # que se actualiza. El 2026-12-11 (etiqueta v0.8.0), `brew install
+      # systemc coreutils socat` compilo desde las fuentes CMake (34 min),
+      # OpenSSL (10 min), SystemC, coreutils y socat: 57 minutos de los 90 del
+      # trabajo, y GitHub lo corto con las suites en testc3. No era el codigo.
+      #
+      # Aqui, lo que no depende de Homebrew:
+      #   - SystemC 3.0.3 ESTATICA con ci/construye_systemc.sh, la receta de
+      #     Windows y del paquete de Linux, en la cache. La 3.0.3 y no la
+      #     2.3.4: es la que trae Homebrew en Apple Silicon -una sola variable
+      #     de diferencia con el otro Mac: Homebrew o la fuente-, y la 2.3.4
+      #     con QuickThreads no enlaza en Mach-O (un `weakref`; compilacion.md
+      #     8). Con QuickThreads, como Homebrew: NUNCA pthreads (vease arriba).
+      #     El CMake es el que trae el runner. SYSTEMC_HOME va al entorno, y
+      #     todos los `make` de abajo lo cogen (`?=` en el Makefile).
+      #   - sin coreutils: el presupuesto de cada suite lo pone ci/limita.pl
+      #     (Perl, que viene con macOS); sin `stdbuf`, que no tiene sustituto.
+      #   - sin socat: interop.py se salta sus grupos (I9, I11) si no esta, y
+      #     Linux y Apple Silicon los siguen pasando.
+      #   - pySerial y psutil, de pip, como en Apple Silicon.
+      # Y el ejecutable lleva SystemC dentro: el paquete Intel no pide
+      # Homebrew a quien se lo baje, que tampoco lo tendria.
+      # ---------------------------------------------------------------------
+      - name: Cache de SystemC estatica (macOS Intel)
+        if: matrix.systemc == 'fuente'
+        id: cache-systemc
+        uses: actions/cache@v5
+        with:
+          path: ${{ github.workspace }}/systemc
+          key: systemc-3.0.3-cxx17-macos-x86_64-estatica-v1
+
+      - name: SystemC desde la fuente, sin Homebrew (macOS Intel)
+        if: matrix.systemc == 'fuente'
+        env:
+          SYSTEMC_VER: "3.0.3"     # la de Homebrew en Apple Silicon
+        run: |
+          cmake --version | head -1
+          sh ci/construye_systemc.sh "$GITHUB_WORKSPACE/systemc"
+          echo "SYSTEMC_HOME=$GITHUB_WORKSPACE/systemc" >> "$GITHUB_ENV"
+          python3 -m pip install --break-system-packages pyserial ||
+            python3 -m pip install --user pyserial
+          python3 -c "import serial; print('pySerial', serial.VERSION)"
+
       # `make plataforma` es el primer paso que compilacion.md manda dar
       # cuando algo no cuadra. Que lo de el CI vale por dos: comprueba la
       # deteccion automatica de SYSTEMC_HOME y deja en el log que se detecto.
@@ -620,7 +668,8 @@ jobs:
         run: make -f Makefile.mcu-sim plataforma
 
       # SIN pasar SYSTEMC_HOME, a proposito: aqui se ejerce la deteccion
-      # automatica, que es la que se encuentra un alumno.
+      # automatica, que es la que se encuentra un alumno. En Intel, el que
+      # dejo en el entorno el paso de SystemC desde la fuente.
       - name: Las suites (las tres de siempre, testserie, testgui, testp4, teste4, testf3, testrv, testc3, testc6, test430, testg2, testf5, testfr2, testfr4, testfr2311, testfr2355 y testfr2476)
         env:
           SUITES_PRESUPUESTO: 1500
@@ -664,6 +713,10 @@ jobs:
         working-directory: src
         run: |
           otool -L build/mcu-sim
+          if [ "${{ matrix.systemc }}" = fuente ] && otool -L build/mcu-sim | grep -q libsystemc; then
+            echo "  [FALLO] en Intel SystemC tenia que ir dentro (estatica)"
+            exit 1
+          fi
           ./build/mcu-sim --help > /dev/null
           echo "  [OK  ] el ejecutable arranca"
 
@@ -718,6 +771,12 @@ jobs:
           ( cd paquete && ./mcu-sim placas/nucleo_y_shield.xml --ms=10 ) > prueba_paquete.log 2>&1 ||
             { cat prueba_paquete.log; exit 1; }
           echo "  [OK  ] el paquete trae las placas, sus dibujos y los firmwares, y se usa desde su carpeta"
+          # En Intel SystemC va DENTRO del binario (estatica): su licencia, al
+          # lado, como en el paquete de Linux (Apache-2.0, seccion 4)
+          if [ "${{ matrix.systemc }}" = fuente ]; then
+            cp "$GITHUB_WORKSPACE/systemc/LICENSE" paquete/LICENSE-SystemC.txt
+            cp "$GITHUB_WORKSPACE/systemc/NOTICE"  paquete/NOTICE-SystemC.txt
+          fi
           tar czf mcu-sim-macos-${{ matrix.etiqueta }}.tar.gz -C paquete .
           tar tzvf mcu-sim-macos-${{ matrix.etiqueta }}.tar.gz
 

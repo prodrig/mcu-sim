@@ -36,7 +36,8 @@ texto íntegro.
 | :--- | :--- | :--- |
 | **Windows** | **Sí**, enlazada estáticamente | `LICENSE-SystemC.txt` y `NOTICE-SystemC.txt` |
 | **Linux** | **Sí**, enlazada estáticamente | `LICENSE-SystemC.txt` y `NOTICE-SystemC.txt` |
-| **macOS** | **No**: el alumno la instala con `brew install systemc` | Nada: no se redistribuye |
+| **macOS, Apple Silicon** | **No**: el alumno la instala con `brew install systemc` | Nada: no se redistribuye |
+| **macOS, Intel** (desde la 0.8.0) | **Sí**, enlazada estáticamente: Homebrew ya no da paquetes hechos para Intel | `LICENSE-SystemC.txt` y `NOTICE-SystemC.txt` |
 
 La sección 4 de la Apache-2.0 se aplica a distribuir «in Source **or Object**
 form», así que un ejecutable con la biblioteca dentro tiene que llevar copia de

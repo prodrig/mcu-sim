@@ -22,7 +22,7 @@ Instruments. `./mcu-sim --help` los lista.
 | Windows 10 u 11, 64 bits | `mcu-sim-windows-x86_64.zip` | **No** |
 | Linux x86-64, Ubuntu 22.04 o posterior | `mcu-sim-linux-x86_64.tar.gz` | **No** |
 | Mac con Apple Silicon (M1…M4) | `mcu-sim-macos-arm64.tar.gz` | **Sí**: `brew install systemc` |
-| Mac con Intel | `mcu-sim-macos-x86_64.tar.gz` | **Sí**: `brew install systemc` |
+| Mac con Intel | `mcu-sim-macos-x86_64.tar.gz` | **No** desde la 0.8.0: lleva SystemC dentro (Homebrew ya no da paquetes hechos para Intel) |
 
 Si no sabes qué Mac tienes, `uname -m` responde `arm64` o `x86_64`.
 
@@ -93,7 +93,9 @@ dentro, a propósito: es la plataforma donde instalarla es trivial, y así el
 paquete pesa poco y la biblioteca te llega de Accellera con su licencia, no
 reempaquetada por nosotros.
 
-Si no tienes Homebrew, está en https://brew.sh.
+Si no tienes Homebrew, está en https://brew.sh. Con un Mac Intel no hace
+falta: su paquete lleva SystemC dentro, con su licencia al lado
+(`LICENSE-SystemC.txt` y `NOTICE-SystemC.txt`).
 
 ### 4.2 Descomprimir
 

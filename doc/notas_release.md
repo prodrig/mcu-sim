@@ -10,7 +10,7 @@ No salen del portátil de nadie.
 | Windows 10/11 x64 | `mcu-sim-windows-x86_64.zip` | **No** |
 | Linux x86-64, Ubuntu 22.04 o posterior | `mcu-sim-linux-x86_64.tar.gz` | **No** |
 | Mac Apple Silicon | `mcu-sim-macos-arm64.tar.gz` | **Sí**: `brew install systemc` |
-| Mac Intel | `mcu-sim-macos-x86_64.tar.gz` | **Sí**: `brew install systemc` |
+| Mac Intel | `mcu-sim-macos-x86_64.tar.gz` | **No**: lleva SystemC dentro |
 
 **Antes de nada, dos avisos que te van a pasar:**
 

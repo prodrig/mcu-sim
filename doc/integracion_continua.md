@@ -45,7 +45,7 @@ todas partes— y `verif/invariantes.txt` la otra —el mismo resultado—.
 | :--- | :--- | :--- | :--- |
 | `rapidas` | Ubuntu | no hace falta | `red`, `macros-win`, `hash`, `cryp`, `vectores`, `serie`, `rfc2217` y `gui-proto`. Menos de un minuto; evita encender cuatro máquinas por una errata. Es el único que clona **también `mcu-sim-gui`**, para comparar las cabeceras que los dos comparten por copia (`protocolo.h` y `proto_io.h`): con su rama del mismo nombre si existe —`cnc` con `cnc`—, y si no, con la principal; así que un cambio del protocolo se sube **primero allí** |
 | `linux` | `ubuntu-22.04`, `ubuntu-24.04` y `ubuntu-26.04` | `apt install libsystemc-dev` (2.3.3, 2.3.4 y 3.0.2) | Verifica **la vía que documenta `compilacion.md` §4**. Si el paquete desaparece de Ubuntu, quiero enterarme aquí y no en el portátil de un alumno. Y, como es el que tiene a mano las herramientas de fuera, pasa además las pruebas contra ellas (abajo) |
-| `macos` | `macos-26` y `macos-26-intel` | compilada, en caché | **La plataforma que nadie ha ejecutado nunca.** Las dos arquitecturas, porque el `Makefile` tiene una rama para cada una y una rama que nadie ejecuta no está verificada |
+| `macos` | `macos-26` y `macos-26-intel` | de Homebrew en Apple Silicon; compilada (3.0.3, estática) y en caché en Intel (§9) | **La plataforma que nadie ha ejecutado nunca.** Las dos arquitecturas, porque el `Makefile` tiene una rama para cada una y una rama que nadie ejecuta no está verificada |
 | `windows` | `windows-latest` + MSYS2 UCRT64 | compilada, en caché | Las suites **y** que `mcu-sim.exe` no arrastre ninguna DLL de MinGW, que es lo de §5.6 |
 
 `macos` y `windows` pasan además `make red gui-proto`: la capa de red es lo
@@ -519,6 +519,7 @@ CI no podía investigar su propio fallo más caro.
 
 En macOS hace falta `brew install coreutils`, porque BSD no trae ni `timeout` ni
 `stdbuf`; llegan como `gtimeout` y `gstdbuf` y el script busca los dos nombres.
+Sin coreutils —macOS Intel, desde §9—, el presupuesto lo pone `ci/limita.pl`.
 Si no encuentra ninguno **lo dice en voz alta y sigue sin presupuesto**: una
 protección que se desactiva en silencio es peor que no tenerla.
 
@@ -557,3 +558,31 @@ git push origin v0.2.0
 
 `mcu-sim-gui` lleva la misma etiqueta a la vez: los dos se publican juntos y
 el número dice que van juntos.
+
+## 9. macOS Intel sin Homebrew, desde el 11 de diciembre de 2026
+
+La ejecución de la etiqueta `v0.8.0` falló **solo en macOS Intel**, y no por
+el código. Desde septiembre de 2026 Homebrew trata macOS x86_64 como
+plataforma de tercera: no publica paquetes hechos (*bottles*) de lo que se
+actualiza, y lo avisa en el log. `brew install systemc coreutils socat`
+compiló desde las fuentes CMake 4.5.1 (34 min, por ser dependencia de
+`systemc`), OpenSSL 4.1.1 (10 min, por `coreutils` y `socat`), SystemC,
+coreutils y socat: **57 de los 90 minutos** del trabajo. Las suites, que iban
+bien, se quedaron en `testc3` cuando GitHub cortó. Es lo mismo que le pasó el
+día anterior a `mcu-sim-gui` con `brew install qt`.
+
+En el trabajo Intel ya no se usa Homebrew:
+
+| Lo que daba Homebrew | Lo que hay ahora en Intel |
+| :--- | :--- |
+| SystemC 3.0.x, dinámica | **SystemC 3.0.3 estática**, con `ci/construye_systemc.sh` y en la caché; la misma versión que Homebrew da en Apple Silicon, así que entre los dos Mac solo cambia de dónde sale. No la 2.3.4: con QuickThreads no enlaza en Mach-O (§4.1). `SYSTEMC_HOME` queda en el entorno del trabajo |
+| `gtimeout` (coreutils) | **`ci/limita.pl`**, con el Perl de macOS: mismo plazo, mismo código 124, y mata al grupo de procesos entero |
+| `gstdbuf` (coreutils) | Nada: `ci/pasa_suites.sh` avisa de que el log puede salir desordenado si algo falla |
+| socat | Nada: `interop.py` se salta I9 e I11 si no está; Linux y Apple Silicon los siguen pasando |
+
+Y una consecuencia buena: el paquete `mcu-sim-macos-x86_64.tar.gz` lleva
+SystemC **dentro** —el CI comprueba con `otool -L` que no pide `libsystemc`—,
+con su `LICENSE` y su `NOTICE` al lado, como el de Linux. Quien tenga un Mac
+Intel ya no necesita Homebrew, que tampoco le serviría.
+
+Apple Silicon sigue con Homebrew, que es lo que documenta `compilacion.md` §4.

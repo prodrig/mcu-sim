@@ -106,8 +106,8 @@ catálogo de fallos por síntoma, que es la parte que ahorra tardes.
 **Y si no quieres compilar nada**, hay ejecutables publicados en *Releases* para
 Windows, Linux y los dos macOS, construidos por la integración continua y
 publicados **solo si en su plataforma pasaron todas las suites y sus
-invariantes coincidieron al picosegundo**. Qué descargar, qué instalar —en macOS,
-un `brew install systemc`— y cómo convencer a Gatekeeper: **`doc/ejecutables.md`**.
+invariantes coincidieron al picosegundo**. Qué descargar, qué instalar —en un Mac
+Apple Silicon, un `brew install systemc`; en uno Intel, nada— y cómo convencer a Gatekeeper: **`doc/ejecutables.md`**.
 
 No hace falta ningún compilador cruzado —ni de ARM, ni de RISC-V, ni de
 MSP430—: los firmwares que usan las pruebas **vienen en el repositorio**.
@@ -268,6 +268,12 @@ Ubuntu 22.04, la 2.3.4 de Ubuntu 24.04 y Windows, y la 3.0.2 de Ubuntu 26.04 y
 Homebrew—, dos compiladores y tres sistemas operativos. No salió gratis: en
 noviembre de 2026 hubo que pasar a enteros los cálculos de tiempo que daban
 otra cifra con la 3.0.2 (I-55 e I-56 de `doc/todo.md`).
+
+**macOS Intel, sin Homebrew** desde el 11 de diciembre de 2026: Homebrew ya no
+da paquetes hechos para x86_64 y `brew install` compilaba CMake y OpenSSL
+hasta comerse el tiempo del trabajo. En Intel el CI construye SystemC 3.0.3
+estática y su paquete la lleva dentro: no hay que instalar nada
+(`doc/integracion_continua.md` §9, `doc/ejecutables.md`).
 
 La contraparte gráfica vive en un repositorio aparte, **`mcu-sim-gui`** (Qt 6),
 y se comunica con éste por un socket. Con ella va **`mcu-sim-build`**, que

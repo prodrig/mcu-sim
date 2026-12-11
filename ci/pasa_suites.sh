@@ -37,7 +37,8 @@
 #
 # EN macOS NO EXISTEN `timeout` NI `stdbuf`: son de GNU coreutils y BSD no los
 # trae. Con `brew install coreutils` llegan como `gtimeout` y `gstdbuf`, y por
-# eso aqui se buscan los dos nombres. Si no esta ninguno se dice EN VOZ ALTA y
+# eso aqui se buscan los dos nombres. Sin coreutils, el presupuesto lo pone
+# ci/limita.pl, con el Perl de macOS; `stdbuf` no tiene sustituto. Si no esta ninguno se dice EN VOZ ALTA y
 # se sigue sin presupuesto, que es peor pero honesto: una proteccion que se
 # desactiva en silencio es peor que no tenerla.
 #
@@ -52,6 +53,13 @@ presupuesto="${SUITES_PRESUPUESTO:-600}"
 
 if   command -v timeout  >/dev/null 2>&1; then LIMITA="timeout $presupuesto"
 elif command -v gtimeout >/dev/null 2>&1; then LIMITA="gtimeout $presupuesto"
+# Sin coreutils -macOS Intel en el CI desde diciembre de 2026, que Homebrew ya
+# no da hecho para x86_64-, el de Perl, que si viene con macOS: mismo plazo,
+# mismo 124, y mata al grupo entero (make y la suite). Ruta relativa a src/,
+# que es donde se esta (el `cd` de arriba)
+elif command -v perl >/dev/null 2>&1 && [ -f ../ci/limita.pl ]; then
+    LIMITA="perl ../ci/limita.pl $presupuesto"
+    echo "  [suites] sin timeout ni gtimeout: el presupuesto lo pone ci/limita.pl"
 else
     LIMITA=""
     echo "  [suites] AVISO: no hay timeout ni gtimeout; SIN presupuesto" >&2
