@@ -189,7 +189,19 @@ jobs:
         # (el ultimo paso): pySerial de la distribucion, que es la 3.5 en las
         # dos Ubuntu, y socat, que es la receta del 7.4 del analisis.
         run: |
-          sudo apt-get update
+          # Los repositorios de terceros que trae la imagen del runner no
+          # hacen falta, y alguno puede romper `apt-get update` entero: el
+          # 2026-12-13 el de Microsoft (packages.microsoft.com) contestaba 403
+          # y "is no longer signed", y la etiqueta v0.8.0 fallo aqui sin
+          # compilar nada. Si falla, se apartan y se repite: solo Ubuntu.
+          if ! sudo apt-get update; then
+            echo "  [aviso] apt-get update fallo; sin los repositorios de terceros:"
+            ls /etc/apt/sources.list.d/
+            sudo mkdir -p /etc/apt/apartados
+            sudo find /etc/apt/sources.list.d -maxdepth 1 -type f ! -name 'ubuntu*' \
+                 -exec mv -v {} /etc/apt/apartados/ \;
+            sudo apt-get update
+          fi
           sudo apt-get install -y libsystemc-dev python3-serial python3-venv socat
           dpkg -l libsystemc-dev python3-serial python3-venv socat | tail -4
 

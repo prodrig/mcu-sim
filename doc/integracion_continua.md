@@ -586,3 +586,15 @@ con su `LICENSE` y su `NOTICE` al lado, como el de Linux. Quien tenga un Mac
 Intel ya no necesita Homebrew, que tampoco le serviría.
 
 Apple Silicon sigue con Homebrew, que es lo que documenta `compilacion.md` §4.
+
+## 10. `apt-get update` sin los repositorios de terceros
+
+El 13 de diciembre de 2026 la etiqueta `v0.8.0` falló en Ubuntu 24.04 antes de
+compilar nada: la imagen del runner trae el repositorio de Microsoft
+(`packages.microsoft.com`), que contestó `403 Forbidden` y *is no longer
+signed*, y con eso `apt-get update` sale con 100 aunque los de Ubuntu vayan
+bien. No hace falta nada de ese repositorio. Desde entonces, si `apt-get
+update` falla, el paso aparta a `/etc/apt/apartados/` todo lo de
+`/etc/apt/sources.list.d/` que no sea de Ubuntu y lo repite; si los de
+Ubuntu también fallan, sigue fallando, como debe. Lo mismo en el CI de
+`mcu-sim-gui`.
