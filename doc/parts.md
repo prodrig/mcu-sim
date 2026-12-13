@@ -2335,6 +2335,18 @@ servo. Y `placas/nucleo_f446re_servo.xml` la cablea a una Nucleo —el `PWM` a
 D5, PB4, el TIM3; el `VCC` a su `+5V`— con un KY-040 que lo mueve 5 grados por
 clic y la pantalla TFT de pie, con `verif/fw/servo_demo`.
 
+`placas/servo_hs422.xml` es su hermano grande, el **Hitec HS-422**: la misma
+pieza con las cifras de Hitec [«HS-422 General Specification» v2.2; la ficha
+de hitecrcd.com] —de 4,8 a 6 V (`v_min`, `v_max`), `velocidad="0.21@4.8
+0.16@6"`, de −60 a +60 grados con pulsos de 0,9 a 2,1 ms, banda muerta de 8
+µs, analógico, y 8, 155 y 625 mA en reposo, en marcha y bloqueado a 5 V, en
+línea recta entre los de 4,8 y 6 V—, aspa en cruz y cuerpo negro. El par
+(3,3 a 4,1 kg·cm) no entra: el modelo no lleva carga mecánica. Su dibujo,
+`servo_hs422.svg`, tiene el cuerpo a su tamaño —40,6 × 19,8 mm, orejas de
+53,4 mm— y solo la variante negra, la del HS-422: la placa fija
+`color="negro"`. Las aspas son las del SG90, un 25 % más largas, con todas
+sus variantes.
+
 ### 4.13 Las piezas de la BOOSTXL-EDUMKII
 
 Las cuatro que trajo la placa educativa de TI (fase T3 del MSP432,

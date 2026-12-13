@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- =========================================================================
+     PLACA CON UN SERVO HS-422, sin MCU
+
+     Un servo de tamano estandar, el Hitec HS-422 «Deluxe Standard»
+     [Hitec RCD, «HS-422 General Specification» v2.2, y la ficha del
+     producto en hitecrcd.com], visto desde arriba, negro, con un aspa en
+     cruz en el eje. Es el hermano grande del SG90 (placas/servo_sg90.xml):
+     la misma pieza Servo con las cifras del HS-422. Debajo, el conector de
+     3 pines, acodado, a la izquierda de la placa; de arriba abajo:
+
+         P1.VCC   la alimentacion del servo: de 4,8 a 6 V
+         P1.GND   la masa
+         P1.PWM   la senal: un pulso cada 20 ms. Su anchura es el angulo:
+                  0,9 ms, -60 grados; 1,5 ms, el centro; 2,1 ms, +60 grados
+                  -10 us por grado, «45 grados por cada 400 us» en la ficha
+                  vieja-, a la derecha al alargarse. Pide de 3 a 5 V de
+                  pico: vale con 3,3 V, como la de un STM32
+
+     LO QUE DICE HITEC, y donde va:
+
+         tension              4,8 a 6 V          v_min="4.8" v_max="6"
+         velocidad sin carga  0,21 s/60 a 4,8 V  velocidad="0.21@4.8 0.16@6"
+                              0,16 s/60 a 6 V
+         recorrido            +-60 grados con    angulo_min/max, pulso_min/max_ms
+                              900..2100 us
+         en reposo            8 mA (4,8 V)       i_reposo_ma="8"
+         en marcha sin carga  150 mA (4,8 V),    i_marcha_ma="155", a 5 V
+                              180 mA (6 V)
+         bloqueado            600 mA (4,8 V),    i_bloqueo_ma="625", a 5 V
+                              750 mA (6 V)
+         banda muerta         8 us (la ficha del producto; 5 en la v2.2)
+         circuito             analogico          sin_senal="suelta"
+         par                  3,3 kg cm (4,8 V), 4,1 (6 V): el modelo no
+                              lleva carga mecanica, no se usa
+         tamano               40,6 x 19,8 x 36,6 mm, 45,5 g: el dibujo
+
+     Las corrientes de la pieza son a 5 V: las de 4,8 y 6 V, en linea recta.
+
+     EL SERVO, SERVO (`./build/mcu-sim --help Servo`): va hacia el angulo que
+     pide el pulso a 0,20 s cada 60 grados con 5 V -mas despacio si la
+     tension se hunde, y por debajo de 4,8 V no se mueve-. Al arrancar, el
+     eje esta donde se quedo la ultima vez: en un angulo cualquiera entre
+     -60 y +60, distinto en cada simulacion. El primer pulso lo lleva a su
+     sitio. Si deja de llegar senal, suelta el motor -es analogico- y se
+     queda donde esta. Por encima de 6 V lo avisa. El mando `bloquear` le
+     sujeta el eje: 625 mA. Como el SG90, se alimenta de un rail de 5 V que
+     aguante eso, no de un pin del MCU.
+
+     EN LA VENTANA: el aspa gira con el angulo, a la derecha los positivos;
+     la pala de la marca roja apunta arriba en el 0. El aspa es un parametro
+     del servo -aspa="disco", aspa="seis"...- y el dibujo lleva todas. El
+     cuerpo es negro, el del HS-422, y es el unico que hay en el dibujo: el
+     color se queda en "negro".
+
+     Sola, la placa no hace nada -no lleva chip-; se valida igual:
+
+         ./build/mcu-sim placas/servo_hs422.xml --valida
+     ========================================================================= -->
+<placa nombre="servo-hs422">
+  <!-- El conector de tres pines, vertical, con VCC arriba -->
+  <componente tipo="Conector" id="P1" filas="3" columnas="1" acodado="si"
+              nombres="VCC GND PWM"/>
+
+  <!-- El servo: el HS-422, de -60 a +60 grados con pulsos de 0,9 a 2,1 ms
+       cada 20 ms; aspa en cruz y cuerpo negro -->
+  <componente tipo="Servo" id="SERVO" periodo_ms="20"
+              angulo_min="-60" angulo_max="60"
+              pulso_min_ms="0.9" pulso_max_ms="2.1"
+              velocidad="0.21@4.8 0.16@6" v_min="4.8" v_max="6"
+              banda_muerta_us="8" sin_senal="suelta"
+              i_reposo_ma="8" i_marcha_ma="155" i_bloqueo_ma="625"
+              aspa="cuatro" color="negro">
+    <pin nombre="vcc" nodo="P1.VCC"/>
+    <pin nombre="gnd" nodo="P1.GND"/>
+    <pin nombre="pwm" nodo="P1.PWM"/>
+  </componente>
+</placa>

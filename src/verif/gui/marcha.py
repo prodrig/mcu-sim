@@ -37,7 +37,8 @@
 #       en su imagen; las lecturas por SDA -RDDPM, RDDMADCTL, RDDCOLMOD,
 #       RDDIM, RDID1-3, RDDST y RAMRD-; y las órdenes que se pierden por
 #       llegar antes de 5 ms tras el reset.
-#   M8  EL SERVO (`placas/servo_sg90.xml` y la pieza Servo), con
+#   M8  EL SERVO (`placas/servo_sg90.xml`, `placas/servo_hs422.xml` -que se
+#       valida con su dibujo negro- y la pieza Servo), con
 #       `verif/fw/servo_prueba` en una Nucleo y cuatro servos en la misma señal
 #       y en su +5V: dos iguales con la misma `semilla` -empiezan en el mismo
 #       ángulo, el mismo en todas partes-, uno con dos puntos de velocidad y
@@ -598,6 +599,13 @@ def m8_servo(sim, cp):
           in out and "dibujo: servo_sg90.svg (16 kB, SERVO.aspa cuatro, SERVO.cuerpo azul)" in out,
           "placas/servo_sg90.xml se valida sin avisos, y su dibujo lleva las variantes de su "
           "servo: el aspa de cuatro palas y el cuerpo azul")
+    r = subprocess.run([sim, "placas/servo_hs422.xml", "--valida"], stdout=subprocess.PIPE,
+                       stderr=subprocess.STDOUT, timeout=60)
+    out = r.stdout.decode("utf-8", "replace")
+    check(r.returncode == 0 and "placa 'servo-hs422': SIN MCU, 2 componentes, 3 nodos, 0 avisos"
+          in out and "dibujo: servo_hs422.svg (17 kB, SERVO.aspa cuatro, SERVO.cuerpo negro)" in out,
+          "placas/servo_hs422.xml, el HS-422 con las cifras de Hitec, se valida sin avisos, y "
+          "su dibujo lleva el aspa en cruz y el cuerpo negro")
     cp("banco_servos.xml", BANCO_SERVOS)
     sis = cp("servos.xml", SISTEMA_SERVOS % (
         os.path.abspath("placas/nucleo_f446re.xml"),
