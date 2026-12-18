@@ -33,7 +33,16 @@ inline bool& verbose() {
 }
 
 // Un aviso por stderr, como `std::fprintf(stderr, ...)`, si `verbose()`.
-#if defined(__GNUC__) || defined(__clang__)
+//
+// El formato se comprueba contra el `printf` que de verdad se usa. En MinGW
+// (MSYS2 UCRT64), `format(printf)` es el de Microsoft, que no conoce `%zu`
+// ni `%lld`, y daba avisos falsos (-Wformat); pero se compila con
+// `__USE_MINGW_ANSI_STDIO=1`, y entonces `vfprintf` es el de MinGW, el de C99.
+// `__MINGW_PRINTF_FORMAT` es justo ese: `gnu_printf` con el de MinGW,
+// `ms_printf` sin el.
+#if defined(__MINGW32__) && defined(__MINGW_PRINTF_FORMAT)
+__attribute__((format(__MINGW_PRINTF_FORMAT, 1, 2)))
+#elif defined(__GNUC__) || defined(__clang__)
 __attribute__((format(printf, 1, 2)))
 #endif
 inline void avisa_consola(const char* fmt, ...) {

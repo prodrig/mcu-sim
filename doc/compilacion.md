@@ -395,6 +395,19 @@ Falta `-D__USE_MINGW_ANSI_STDIO=1`, que el Makefile pone solo cuando
 `PLATAFORMA=windows`. Comprueba con `make plataforma` que la detección ha
 acertado.
 
+El caso contrario es que imprima bien pero, al compilar, salgan avisos como
+`unknown conversion type character 'z' in format [-Wformat=]` y `too many
+arguments for format [-Wformat-extra-args]` (los daba `canal_host.h` con
+`avisa_consola`). Pasa cuando la comprobación del formato se hace contra el
+`printf` de Microsoft, que no conoce `%zu` ni `%lld`, aunque con
+`__USE_MINGW_ANSI_STDIO=1` el que se usa de verdad es el de MinGW. Por eso
+`avisa_consola` (`common/verbosidad.h`) se declara en MinGW con
+`format(__MINGW_PRINTF_FORMAT, ...)`, que es `gnu_printf` con el `printf` de
+MinGW, y no con `format(printf, ...)`. Una función nueva con formato tiene que
+declararse igual. No se arregla con `-Wno-format`, que también callaría los
+errores de formato de verdad. Con ese cambio, `top/sim_main.cpp` compila sin
+ningún aviso con el cruzado `x86_64-w64-mingw32-g++` 13 (2026-12-18).
+
 ### 5.6 «No se encuentra el punto de entrada `clock_gettime64`»
 
 *Arreglado en el Makefile; queda aquí porque el mensaje no se parece a su causa
