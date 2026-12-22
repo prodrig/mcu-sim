@@ -5,9 +5,9 @@ LEDs, FT232RL, SG90, KY-040 y TFT 128x160 con ST7735S por SPI3) con
 `idetest/practica2b/Debug/practica2b.elf`. Código: `090f69ca` más los cambios
 locales sin confirmar. Fecha: 22-12-2026.
 
-**Estado: hecha la fase 1 (ruta A)**, en la rama `mejoras_spi_i2c`; lo demás,
-sin empezar. Las cifras de «medido» salen de prototipos hechos en una copia
-aparte y desechables, salvo las del §5.1, que son del código definitivo.
+**Estado: hechas las fases 1 y 2 (rutas A y B)**, en la rama `mejoras_spi_i2c`;
+lo demás, sin empezar. Las cifras de «medido» salen de prototipos hechos en una copia
+aparte y desechables, salvo las de §5.1 y §5.2, que son del código definitivo.
 
 ---
 
@@ -35,7 +35,7 @@ que lo pida.
 | Ruta | Pierde detalle | Efecto | Esfuerzo (jornadas) | Veredicto |
 | :--- | :---: | :--- | ---: | :--- |
 | **A.** NVIC sin recorrer la lista | no | **43,0 → 20,2 s**, medido | 1-2 | **Hecha** (§5.1) |
-| **B.** Accesos a memoria sin el camino TLM completo | no | **20,2 → 12,3 s**, medido | 3-5 | **Hacer** |
+| **B.** Accesos a memoria sin el camino TLM completo | no | **20,2 → 12,3 s**, medido | 3-5 | **Hecha** (§5.2) |
 | **C.** Compilar con `-O3 -march=native` | no | -20 % en la práctica, nada en `tft_demo`, medido | 0,5 | Hacer, sin `-march` en lo que se publica |
 | **D.** SPI por bytes | sí, acotado | **12,3 → 5,3 s**; en `tft_demo`, **2,13 → 0,12 s**, medido (si se acepta que LD2, en SCK, no parpadee: §6.1) | 6-9 | **Hacer después** |
 | **E.** I2C por bytes | sí, acotado | como mucho la mitad, estimado | 6-9 | Aplazar |
@@ -278,7 +278,41 @@ cumple, y lo segundo se evita: el camino directo **llama al ART**, no lo salta.
 * usar un puntero por chip, no variables globales: hay sistemas con varios MCU;
 * decidir qué pasa con SRAM2, la CCM y los otros fabricantes.
 
-**Riesgo: medio.** Toca el camino que usa todo. **Esfuerzo: 3-5 jornadas.**
+**Hecha**, en tres *commits*:
+
+1. `core/cpu.h`: una transacción y su extensión, para siempre. Vale para todos
+   los Cortex-M4F.
+2. `common/tabla_ciclos.h`: el núcleo, la matriz, los puentes APB, la Flash del
+   F4 y todos los esclavos de bus, que son la base de los periféricos de **todas**
+   las familias.
+3. `bus/camino_directo.h`: la matriz ofrece el atajo, y el SoC dice qué memorias
+   lo tienen. En los STM32F4 son la Flash principal, la SRAM1 y la SRAM2, también
+   para ejecutar desde RAM.
+
+De la lista de arriba: los contadores (`n_xfer`, `n_contention`) y el árbitro
+son el mismo código por los dos caminos; el alias de 0x0, el bit-banding, los
+exclusivos, escribir en la Flash, la CCM y los periféricos van por el largo; y
+cada núcleo tiene su puntero, a la matriz de su chip.
+
+**El camino directo no está en el F303 ni en los MSP432**: no usan `AhbMatrix`,
+sino un router propio, con sus protecciones. Se quedan con los dos primeros
+cambios.
+
+**Medido** en Linux: la práctica pasa de 10,7 a **6,9 s**, ya por debajo de los
+8 s simulados, y va **unas 3,5 veces más rápida que al empezar** (24,4 s).
+CoreMark en el F407, de 0,052 a 0,023 s. En Windows queda por medir.
+
+**Comprobado:**
+
+* **las 20 suites** de `ci/pasa_suites.sh`, sin fallos y con el tiempo simulado de
+  `verif/invariantes.txt` al picosegundo;
+* seis firmwares del F407 (CoreMark, `dma_demo`, `blinky`, `fp_anidado`,
+  `sdio_demo` y `canopen`) con el atajo y sin él: **los mismos** deltas,
+  instrucciones, transacciones de cada maestro a cada esclavo, esperas, y
+  aciertos y fallos del ART.
+
+**Riesgo: medio.** Toca el camino que usa todo. **Esfuerzo: 3-5 jornadas**,
+estimadas.
 
 ### 5.3 Ruta C: opciones de compilación
 
@@ -487,7 +521,7 @@ Cada fase acaba en un *commit* con sus pruebas en verde y se puede quedar ahí.
 | :--- | :--- | ---: | :--- |
 | **0** | **Medir de verdad.** Un banco repetible con la práctica y `tft_demo`, y las mismas cifras en Windows. El original, sin y con ventana, ya medido | 1 | Hay tabla de partida en `coste_simulacion.md` |
 | **1** ✔ | **Hecha.** **Ruta A.** Máscaras y salida rápida en `Scs`. RISC-V y MSP430, mirados (§5.1.1) | 1-2 | Suites de Cortex-M en verde, invariantes al picosegundo, práctica ≥ 1,8 veces más rápida |
-| **2** | **Ruta B**, en tres *commits*: transacción, tablas, camino directo | 3-5 | Lo mismo, estadísticas de la matriz iguales y ≥ 3 veces |
+| **2** ✔ | **Hecha.** **Ruta B**, en tres *commits*: transacción, tablas, camino directo (este, solo en los STM32F4) | 3-5 | Lo mismo, estadísticas de la matriz iguales y ≥ 3 veces |
 | **3** | **Ruta C.** `-O3`; `-march=native` solo como opción | 0,5 | Invariantes en las cuatro plataformas |
 | **4** | **Ruta D, la frontera.** `spi_esclavo_if`, quién decide el camino y la opción. Todavía sin uso | 2-3 | Todo igual que antes con la opción en `pines` |
 | **5** | **Ruta D, el uso.** `SpiBase` y `Tft128x160`, con los errores del §6.1 | 3-4 | La misma imagen e instrucciones por los dos caminos. SDA mal cableada sigue en blanco. Con una sonda se va por los pines. Práctica más rápida que el tiempo real |

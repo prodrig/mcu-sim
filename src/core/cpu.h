@@ -34,6 +34,7 @@
 #include <tlm_utils/simple_initiator_socket.h>
 #include "../common/ahb_types.h"
 #include "../common/tabla_ciclos.h"
+#include "../bus/camino_directo.h"
 #include "cpu_state.h"
 #include "debug_if.h"
 #include "scs.h"
@@ -67,6 +68,8 @@ SC_MODULE(Cpu) {
     // Subsistema de depuración. A nulo, el núcleo se comporta como si no
     // hubiera depurador conectado: es lo que pasa en un chip sin sonda.
     core_debug_if* dbg = nullptr;
+    // El atajo a la Flash y la SRAM. A nulo, todo por los sockets
+    camino_directo_if* directo = nullptr;
     // Las dos listas de espera del bucle de ejecución, armadas al arrancar
     // exec_proc() y no en cada vuelta (véase el comentario de allí).
     sc_core::sc_event_or_list ev_sueno_, ev_parada_;
@@ -251,6 +254,15 @@ private:
     bool bus_access(tlm_utils::simple_initiator_socket<Cpu>& sk, bool write,
                     uint32_t addr, unsigned size, uint32_t& data,
                     BusMaster master, bool instr, bool exclusive) {
+        // La Flash y la SRAM, por el atajo, si el SoC lo ha puesto; lo que no
+        // sea suyo, por el bus (bus/camino_directo.h)
+        if (directo && !exclusive) {
+            sc_core::sc_time td = sc_core::SC_ZERO_TIME;
+            if (directo->accede(instr, write, addr, size, data, td)) {
+                local_time_ += td;
+                return true;
+            }
+        }
         unsigned char buf[8];
         if (write) for (unsigned i = 0; i < size; ++i) buf[i] = uint8_t(data >> (8 * i));
         // La transacción y su extensión, de una vez para siempre: construir y

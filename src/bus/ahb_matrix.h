@@ -26,6 +26,7 @@
 #include <initializer_list>
 #include "../common/ahb_types.h"
 #include "../common/tabla_ciclos.h"
+#include "camino_directo.h"
 #include "../mem/mem_caps.h"
 #include "conectividad.h"   // la tabla de conectividad, que es un DATO del chip
 
@@ -99,7 +100,7 @@ inline int decodifica_mapa(const MapaRam& ram, bool hay_fsmc, uint64_t a,
     return -1;
 }
 
-SC_MODULE(AhbMatrix) {
+SC_MODULE(AhbMatrix), public camino_directo_if {
     static constexpr unsigned NM = unsigned(BusMaster::N_MASTERS);   // 8
     static constexpr unsigned NS = unsigned(BusSlaveId::N_SLAVES);   // 7
 
@@ -157,6 +158,57 @@ SC_MODULE(AhbMatrix) {
     // Decodificación pública (verificación y trazas).
     int decode_addr(uint64_t a) const { return decode(a); }
 
+    // -----------------------------------------------------------------------
+    // EL CAMINO DIRECTO del núcleo (bus/camino_directo.h). El SoC declara qué
+    // memorias tienen atajo; `coste` es nulo si leer no cuesta más que la fase
+    // de dirección. Una ventana que esta matriz no conecte con el núcleo, o que
+    // no decodifique a ese esclavo, no se pone: iría por un camino que el chip
+    // no tiene.
+    // -----------------------------------------------------------------------
+    void pon_directo_flash(uint32_t base, uint32_t size, const uint8_t* p, coste_lectura_if& coste) {
+        if (!size || decode(base) != int(BusSlaveId::FLASH_ICODE) ||
+            decode(uint64_t(base) + size - 1) != int(BusSlaveId::FLASH_ICODE)) return;
+        if (!conn.puede(BusMaster::CORE_IBUS, BusSlaveId::FLASH_ICODE) ||
+            !conn.puede(BusMaster::CORE_DBUS, BusSlaveId::FLASH_DCODE)) return;
+        d_flash_ = p; d_flash_b_ = base; d_flash_n_ = size; d_coste_ = &coste;
+    }
+    void pon_directo_sram(BusSlaveId s, uint32_t base, uint32_t size, uint8_t* p) {
+        if (!size || (s != BusSlaveId::SRAM1 && s != BusSlaveId::SRAM2)) return;
+        if (decode(base) != int(s) || decode(uint64_t(base) + size - 1) != int(s)) return;
+        if (!conn.puede(BusMaster::CORE_SBUS, s)) return;
+        VentanaRam& v = d_ram_[s == BusSlaveId::SRAM2 ? 1 : 0];
+        v.p = p; v.base = base; v.size = size; v.s = s;
+    }
+
+    bool accede(bool instr, bool escribe, uint32_t a, unsigned n,
+                uint32_t& d, sc_core::sc_time& t) override {
+        // La Flash: por ICode las instrucciones y por DCode los datos
+        if (dentro(a, n, d_flash_b_, d_flash_n_)) {
+            if (escribe) return false;            // programarla es del controlador
+            const unsigned s = unsigned(instr ? BusSlaveId::FLASH_ICODE : BusSlaveId::FLASH_DCODE);
+            const unsigned m = unsigned(instr ? BusMaster::CORE_IBUS : BusMaster::CORE_DBUS);
+            concede(s, m, sc_core::sc_time_stamp(), t);
+            d = junta(d_flash_ + (a - d_flash_b_), n);
+            t += d_coste_->coste_lectura(a, n, instr);
+            busy_until_[s] = sc_core::sc_time_stamp() + t;
+            ++n_xfer[m][s];
+            return true;
+        }
+        // Las SRAM: por el bus System, también las instrucciones [IR, §5.1]
+        for (const VentanaRam& v : d_ram_) {
+            if (!dentro(a, n, v.base, v.size)) continue;
+            const unsigned s = unsigned(v.s), m = unsigned(BusMaster::CORE_SBUS);
+            concede(s, m, sc_core::sc_time_stamp(), t);
+            uint8_t* p = v.p + (a - v.base);
+            if (escribe) for (unsigned i = 0; i < n; ++i) p[i] = uint8_t(d >> (8 * i));
+            else         d = junta(p, n);
+            busy_until_[s] = sc_core::sc_time_stamp() + t;
+            ++n_xfer[m][s];
+            return true;
+        }
+        return false;
+    }
+
 private:
     // La decodificación, que vive fuera del módulo (véase `decodifica_mapa`).
     int decode(uint64_t a) const {
@@ -202,21 +254,46 @@ private:
         }
         if (ext) { ext->slave = uint8_t(s); ext->wait_cycles = 0; }
 
-        // --- Arbitraje del puerto de esclavo --------------------------------
-        const sc_core::sc_time t_req = sc_core::sc_time_stamp() + t;
-        if (busy_until_[s] > t_req) {                     // colisión: esperar
-            const sc_core::sc_time pen = busy_until_[s] - t_req;
-            t += pen;
-            ++n_contention;
-            if (ext) ext->wait_cycles = uint32_t(pen / cycle());
-        }
-        last_granted_[s] = uint8_t(m);                    // puntero round-robin
-        t += cycle();                                     // fase de dirección
+        const sc_core::sc_time pen = concede(unsigned(s), m, sc_core::sc_time_stamp(), t);
+        if (ext && pen > sc_core::SC_ZERO_TIME) ext->wait_cycles = uint32_t(pen / cycle());
 
         to_slave[unsigned(s)]->b_transport(gp, t);        // fase de datos
 
         busy_until_[s] = sc_core::sc_time_stamp() + t;
         ++n_xfer[m][s];
+    }
+
+    // El arbitraje del puerto de esclavo y la fase de dirección, los mismos por
+    // los dos caminos. Devuelve lo que ha habido que esperar
+    sc_core::sc_time concede(unsigned s, unsigned m, const sc_core::sc_time& ahora,
+                             sc_core::sc_time& t) {
+        sc_core::sc_time pen = sc_core::SC_ZERO_TIME;
+        const sc_core::sc_time t_req = ahora + t;
+        if (busy_until_[s] > t_req) {                     // colisión: esperar
+            pen = busy_until_[s] - t_req;
+            t += pen;
+            ++n_contention;
+        }
+        last_granted_[s] = uint8_t(m);                    // puntero round-robin
+        t += cycle();                                     // fase de dirección
+        return pen;
+    }
+
+    // --- Las ventanas del camino directo ------------------------------------
+    struct VentanaRam { uint8_t* p = nullptr; uint32_t base = 0, size = 0; BusSlaveId s = BusSlaveId::SRAM1; };
+    VentanaRam        d_ram_[2];                          // SRAM1 y SRAM2
+    const uint8_t*    d_flash_ = nullptr;
+    uint32_t          d_flash_b_ = 0, d_flash_n_ = 0;     // tamaño 0: no hay atajo
+    coste_lectura_if* d_coste_ = nullptr;
+    // ¿Caen los `n` bytes desde `a`, todos, en la ventana?
+    static bool dentro(uint32_t a, unsigned n, uint32_t base, uint32_t size) {
+        const uint32_t o = a - base;                      // por debajo: enorme
+        return o < size && size - o >= n;
+    }
+    static uint32_t junta(const uint8_t* p, unsigned n) {
+        uint32_t v = 0;
+        for (unsigned i = 0; i < n; ++i) v |= uint32_t(p[i]) << (8 * i);
+        return v;
     }
 
     unsigned dbg_tagged(int m, tlm::tlm_generic_payload& gp) {

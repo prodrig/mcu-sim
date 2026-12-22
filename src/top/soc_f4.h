@@ -557,6 +557,11 @@ inline void SocF4::bind_bus() {
     matrix.to_slave[unsigned(BusSlaveId::FLASH_DCODE)].bind(flash.dcode);
     matrix.to_slave[unsigned(BusSlaveId::SRAM1)].bind(sram1.tsk);
     matrix.to_slave[unsigned(BusSlaveId::SRAM2)].bind(sram2.tsk);
+    // Y el atajo del núcleo a esas mismas memorias (bus/camino_directo.h)
+    matrix.pon_directo_flash(flash.mapa.base, flash.mapa.size, flash.datos(), flash);
+    matrix.pon_directo_sram(BusSlaveId::SRAM1, sram1.base(), sram1.size(), sram1.datos());
+    matrix.pon_directo_sram(BusSlaveId::SRAM2, sram2.base(), sram2.size(), sram2.datos());
+    core.cpu.directo = &matrix;
     matrix.to_slave[unsigned(BusSlaveId::AHB1_SEG)].bind(ahb1_dec.tsk);
     matrix.to_slave[unsigned(BusSlaveId::AHB2_SEG)].bind(ahb2_dec.tsk);
     // EL PUERTO DE MEMORIA EXTERNA. En el F407 es del FSMC y punto. En el F446

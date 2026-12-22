@@ -159,8 +159,8 @@ que modelarlo "exigiría el modo AT de la matriz".
 **Fase:** F1 §9 → F2 §9. **Descartado por ahora**, con motivo escrito: "con el
 búfer de prebúsqueda y `-O2` el rendimiento actual ya es suficiente, y el DMI
 complicaría el modelado del ART". Se recoge aquí para que la decisión no se
-pierda, no como tarea abierta. **P-29 propone reabrirlo** (su ruta B), con un
-camino directo que sigue pasando por el ART.
+pierda, no como tarea abierta. **Reabierto y hecho en P-29** (22-12-2026) para los
+STM32F4: un camino directo que sigue pasando por el ART (`bus/camino_directo.h`).
 
 ### P-06 — Espejo de 0x0 a SRAM/FSMC visto por maestros distintos del núcleo
 **Fase:** F1, decisión F1-5, anotado literalmente como "**pendiente de F3**".
@@ -1690,8 +1690,12 @@ que el dibujo dure más en tiempo simulado que, probablemente, en la placa.
   interrupciones del ESP32-C3. La práctica, unas 2,1 veces más rápida; los
   invariantes, iguales al picosegundo. El ESP32-C6 ya lo tenía; en los MSP430 no
   compensa (§5.1.1 del análisis).
-* **Fases 0, 2 y 3**, exactas: el banco de medida, accesos a memoria más cortos
-  (reabre P-05) y `-O3`.
+* **Fase 2 (ruta B), hecha**: una sola transacción TLM en el núcleo, los tiempos
+  por tabla (`common/tabla_ciclos.h`) y, en los STM32F4, el camino directo a la
+  Flash y la SRAM (`bus/camino_directo.h`, P-05). La práctica, unas 3,5 veces más
+  rápida que al empezar. Queda el camino directo en el F303 y los MSP432, que
+  tienen su propio router.
+* **Fases 0 y 3**, exactas: el banco de medida y `-O3`.
 * **Fases 4 a 6**: el SPI por bytes (`--buses=pines|auto`), que tiene que seguir
   fallando con un cableado malo.
 * **Fase 7**, si hace falta: otros SPI, el I2C por bytes, la cadena pad → GPIO →

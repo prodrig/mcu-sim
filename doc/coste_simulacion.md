@@ -325,6 +325,32 @@ Medido en Linux (GCC 13.3, `-O2`), antes y después, con los **mismos deltas**:
 El porqué, y por qué no se ha hecho en el ESP32-C6 ni en los MSP430, en
 `doc/analisis_mejoras_spi_i2c.md`, §5.1.
 
+## 6.2 El núcleo y su memoria: el viaje de cuatro bytes (22-12-2026)
+
+Quitado eso, lo más caro era cada acceso a memoria: construir una transacción
+TLM, cruzar dos sockets y dividir en coma flotante tres veces para convertir
+ciclos en tiempo, y todo para copiar una instrucción. Tres cambios:
+
+* **una sola transacción** en el núcleo Cortex, como ya hacía el RISC-V;
+* **los tiempos por tabla** (`common/tabla_ciclos.h`), la misma cuenta hecha una
+  vez por frecuencia;
+* **un camino directo** a la Flash y la SRAM en los STM32F4
+  (`bus/camino_directo.h`), que anota lo mismo que la matriz: esperas, fase de
+  dirección, el ART y los contadores.
+
+Medido como en §6.1, sobre lo que quedaba allí, con los **mismos deltas**:
+
+| Carga | §6.1 | Ahora | Mejora |
+| :--- | ---: | ---: | ---: |
+| Práctica de la TFT, 8 s (F446RE) | 10,7 s | 6,9 s | **1,6×** |
+| CoreMark, 2 s (F407) | 0,052 s | 0,023 s | **2,3×** |
+| MSP432P401R con la EDUMKII, 0,4 s (sin camino directo) | 1,03 s | 0,89 s | 1,2× |
+| `tft_demo`, 0,6 s (F446RE; manda el SPI) | 1,96 s | 1,90 s | — |
+
+**La regla que deja:** un atajo es exacto si cobra lo mismo, no si copia lo
+mismo. La prueba es ejecutar el mismo firmware por los dos caminos y comparar
+los contadores de la matriz, no solo el resultado.
+
 ---
 
 ## 7. Cómo reproducirlo

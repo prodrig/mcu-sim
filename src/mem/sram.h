@@ -39,6 +39,8 @@ public:
 
     uint32_t base() const { return base_; }
     uint32_t size() const { return uint32_t(mem_.size()); }
+    // Los bytes, para el camino directo del núcleo: no se mueven de sitio
+    uint8_t* datos() { return mem_.data(); }
 
     // --- Carga de imágenes (banco de pruebas / cargador de firmware) --------
     bool load(const uint8_t* data, size_t n, uint32_t offset = 0) {

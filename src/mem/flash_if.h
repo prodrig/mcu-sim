@@ -25,11 +25,12 @@
 #include <algorithm>
 #include "../common/periph_base.h"
 #include "../common/tabla_ciclos.h"
+#include "../bus/camino_directo.h"
 #include "mem_caps.h"
 
 namespace stm32 {
 
-class FlashIf : public sc_core::sc_module {
+class FlashIf : public sc_core::sc_module, public coste_lectura_if {
 public:
     tlm_utils::simple_target_socket<FlashIf> icode{"icode"};
     tlm_utils::simple_target_socket<FlashIf> dcode{"dcode"};
@@ -160,6 +161,13 @@ public:
         std::fclose(f);
         art_flush();
         return total;
+    }
+
+    // Para el camino directo del núcleo: la Flash principal, que no se mueve de
+    // sitio, y lo que cuesta leerla, que pasa por el ART como cualquier lectura
+    uint8_t* datos() { return mem_.data(); }
+    sc_core::sc_time coste_lectura(uint32_t a, unsigned n, bool instr) override {
+        return read_cost(a, n, instr);
     }
 
     // Acceso directo para verificación (sin bus ni tiempo)
