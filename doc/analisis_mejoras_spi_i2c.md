@@ -6,7 +6,7 @@ LEDs, FT232RL, SG90, KY-040 y TFT 128x160 con ST7735S por SPI3) con
 locales sin confirmar. Fecha: 22-12-2026.
 
 **Estado: hechas las fases 1 y 2 (rutas A y B)**, en la rama `mejoras_spi_i2c`;
-lo demás, sin empezar. Las cifras de «medido» salen de prototipos hechos en una copia
+la ruta H, hecha en `idetest/practica2b`; lo demás, sin empezar. Las cifras de «medido» salen de prototipos hechos en una copia
 aparte y desechables, salvo las de §5.1 y §5.2, que son del código definitivo.
 
 ---
@@ -41,7 +41,7 @@ que lo pida.
 | **E.** I2C por bytes | sí, acotado | como mucho la mitad, estimado | 6-9 | Aplazar |
 | **F.** Cadena pad → GPIO → EXTI más barata | no | 10-15 % sobre A+B, estimado | 2-4 | Opcional |
 | **G.** Instrucciones ya decodificadas | no | 1,3-2 veces en la CPU, estimado | 8-15 | Más adelante |
-| **H.** Firmware: una línea por llamada, o DMA | no | varias veces, también en la placa real | 0,5 | Recomendable en la práctica |
+| **H.** Firmware: muchos píxeles por llamada, o DMA | no | sobre A+B, **7,6 → 5,4 s**; el menú sale a los 2,4 s simulados y no a los 6,2, medido | 0,5 | **Hecha** en la práctica (§8) |
 | Quantum mayor, SPI sin tiempo, PGO, hilos, HAL sustituida | — | §7 | — | **Descartar** |
 
 ---
@@ -490,25 +490,32 @@ por I2C.
 
 ## 8. Ruta H: el firmware
 
-Mandar una línea por llamada en `ST7735_FillRectangle` quita la mayor parte de
-las 380 instrucciones por píxel. **Acelera la simulación y también la placa
-real.** No se ha medido.
+**Hecha** en `idetest/practica2b/Core/Src/pantalla/st7735.c`, sin tocar ningún
+otro fichero del firmware. `ST7735_FillRectangle` y `ST7735_WriteChar` preparan
+los píxeles en un búfer de 512 bytes y lo mandan entero: 256 píxeles, o un
+carácter, por llamada a `HAL_SPI_Transmit`, en vez de uno. `idetest/` no está en
+git: el parche se entrega aparte.
 
-```c
-uint8_t linea[2 * ST7735_WIDTH];
-for (uint16_t i = 0; i < w; i++) {
-    linea[2*i] = color >> 8;
-    linea[2*i + 1] = color & 0xFF;
-}
-HAL_GPIO_WritePin(ST7735_DC_PORT, ST7735_DC_PIN, GPIO_PIN_SET);
-for (y = h; y > 0; y--)
-    HAL_SPI_Transmit(&ST7735_SPI_PORT, linea, 2 * w, HAL_MAX_DELAY);
-```
+Medido con las fases 1 y 2, los dos firmwares compilados igual (`-O0`):
 
-Lo mismo vale para `ST7735_WriteChar`. Cuanto mejor sea el firmware, **más pesa
-el SPI** y más compensa la ruta D. Compilar en Release también ayuda.
+| | Antes | Después |
+| :--- | ---: | ---: |
+| Instrucciones en 8 s simulados | 38,4 millones | 8,0 millones |
+| Llenar la pantalla, tiempo simulado | ~1 s | ~0,2 s |
+| Menú completo, tiempo simulado | 6,2 s | 2,4 s |
+| 8 s simulados, tiempo de anfitrión | 7,6 s | 5,4 s |
 
-No sustituye a las demás: el simulador tiene que ir bien con el código que
+La imagen final es la misma. **El anfitrión gana menos que el tiempo simulado**
+porque los flancos del SPI son los mismos: con este firmware **lo que manda es
+mover los pines**, y mientras dibuja la simulación va más lenta que el tiempo
+real. Eso ya solo lo arregla la ruta D.
+
+De paso se ha corregido el reset: el firmware mandaba SWRESET nada más soltar
+RESET y el ST7735S lo perdía. Ahora espera 120 ms, no solo los 5 en los que el
+chip no oye, porque es lo que pide la hoja [§9.17] si estaba despierto, que es
+lo que pasa al resetear solo el MCU.
+
+No sustituye a las demás rutas: el simulador tiene que ir bien con el código que
 traiga el alumno.
 
 ---
