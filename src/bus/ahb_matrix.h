@@ -25,6 +25,7 @@
 #include <tlm_utils/simple_initiator_socket.h>
 #include <initializer_list>
 #include "../common/ahb_types.h"
+#include "../common/tabla_ciclos.h"
 #include "../mem/mem_caps.h"
 #include "conectividad.h"   // la tabla de conectividad, que es un DATO del chip
 
@@ -234,12 +235,11 @@ private:
     }
 
     sc_core::sc_time cycle() const {
-        const double f = hclk_hz.read();
-        return f > 0.0 ? sc_core::sc_time(1.0e12 / f, sc_core::SC_PS)
-                       : sc_core::SC_ZERO_TIME;
+        return tabla_(hclk_hz.read(), 1);
     }
 
     sc_core::sc_time busy_until_[NS];
+    mutable TablaCiclos tabla_;
     uint8_t          last_granted_[NS] = {};
 };
 

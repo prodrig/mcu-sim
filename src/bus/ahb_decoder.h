@@ -20,6 +20,7 @@
 #include <tlm_utils/simple_initiator_socket.h>
 #include <vector>
 #include <cstdint>
+#include "../common/tabla_ciclos.h"
 
 namespace stm32 {
 
@@ -103,6 +104,7 @@ public:
     }
 
 private:
+    TablaCiclos tabla_;
     void b_transport(tlm::tlm_generic_payload& gp, sc_core::sc_time& t) {
         const double f = pclk_hz.read();
         if (f <= 0.0) {
@@ -111,7 +113,7 @@ private:
             return;
         }
         // 2 ciclos PCLK de sincronización por acceso [IR, §6.4]
-        t += sc_core::sc_time(2.0e12 / f, sc_core::SC_PS);
+        t += tabla_(f, 2);
         ++n_xfer;
         apb->b_transport(gp, t);
         // TODO(F7): estados de espera exactos según relación HCLK/PCLK en AT.

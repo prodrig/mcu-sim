@@ -33,6 +33,7 @@
 #include <tlm>
 #include <tlm_utils/simple_initiator_socket.h>
 #include "../common/ahb_types.h"
+#include "../common/tabla_ciclos.h"
 #include "cpu_state.h"
 #include "debug_if.h"
 #include "scs.h"
@@ -179,9 +180,7 @@ SC_MODULE(Cpu) {
 
     // Ciclos de reloj -> tiempo
     sc_core::sc_time cycles_time(unsigned n) const {
-        const double f = fclk_hz.read();
-        return f > 0.0 ? sc_core::sc_time(double(n) * 1.0e12 / f, sc_core::SC_PS)
-                       : sc_core::sc_time(double(n) * 6.0, sc_core::SC_NS);
+        return tabla_(fclk_hz.read(), n);
     }
 
 private:
@@ -214,6 +213,7 @@ private:
     sc_core::sc_time local_time_{sc_core::SC_ZERO_TIME};
     tlm::tlm_generic_payload gp_;    // la de bus_access
     AhbExt   ext_;
+    mutable TablaCiclos tabla_{sc_core::sc_time(6, sc_core::SC_NS)};
     bool     trap_faults_ = false;   // modo sonda del decodificador
     uint32_t trapped_cfsr_ = 0;
     unsigned last_isize_ = 0;        // longitud de la última instrucción (2 o 4)

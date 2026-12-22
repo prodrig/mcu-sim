@@ -24,6 +24,7 @@
 #include <cstdio>
 #include <algorithm>
 #include "../common/periph_base.h"
+#include "../common/tabla_ciclos.h"
 #include "mem_caps.h"
 
 namespace stm32 {
@@ -240,6 +241,7 @@ private:
     struct Line { uint32_t tag = 0xFFFFFFFFu; uint32_t age = 0; bool valid = false; };
     Line     ic_[ART_ICACHE_N], dc_[ART_DCACHE_N];
     uint32_t art_clock_ = 0;
+    mutable TablaCiclos tabla_;
     uint64_t art_hits_ = 0, art_misses_ = 0;
 
     // -----------------------------------------------------------------------
@@ -324,9 +326,7 @@ private:
     }
 
     sc_core::sc_time cycles(unsigned n) const {
-        const double f = hclk_hz.read();
-        return f > 0.0 ? sc_core::sc_time(double(n) * 1.0e12 / f, sc_core::SC_PS)
-                       : sc_core::SC_ZERO_TIME;
+        return tabla_(hclk_hz.read(), n);
     }
 
     // Consulta/inserta una línea en una caché; devuelve true si era acierto.

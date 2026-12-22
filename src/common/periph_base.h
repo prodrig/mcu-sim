@@ -22,6 +22,7 @@
 #include <tlm>
 #include <tlm_utils/simple_target_socket.h>
 #include "ahb_types.h"
+#include "tabla_ciclos.h"
 
 namespace stm32 {
 
@@ -195,9 +196,7 @@ protected:
 
     // Convierte ciclos del dominio en tiempo usando la frecuencia declarada.
     sc_core::sc_time cycles(unsigned n) const {
-        return (dom_hz_ > 0.0)
-                   ? sc_core::sc_time(double(n) * 1.0e12 / dom_hz_, sc_core::SC_PS)
-                   : sc_core::SC_ZERO_TIME;
+        return tabla_(dom_hz_, n);
     }
     // Los módulos que reciben la frecuencia del dominio la publican aquí.
     void set_domain_hz(double hz) { dom_hz_ = hz; }
@@ -205,6 +204,7 @@ protected:
 
 private:
     void dom_hz_proc() { dom_hz_ = clk_hz.read(); }
+    mutable TablaCiclos tabla_;
 
 protected:
 
