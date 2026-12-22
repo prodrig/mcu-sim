@@ -99,7 +99,12 @@ SC_MODULE(Cpu) {
     // causa. Es la herramienta de diagnóstico cuando un firmware se descarrila.
     unsigned fault_trace = 0;
 
+    // La extensión es un miembro, no de la transacción: se quita antes de que
+    // el destructor de esta la libere
+    ~Cpu() override { gp_.clear_extension(&ext_); }
+
     SC_CTOR(Cpu) {
+        gp_.set_extension(&ext_);
         SC_THREAD(exec_proc);
         SC_METHOD(pub_proc); sensitive << pub_ev_; dont_initialize();
         // El registro de evento se ARMA con el flanco de la entrada de evento
@@ -207,6 +212,8 @@ private:
     uint32_t excl_addr_ = 0;
     unsigned excl_size_ = 0;
     sc_core::sc_time local_time_{sc_core::SC_ZERO_TIME};
+    tlm::tlm_generic_payload gp_;    // la de bus_access
+    AhbExt   ext_;
     bool     trap_faults_ = false;   // modo sonda del decodificador
     uint32_t trapped_cfsr_ = 0;
     unsigned last_isize_ = 0;        // longitud de la última instrucción (2 o 4)
@@ -246,17 +253,19 @@ private:
                     BusMaster master, bool instr, bool exclusive) {
         unsigned char buf[8];
         if (write) for (unsigned i = 0; i < size; ++i) buf[i] = uint8_t(data >> (8 * i));
-        tlm::tlm_generic_payload gp;
-        AhbExt ext;
-        ext.master     = master;
-        ext.instr      = instr;
-        ext.privileged = reg.privileged();
-        ext.exclusive  = exclusive;
+        // La transacción y su extensión, de una vez para siempre: construir y
+        // destruir un tlm_generic_payload por acceso (su vector de extensiones)
+        // era de lo más caro del núcleo. No hay dos accesos en vuelo a la vez
+        // [doc/analisis_mejoras_spi_i2c.md, §5.2]
+        tlm::tlm_generic_payload& gp = gp_;
+        ext_ = AhbExt();
+        ext_.master     = master;
+        ext_.instr      = instr;
+        ext_.privileged = reg.privileged();
+        ext_.exclusive  = exclusive;
         gp_setup(gp, write, addr, buf, size);
-        gp.set_extension(&ext);
         sc_core::sc_time t = sc_core::SC_ZERO_TIME;
         sk->b_transport(gp, t);
-        gp.clear_extension(&ext);
         local_time_ += t;
         if (gp.get_response_status() != tlm::TLM_OK_RESPONSE) return false;
         if (!write) {
