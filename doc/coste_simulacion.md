@@ -299,6 +299,34 @@ para apagarlo cuando nadie observa los flancos, y eso ya está.
 
 ---
 
+## 6.1 El núcleo despierto: preguntar al NVIC en cada instrucción (22-12-2026)
+
+El mismo error, con el núcleo trabajando. Antes de cada instrucción se pregunta
+si hay que tomar una excepción, y contestar costaba **dos vueltas a la lista
+entera** del NVIC: una para la prioridad de las activas y otra para elegir entre
+las pendientes. En la práctica de la pantalla TFT era el 44 % del tiempo de
+anfitrión.
+
+Ahora las pendientes y las activas son bits en palabras de 64
+(`core/mascara_exc.h`): sin ninguna pendiente se acaba ahí, y si las hay se
+miran solo ellas. La matriz de interrupciones del ESP32-C3 hacía lo mismo con
+sus 31 líneas (`soc/esp/intc_esp.h`), y se ha corregido igual.
+
+Medido en Linux (GCC 13.3, `-O2`), antes y después, con los **mismos deltas**:
+
+| Carga | Antes | Ahora | Mejora |
+| :--- | ---: | ---: | ---: |
+| Práctica de la TFT, 8 s (F446RE) | 24,4 s | 11,6 s | **2,1×** |
+| CoreMark, 1 s (F407) | 0,145 s | 0,048 s | **3,0×** |
+| `tft_demo`, 0,6 s (F446RE; manda el SPI) | 1,98 s | 1,75 s | 1,1× |
+| `blinky`, 0,4 s (ESP32-C3) | 3,66 s | 2,98 s | 1,2× |
+| CoreMark, 0,1 s (ESP32-C3) | 0,249 s | 0,195 s | 1,3× |
+
+El porqué, y por qué no se ha hecho en el ESP32-C6 ni en los MSP430, en
+`doc/analisis_mejoras_spi_i2c.md`, §5.1.
+
+---
+
 ## 7. Cómo reproducirlo
 
 ```sh

@@ -159,7 +159,8 @@ que modelarlo "exigiría el modo AT de la matriz".
 **Fase:** F1 §9 → F2 §9. **Descartado por ahora**, con motivo escrito: "con el
 búfer de prebúsqueda y `-O2` el rendimiento actual ya es suficiente, y el DMI
 complicaría el modelado del ART". Se recoge aquí para que la decisión no se
-pierda, no como tarea abierta.
+pierda, no como tarea abierta. **P-29 propone reabrirlo** (su ruta B), con un
+camino directo que sigue pasando por el ART.
 
 ### P-06 — Espejo de 0x0 a SRAM/FSMC visto por maestros distintos del núcleo
 **Fase:** F1, decisión F1-5, anotado literalmente como "**pendiente de F3**".
@@ -1676,6 +1677,26 @@ En `mcu-sim`, cada tipo nuevo se añade a la lista que comprueba
 firmware que lo use para probarlo contra el modelo, como
 `placas/nucleo_f446re_tft.xml` con `tft_demo` para el ST7735S.
 
+### P-29 — Acelerar la simulación: la CPU, los accesos a memoria y el SPI por bytes
+
+Análisis en `doc/analisis_mejoras_spi_i2c.md` (22-12-2026). Con
+`ssee_practica2b_sg90.xml`, 8 s simulados costaban 23,1 s de anfitrión en
+Windows, y el 44 % del tiempo era recorrer la lista de excepciones del NVIC
+antes de cada instrucción. No corrige los ciclos de más de **P-02**, que hacen
+que el dibujo dure más en tiempo simulado que, probablemente, en la placa.
+
+* **Fase 1 (ruta A), hecha** en la rama `mejoras_spi_i2c`: las excepciones
+  pendientes y activas en `core/mascara_exc.h`, y lo mismo en la matriz de
+  interrupciones del ESP32-C3. La práctica, unas 2,1 veces más rápida; los
+  invariantes, iguales al picosegundo. El ESP32-C6 ya lo tenía; en los MSP430 no
+  compensa (§5.1.1 del análisis).
+* **Fases 0, 2 y 3**, exactas: el banco de medida, accesos a memoria más cortos
+  (reabre P-05) y `-O3`.
+* **Fases 4 a 6**: el SPI por bytes (`--buses=pines|auto`), que tiene que seguir
+  fallando con un cableado malo.
+* **Fase 7**, si hace falta: otros SPI, el I2C por bytes, la cadena pad → GPIO →
+  EXTI y las instrucciones ya decodificadas.
+
 ---
 
 ## 3. Funciones no modeladas — "bits sin máquina" (F)
@@ -2018,16 +2039,16 @@ porque en casi todos los casos la respuesta ha sido, hasta ahora, ninguno.
 
 | Categoría | Puntos |
 | :--- | ---: |
-| **P** — Pendientes de plan | 28 *(cerradas: P-14, con la matriz manual a medias, P-24, P-25 y P-26; P-15, hecha su primera parte)* |
+| **P** — Pendientes de plan | 29 *(cerradas: P-14, con la matriz manual a medias, P-24, P-25 y P-26; P-15, hecha su primera parte)* |
 | **F** — Funciones no modeladas | 51 |
 | **T** — Temporización y física | 25 *(cuatro cerradas: T-22, T-23, T-24 y T-25)* |
 | **D** — Datos sin fuente | 14 |
 | **X** — Discrepancias, silencios de [IR] y erratas de ST | 14 |
 | **V** — Huecos de verificación | 12 |
 | **I** — Deuda de instrumentación y proyecto | 52 *(treinta y cinco cerradas: I-11, I-12, I-15, I-16, I-17, I-20, I-22, I-23, I-24, I-25, I-26, I-28, I-30, I-31, I-32, I-33, I-34, I-35, I-36, I-37, I-38, I-39, I-40, I-41, I-42, I-43, I-44, I-45, I-46, I-47, I-48, I-50, I-51, I-53 e I-54)* |
-| **Total** | **196** |
+| **Total** | **197** |
 
-De los 196, **uno solo** (P-01) es un pendiente de plan de primer orden; **once**
+De los 197, **uno solo** (P-01) es un pendiente de plan de primer orden; **once**
 son trabajo acotado y barato (bloque 1 y 2 de la sección 10); y **la gran
 mayoría** son decisiones conscientes de alcance, cada una con su motivo escrito
 en el informe que la originó.
@@ -2060,3 +2081,6 @@ en el informe que la originó.
 > analizador lógico).** La fila de la P seguía en 20 con P-21 a P-26 ya
 > escritas; con las dos nuevas son 28:
 > 28 + 51 + 25 + 14 + 14 + 12 + 52 = **196**.
+>
+> **Y la octava (2026-12-22), al dar de alta P-29.** Una P más:
+> 29 + 51 + 25 + 14 + 14 + 12 + 52 = **197**.

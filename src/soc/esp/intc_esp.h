@@ -77,8 +77,12 @@ public:
     // --- Para el banco ---------------------------------------------------------
     uint32_t eip() const {
         uint32_t r = 0;
-        for (unsigned i = 1; i < 32; ++i)
-            if (((pend_ & ena_) >> i & 1u) && prio_[i] && prio_[i] >= umbral_) r |= 1u << i;
+        // Solo las líneas pendientes y habilitadas (lo normal: ninguna): el
+        // núcleo lo pregunta antes de cada instrucción, como en intc_esp_v2.h
+        for (uint32_t c = pend_ & ena_ & ~1u; c; c &= c - 1) {
+            const unsigned i = unsigned(__builtin_ctz(c));
+            if (prio_[i] && prio_[i] >= umbral_) r |= 1u << i;
+        }
         return r;
     }
     unsigned linea_de(unsigned fuente) const { return fuente < n_ ? mapa_[fuente] : 0u; }

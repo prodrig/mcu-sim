@@ -689,6 +689,10 @@ inline void Cpu::step() {
 // Excepciones [IR, §9.3]
 // ===========================================================================
 inline void Cpu::check_exceptions() {
+    // Se pregunta ANTES DE CADA INSTRUCCION, y casi siempre no hay nada: sin
+    // ninguna pendiente no hay prioridad que calcular ni nada que elegir
+    // [doc/analisis_mejoras_spi_i2c.md, §5.1]
+    if (!sys->any_pending()) return;
     const int cur = sys->execution_priority(reg);
     const int e = sys->pending_exception(cur, reg);
     if (e <= 0) return;

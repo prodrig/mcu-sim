@@ -26,6 +26,7 @@
 #include "../common/guarda_tick.h"
 #include "cpu_state.h"
 #include "core_caps.h"
+#include "mascara_exc.h"
 
 namespace stm32 {
 
@@ -498,8 +499,9 @@ public:
         : sc_core::sc_module(nm), caps(c), irq_in("irq_in", c.n_irq),
           mpu("mpu", c.mpu_regiones),
           enabled_(c.n_irq, false), ipr_(c.n_irq, 0),
-          pending_(c.n_excepciones(), false), active_(c.n_excepciones(), false),
           prev_irq_(c.n_irq, false) {
+        if (caps.n_excepciones() > MascaraExc::MAX)
+            SC_REPORT_FATAL("nvic", "mas de 240 lineas externas: ARMv7-M no las tiene");
         cpu_if(*this);
         ppb.register_b_transport(this, &Scs::bt);
         SC_HAS_PROCESS(Scs);
@@ -550,8 +552,7 @@ public:
 
     int execution_priority(const RegFile& reg) const override {
         int p = PRIO_NONE;
-        for (unsigned e = 1; e < caps.n_excepciones(); ++e)
-            if (active_[e]) { const int q = group_priority(int(e)); if (q < p) p = q; }
+        active_.cada([&](unsigned e) { const int q = group_priority(int(e)); if (q < p) p = q; });
         if (reg.faultmask) p = std::min(p, PRIO_HARDFAULT);     // eleva a -1
         if (reg.primask)   p = std::min(p, 0);                  // bloquea 0..255
         if (reg.basepri) {
@@ -566,15 +567,13 @@ public:
     int pending_exception(int current_prio, const RegFile& reg) const override {
         (void)reg;
         int best = -1, best_prio = current_prio;
-        for (unsigned e = 1; e < caps.n_excepciones(); ++e) {
-            if (!pending_[e]) continue;
-            if (e >= EXC_IRQ0 && !enabled_[e - EXC_IRQ0]) continue;
-            if (!sys_exc_enabled(int(e))) continue;
+        // De menor a mayor número: a igual prioridad gana la primera
+        pending_.cada([&](unsigned e) {
+            if (e >= EXC_IRQ0 && !enabled_[e - EXC_IRQ0]) return;
+            if (!sys_exc_enabled(int(e))) return;
             const int gp = group_priority(int(e));
-            if (gp < best_prio || (gp == best_prio && best < 0 && false)) {
-                best = int(e); best_prio = gp;
-            }
-        }
+            if (gp < best_prio) { best = int(e); best_prio = gp; }
+        });
         return best;
     }
 
@@ -617,11 +616,7 @@ public:
     bool is_active(int e) const override {
         return (e > 0 && e < int(caps.n_excepciones())) ? active_[e] : false;
     }
-    bool any_pending() const override {
-        for (unsigned e = 1; e < caps.n_excepciones(); ++e)
-            if (pending_[e]) return true;
-        return false;
-    }
+    bool any_pending() const override { return pending_.alguna(); }
     const sc_core::sc_event& pending_ev() const override { return pend_ev_; }
 
     // =======================================================================
@@ -690,8 +685,8 @@ private:
     // Vectores y no arrays de tamano fijo: el numero de lineas es un rasgo del
     // chip, no de la arquitectura. Se dimensionan en el CONSTRUCTOR y no se
     // vuelven a tocar, asi que no hay ni una reserva de memoria con la
-    // simulacion en marcha. `std::vector<bool>` esta a proposito: empaqueta a
-    // bits, y 98 bits de pendientes caben en dos palabras.
+    // simulacion en marcha. Las pendientes y las activas, que el nucleo mira
+    // antes de cada instruccion, van en `MascaraExc`, que no hay que recorrer.
     std::vector<bool>    enabled_;
     std::vector<uint8_t> ipr_;
     uint32_t shpr_[3] = {0, 0, 0};
@@ -699,7 +694,7 @@ private:
     uint32_t shcsr_ = 0, cfsr_ = 0, hfsr_ = 0, dfsr_ = 0;
     uint32_t mmfar_ = 0, bfar_ = 0, afsr_ = 0, cpacr_ = 0;
     uint32_t fpccr_ = 0xC0000000u, fpcar_ = 0, fpdscr_ = 0;
-    std::vector<bool> pending_, active_;
+    MascaraExc pending_, active_;
     std::vector<bool> prev_irq_;
     bool prev_nmi_ = false, prev_tick_ = false;
     bool o_sysreset_ = false, o_sleepdeep_ = false;
@@ -726,7 +721,7 @@ private:
 
     void reset_state() {
         revisar_.clear();
-        for (unsigned i = 0; i < caps.n_excepciones(); ++i) { pending_[i] = active_[i] = false; }
+        pending_.vacia(); active_.vacia();
         for (unsigned i = 0; i < caps.n_irq; ++i) { enabled_[i] = false; ipr_[i] = 0; }
         shpr_[0] = shpr_[1] = shpr_[2] = 0;
         vtor_ = 0; aircr_ = 0xFA050000u; scr_ = 0; ccr_ = 0x00000200u;
@@ -789,20 +784,17 @@ private:
         v |= vectactive_ & 0x1FFu;
         int pend = -1, pend_prio = PRIO_NONE;
         bool isr_pending = false;
-        for (unsigned e = 1; e < caps.n_excepciones(); ++e) {
-            if (!pending_[e]) continue;
-            if (e >= EXC_IRQ0) { if (!enabled_[e - EXC_IRQ0]) continue; isr_pending = true; }
+        pending_.cada([&](unsigned e) {
+            if (e >= EXC_IRQ0) { if (!enabled_[e - EXC_IRQ0]) return; isr_pending = true; }
             const int gp = group_priority(int(e));
             if (gp < pend_prio) { pend_prio = gp; pend = int(e); }
-        }
+        });
         if (pend > 0) v |= uint32_t(pend & 0x3FFu) << 12;
         if (isr_pending) v |= (1u << 22);
         if (pending_[EXC_PENDSV]) v |= (1u << 28);
         if (pending_[EXC_SYSTICK]) v |= (1u << 26);
         if (pending_[EXC_NMI]) v |= (1u << 31);
-        unsigned n_active = 0;
-        for (unsigned e = 1; e < caps.n_excepciones(); ++e) if (active_[e]) ++n_active;
-        if (n_active <= 1) v |= (1u << 11);       // RETTOBASE
+        if (active_.cuantas() <= 1) v |= (1u << 11);       // RETTOBASE
         return v;
     }
 
