@@ -154,3 +154,5 @@ doc/pdf/
 # Workspaces de IDEs de desarrollo de programas de pruebas
 idetest/
 
+# Lo que deja `ctest` si se ejecuta dentro de src/
+src/Testing/
