@@ -678,4 +678,87 @@
   <text x="810.0" y="1582.0" font-family="Arial" font-size="9" fill="#ffffff" text-anchor="end">81</text>
   <text x="810.0" y="1709.5" font-family="Arial" font-size="9" fill="#ffffff" text-anchor="end">91</text>
   <text x="836.5" y="535.0" font-family="Arial" font-size="11" fill="#ffffff" text-anchor="middle">J10</text>
+  <!-- Los numeros de pin, en sus rotulos: los ensena o los esconde la ventana (numera_rotulos.py) -->
+  <g id="numeros_pines">
+    <text id="J1.1#numero" x="150.0" y="561.5" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">1</text>
+    <text id="J1.2#numero" x="150.0" y="586.9" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">2</text>
+    <text id="J1.3#numero" x="150.0" y="612.3" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">3</text>
+    <text id="J1.4#numero" x="150.0" y="637.7" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">4</text>
+    <text id="J1.5#numero" x="150.0" y="663.1" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">5</text>
+    <text id="J1.6#numero" x="150.0" y="688.5" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">6</text>
+    <text id="J1.7#numero" x="150.0" y="713.9" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">7</text>
+    <text id="J1.8#numero" x="150.0" y="739.3" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">8</text>
+    <text id="J1.9#numero" x="150.0" y="764.7" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">9</text>
+    <text id="J1.10#numero" x="150.0" y="790.1" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">10</text>
+    <text id="J2.10#numero" x="881.0" y="561.5" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">10</text>
+    <text id="J2.9#numero" x="881.0" y="586.9" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">9</text>
+    <text id="J2.8#numero" x="881.0" y="612.3" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">8</text>
+    <text id="J2.7#numero" x="881.0" y="637.7" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">7</text>
+    <text id="J2.6#numero" x="881.0" y="663.1" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">6</text>
+    <text id="J2.5#numero" x="881.0" y="688.5" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">5</text>
+    <text id="J2.4#numero" x="881.0" y="713.9" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">4</text>
+    <text id="J2.3#numero" x="881.0" y="739.3" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">3</text>
+    <text id="J2.2#numero" x="881.0" y="764.7" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">2</text>
+    <text id="J2.1#numero" x="881.0" y="790.1" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">1</text>
+    <text id="J3.1#numero" x="336.4" y="561.3" font-family="Arial" font-size="9.4" fill="#ffffff" opacity="0.85">1</text>
+    <text id="J3.2#numero" x="336.4" y="586.7" font-family="Arial" font-size="9.4" fill="#ffffff" opacity="0.85">2</text>
+    <text id="J3.3#numero" x="336.4" y="612.1" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">3</text>
+    <text id="J3.4#numero" x="336.4" y="637.5" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">4</text>
+    <text id="J3.5#numero" x="336.4" y="662.9" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">5</text>
+    <text id="J3.6#numero" x="336.4" y="688.3" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">6</text>
+    <text id="J3.7#numero" x="336.4" y="713.7" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">7</text>
+    <text id="J3.8#numero" x="336.4" y="739.1" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">8</text>
+    <text id="J3.9#numero" x="336.4" y="764.5" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">9</text>
+    <text id="J3.10#numero" x="336.4" y="789.9" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">10</text>
+    <text id="J4.10#numero" x="650.8" y="561.3" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">10</text>
+    <text id="J4.9#numero" x="650.8" y="586.7" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">9</text>
+    <text id="J4.8#numero" x="650.8" y="612.1" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">8</text>
+    <text id="J4.7#numero" x="650.8" y="637.5" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">7</text>
+    <text id="J4.6#numero" x="650.8" y="662.9" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">6</text>
+    <text id="J4.5#numero" x="650.8" y="688.3" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">5</text>
+    <text id="J4.4#numero" x="650.8" y="713.7" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">4</text>
+    <text id="J4.3#numero" x="650.8" y="739.1" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">3</text>
+    <text id="J4.2#numero" x="650.8" y="764.5" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">2</text>
+    <text id="J4.1#numero" x="650.8" y="789.9" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">1</text>
+    <text id="J5.1#numero" x="150.0" y="1199.5" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">1</text>
+    <text id="J5.2#numero" x="150.0" y="1224.9" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">2</text>
+    <text id="J5.3#numero" x="150.0" y="1250.3" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">3</text>
+    <text id="J5.4#numero" x="150.0" y="1275.7" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">4</text>
+    <text id="J5.5#numero" x="150.0" y="1301.1" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">5</text>
+    <text id="J5.6#numero" x="150.0" y="1326.5" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">6</text>
+    <text id="J5.7#numero" x="150.0" y="1351.9" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">7</text>
+    <text id="J5.8#numero" x="150.0" y="1377.3" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">8</text>
+    <text id="J5.9#numero" x="150.0" y="1402.7" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">9</text>
+    <text id="J5.10#numero" x="150.0" y="1428.1" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">10</text>
+    <text id="J6.10#numero" x="881.0" y="1199.5" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">10</text>
+    <text id="J6.9#numero" x="881.0" y="1224.9" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">9</text>
+    <text id="J6.8#numero" x="881.0" y="1250.3" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">8</text>
+    <text id="J6.7#numero" x="881.0" y="1275.7" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">7</text>
+    <text id="J6.6#numero" x="881.0" y="1301.1" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">6</text>
+    <text id="J6.5#numero" x="881.0" y="1326.5" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">5</text>
+    <text id="J6.4#numero" x="881.0" y="1351.9" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">4</text>
+    <text id="J6.3#numero" x="881.0" y="1377.3" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">3</text>
+    <text id="J6.2#numero" x="881.0" y="1402.7" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">2</text>
+    <text id="J6.1#numero" x="881.0" y="1428.1" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">1</text>
+    <text id="J7.1#numero" x="336.4" y="1199.3" font-family="Arial" font-size="9.4" fill="#ffffff" opacity="0.85">1</text>
+    <text id="J7.2#numero" x="336.4" y="1224.7" font-family="Arial" font-size="9.4" fill="#ffffff" opacity="0.85">2</text>
+    <text id="J7.3#numero" x="336.4" y="1250.1" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">3</text>
+    <text id="J7.4#numero" x="336.4" y="1275.5" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">4</text>
+    <text id="J7.5#numero" x="336.4" y="1300.9" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">5</text>
+    <text id="J7.6#numero" x="336.4" y="1326.3" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">6</text>
+    <text id="J7.7#numero" x="336.4" y="1351.7" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">7</text>
+    <text id="J7.8#numero" x="336.4" y="1377.1" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">8</text>
+    <text id="J7.9#numero" x="336.4" y="1402.5" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">9</text>
+    <text id="J7.10#numero" x="336.4" y="1427.9" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">10</text>
+    <text id="J8.10#numero" x="650.8" y="1199.3" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">10</text>
+    <text id="J8.9#numero" x="650.8" y="1224.7" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">9</text>
+    <text id="J8.8#numero" x="650.8" y="1250.1" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">8</text>
+    <text id="J8.7#numero" x="650.8" y="1275.5" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">7</text>
+    <text id="J8.6#numero" x="650.8" y="1300.9" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">6</text>
+    <text id="J8.5#numero" x="650.8" y="1326.3" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">5</text>
+    <text id="J8.4#numero" x="650.8" y="1351.7" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">4</text>
+    <text id="J8.3#numero" x="650.8" y="1377.1" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">3</text>
+    <text id="J8.2#numero" x="650.8" y="1402.5" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">2</text>
+    <text id="J8.1#numero" x="650.8" y="1427.9" font-family="Arial" font-size="9.4" fill="#1b2631" opacity="0.85">1</text>
+  </g>
 </svg>

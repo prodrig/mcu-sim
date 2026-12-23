@@ -17,6 +17,8 @@ import os
 import re
 import sys
 
+import numera_rotulos
+
 AQUI = os.path.dirname(os.path.abspath(__file__))
 OUT = sys.argv[1] if len(sys.argv) > 1 else AQUI
 P = 25.4  # paso de 0,1"
@@ -77,6 +79,8 @@ class Svg:
         s.append("</svg>")
         with open(os.path.join(OUT, nombre), "w", encoding="utf-8") as f:
             f.write("\n".join(s) + "\n")
+        # Los numeros de pin en sus rotulos, para mcu-sim-gui (numera_rotulos.py)
+        numera_rotulos.numera_fichero(os.path.join(OUT, nombre))
 
 
 # --- Las etiquetas de los pines, con los colores de placas/nucleo_f446re.svg ---

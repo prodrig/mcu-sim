@@ -520,6 +520,21 @@ ventana lo entienda —SVG 1.2 Tiny, tamaño en milímetros, un id por pieza viv
 está en `mcu-sim-gui`, `doc/analisis-uso-ilustraciones.md` §11; y
 `placas/nucleo_f446re.svg` y `placas/discovery_min.svg` son los ejemplos.
 
+**Los números de pin** los enseña `mcu-sim-gui` con su botón de números de
+pin (su plan §59): junto a cada pin dibujado de cada `Conector` —el que tiene
+el id `CN7.5`, o `P1.CLK` por su nombre—, por fuera de la placa. No hay que
+dibujarlos. Un dibujo que quiere ponerlos él, en su sitio, los mete en un
+grupo **`<g id="numeros_pines">`**, cada uno con el id **`REF.k#numero`**
+(`CN7.5#numero`): la ventana lo esconde y lo enseña con ese botón, y no pinta
+los suyos en esos pines; en los demás, sí. Es lo que hacen los dibujos de las
+placas con MCU que llevan rótulos junto a sus conectores —la NUCLEO-F446RE,
+la STM32F3DISCOVERY, las LaunchPad de TI y las ESP32—: el número va dentro de
+cada rótulo, a la izquierda del nombre, o pegado a él si no cabe. Los pone
+`placas/numera_rotulos.py`, al que llaman `dibuja_st.py`, `dibuja_esp.py` y
+`dibuja_ti.py` para cada dibujo que hacen; a mano, para los que no salen de
+ellos, como la Nucleo y la MSP-EXP430FR2433:
+`python3 placas/numera_rotulos.py placas/nucleo_f446re.svg`.
+
 **Lo que se toca en el dibujo es una pieza del XML.** Un elemento del SVG solo
 es un mando si hay una pieza con su id: el RESET negro de la Nucleo no se
 podía pulsar mientras la placa no tenía su `B2` —un `Button` en `NRST`, a

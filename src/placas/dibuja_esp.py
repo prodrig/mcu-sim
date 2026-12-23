@@ -22,6 +22,8 @@ import os
 import re
 import sys
 
+import numera_rotulos
+
 AQUI = os.path.dirname(os.path.abspath(__file__))
 OUT = sys.argv[1] if len(sys.argv) > 1 else AQUI
 P = 25.4  # paso de 0,1"
@@ -76,6 +78,8 @@ class Svg:
             for e in self.e:
                 f.write("  " + e + "\n")
             f.write("</svg>\n")
+        # Los numeros de pin en sus rotulos, para mcu-sim-gui (numera_rotulos.py)
+        numera_rotulos.numera_fichero(os.path.join(OUT, nombre))
 
 
 def nodos_conector(placa, id_):

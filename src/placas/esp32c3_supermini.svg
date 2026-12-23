@@ -89,4 +89,23 @@
   <rect x="364.0" y="218.3" width="74.0" height="19.0" rx="3" fill="#aed6f1" stroke="#ffffff" stroke-width="1"/>
   <text x="401.0" y="231.8" font-family="sans-serif" font-size="11" fill="#1b2631" text-anchor="middle" font-weight="bold">GPIO21</text>
   <text x="342.0" y="28.0" font-family="sans-serif" font-size="12" fill="#ffffff" text-anchor="middle" font-weight="bold">J2</text>
+  <!-- Los numeros de pin, en sus rotulos: los ensena o los esconde la ventana (numera_rotulos.py) -->
+  <g id="numeros_pines">
+    <text id="J1.1#numero" x="25.0" y="53.5" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">1</text>
+    <text id="J1.2#numero" x="25.0" y="78.9" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">2</text>
+    <text id="J1.3#numero" x="25.0" y="104.3" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">3</text>
+    <text id="J1.4#numero" x="25.0" y="129.7" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">4</text>
+    <text id="J1.5#numero" x="25.0" y="155.1" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">5</text>
+    <text id="J1.6#numero" x="25.0" y="180.5" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">6</text>
+    <text id="J1.7#numero" x="25.0" y="205.9" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">7</text>
+    <text id="J1.8#numero" x="25.0" y="231.3" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">8</text>
+    <text id="J2.1#numero" x="367.0" y="53.5" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">1</text>
+    <text id="J2.2#numero" x="367.0" y="78.9" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">2</text>
+    <text id="J2.3#numero" x="367.0" y="104.3" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">3</text>
+    <text id="J2.4#numero" x="367.0" y="129.7" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">4</text>
+    <text id="J2.5#numero" x="367.0" y="155.1" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">5</text>
+    <text id="J2.6#numero" x="367.0" y="180.5" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">6</text>
+    <text id="J2.7#numero" x="367.0" y="205.9" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">7</text>
+    <text id="J2.8#numero" x="367.0" y="231.3" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">8</text>
+  </g>
 </svg>

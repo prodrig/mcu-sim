@@ -142,4 +142,37 @@
   <rect x="270.0" y="540.0" width="60.0" height="20.0" rx="8" fill="#555555"/>
   </g>
   <text x="300.0" y="510.0" font-family="sans-serif" font-size="10" fill="#ffffff" text-anchor="middle">USB (UART)</text>
+  <!-- Los numeros de pin, en sus rotulos: los ensena o los esconde la ventana (numera_rotulos.py) -->
+  <g id="numeros_pines">
+    <text id="J1.1#numero" x="79.0" y="153.5" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">1</text>
+    <text id="J1.2#numero" x="79.0" y="178.9" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">2</text>
+    <text id="J1.3#numero" x="79.0" y="204.3" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">3</text>
+    <text id="J1.4#numero" x="79.0" y="229.7" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">4</text>
+    <text id="J1.5#numero" x="79.0" y="255.1" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">5</text>
+    <text id="J1.6#numero" x="79.0" y="280.5" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">6</text>
+    <text id="J1.7#numero" x="79.0" y="305.9" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">7</text>
+    <text id="J1.8#numero" x="79.0" y="331.3" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">8</text>
+    <text id="J1.9#numero" x="79.0" y="356.7" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">9</text>
+    <text id="J1.10#numero" x="79.0" y="382.1" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">10</text>
+    <text id="J1.11#numero" x="79.0" y="407.5" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">11</text>
+    <text id="J1.12#numero" x="79.0" y="432.9" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">12</text>
+    <text id="J1.13#numero" x="79.0" y="458.3" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">13</text>
+    <text id="J1.14#numero" x="79.0" y="483.7" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">14</text>
+    <text id="J1.15#numero" x="79.0" y="509.1" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">15</text>
+    <text id="J3.1#numero" x="453.0" y="153.5" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">1</text>
+    <text id="J3.2#numero" x="453.0" y="178.9" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">2</text>
+    <text id="J3.3#numero" x="453.0" y="204.3" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">3</text>
+    <text id="J3.4#numero" x="453.0" y="229.7" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">4</text>
+    <text id="J3.5#numero" x="453.0" y="255.1" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">5</text>
+    <text id="J3.6#numero" x="453.0" y="280.5" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">6</text>
+    <text id="J3.7#numero" x="453.0" y="305.9" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">7</text>
+    <text id="J3.8#numero" x="453.0" y="331.3" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">8</text>
+    <text id="J3.9#numero" x="453.0" y="356.7" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">9</text>
+    <text id="J3.10#numero" x="453.0" y="382.1" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">10</text>
+    <text id="J3.11#numero" x="453.0" y="407.5" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">11</text>
+    <text id="J3.12#numero" x="453.0" y="432.9" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">12</text>
+    <text id="J3.13#numero" x="453.0" y="458.3" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">13</text>
+    <text id="J3.14#numero" x="453.0" y="483.7" font-family="Arial" font-size="10" fill="#1b2631" opacity="0.85">14</text>
+    <text id="J3.15#numero" x="453.0" y="509.1" font-family="Arial" font-size="10" fill="#ffffff" opacity="0.85">15</text>
+  </g>
 </svg>
